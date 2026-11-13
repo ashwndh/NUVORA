@@ -1,0 +1,110 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { User, LogOut,AlertCircle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import toast from 'react-hot-toast';
+import { useState } from 'react';
+
+const Navbar = () => {
+  const { user, logout } = useAuth();
+    const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+        setShowLogoutModal(false);
+    toast.success('logout successfully');
+    navigate('/login');
+  };
+
+  return (<>
+    <header className="border-b border-[#30463B]/60 bg-[#161616]/90 backdrop-blur-md sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        {/* Brand Logo */}
+        <Link to="/" className="flex flex-col items-start">
+          <span className="text-2xl font-heading font-bold text-[#E5E2E1] tracking-[0.25em]">
+            NUVORA
+          </span>
+          <span className="text-[9px] uppercase tracking-[0.3em] text-[#D0C5AF]/70">
+            HAUTE HORLOGERIE
+          </span>
+        </Link>
+
+        {/* Right Actions */}
+        <div className="flex items-center gap-6">
+          {user ? (
+            <div className="flex items-center gap-4">
+              <Link
+                to="/profile"
+              className="luxury-btn-outline !py-2 !px-3.5 gap-2.5"
+            >
+                <User size={15} className="text-[#FFE9B0]" />
+                <span className="font-medium">{user.name}</span>
+              </Link>
+             <button
+            onClick={() => setShowLogoutModal(true)}
+            title="Sign Out"
+             className="text-[#D0C5AF]/70 hover:text-red-400 transition-colors p-2"
+           >
+            <LogOut size={18} />
+            </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <Link
+                to="/login"
+                className="text-xs uppercase tracking-wider text-[#D0C5AF] hover:text-[#FFE9B0] px-4 py-2"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/register"
+className="luxury-btn-gold !py-2 !px-4"
+
+  
+
+                >
+                Create Account
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+      
+    </header>
+          {/* Logout Confirmation Modal */}
+      {showLogoutModal && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-sm text-center">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 mx-auto mb-4">
+              <AlertCircle size={24} />
+            </div>
+
+            <h3 className="luxury-modal-title !mb-2">CONFIRM LOGOUT</h3>
+            <p className="text-xs text-[#D0C5AF]/80 mb-6">
+              Are you sure you want to sign out of your NUVORA account?
+            </p>
+
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowLogoutModal(false)}
+                className="luxury-btn-outline !py-2 !px-4"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="bg-red-500/80 hover:bg-red-600 text-white px-5 py-2 rounded-sm text-xs font-semibold uppercase tracking-wider transition-colors"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default Navbar;

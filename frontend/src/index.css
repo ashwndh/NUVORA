@@ -1,0 +1,146 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #0B1713;
+  color: #F5F0E8;
+  font-family: 'Inter', sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+@layer components {
+  /* Auth Screen Wrapper */
+  .auth-page {
+    @apply min-h-screen bg-[#0B1713] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden font-sans;
+  }
+
+  /* Luxury Card Container */
+  .luxury-card {
+    @apply bg-[#161616] border border-[#30463B]/60 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)] p-8 sm:p-12 rounded-sm relative;
+  }
+
+  /* Beveled Edge Highlight overlay */
+  .luxury-card-bevel {
+    @apply absolute inset-0 border border-[#FFE9B0]/10 rounded-sm pointer-events-none;
+  }
+
+  /* Heading & Subtitle */
+  .auth-heading {
+    @apply text-2xl sm:text-3xl font-heading font-medium text-[#E5E2E1] tracking-[0.05em] uppercase;
+  }
+
+  .auth-subtitle {
+    @apply mt-2 text-sm text-[#D0C5AF]/80;
+  }
+
+  /* Form Labels */
+  .luxury-label {
+    @apply block text-xs font-semibold text-[#D0C5AF] uppercase tracking-wider mb-2;
+  }
+
+  /* Form Inputs */
+  .luxury-input {
+    @apply w-full bg-[#1C1B1B] text-[#E5E2E1] px-4 py-3.5 text-sm rounded-sm border border-[#4D4635]/60 focus:border-[#FFE9B0] focus:outline-none transition-colors placeholder:text-gray-600;
+  }
+
+  .luxury-input-error {
+    @apply border-red-500 focus:border-red-500;
+  }
+
+  .luxury-error-text {
+    @apply text-red-400 text-xs mt-1.5;
+  }
+
+  /* Primary Gold Button */
+  .luxury-btn-primary {
+    @apply w-full bg-[#FFE9B0] hover:bg-[#ebd59f] text-[#131313] font-semibold text-xs tracking-[0.15em] uppercase py-4 rounded-sm transition-all duration-200 disabled:opacity-50 flex items-center justify-center gap-2 shadow-md;
+  }
+
+  /* Secondary / Text Links */
+  .luxury-link {
+    @apply text-xs text-[#D0C5AF]/70 hover:text-[#FFE9B0] transition-colors;
+  }
+
+  .luxury-link-gold {
+    @apply text-xs font-semibold text-[#FFE9B0] hover:underline uppercase tracking-wider;
+  }
+
+  /* OR Divider */
+  .auth-divider-line {
+    @apply flex-1 border-t border-[#30463B]/60;
+  }
+
+  .auth-divider-text {
+    @apply px-3 text-[10px] uppercase tracking-widest text-[#D0C5AF]/60 font-semibold;
+  }
+    /* OTP Input Box */
+  .luxury-otp-box {
+    @apply w-11 h-12 sm:w-12 sm:h-14 text-center text-lg font-bold bg-[#1C1B1B] text-[#FFE9B0] border border-[#4D4635]/60 rounded-sm focus:border-[#FFE9B0] focus:outline-none transition-colors;
+  }
+    /* Profile & Dashboard Panels */
+  .luxury-panel {
+    @apply bg-[#161616] border border-[#30463B]/60 p-6 sm:p-8 rounded-sm;
+  }
+
+  /* Compact Form Controls (for Profile & Modals) */
+  .luxury-label-sm {
+    @apply block text-xs uppercase tracking-wider text-[#D0C5AF] mb-1.5 font-medium;
+  }
+
+  .luxury-input-sm {
+    @apply w-full bg-[#1C1B1B] text-[#E5E2E1] border border-[#4D4635]/60 px-3.5 py-2.5 text-xs rounded-sm focus:border-[#FFE9B0] focus:outline-none transition-colors;
+  }
+
+  /* Action Buttons */
+  .luxury-btn-gold {
+    @apply inline-flex items-center justify-center gap-2 bg-[#FFE9B0] hover:bg-[#ebd59f] text-[#131313] px-5 py-2.5 rounded-sm text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer;
+  }
+
+  .luxury-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 border border-[#4D4635] text-[#D0C5AF] hover:text-[#FFE9B0] hover:border-[#FFE9B0] px-4 py-2.5 rounded-sm text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer;
+  }
+
+  .luxury-btn-accent {
+    @apply inline-flex items-center gap-1.5 bg-[#FFE9B0]/10 hover:bg-[#FFE9B0]/20 border border-[#FFE9B0]/40 text-[#FFE9B0] px-3.5 py-1.5 rounded-sm text-xs font-medium uppercase tracking-wider transition-colors;
+  }
+
+  /* Modals */
+  .luxury-modal-backdrop {
+    @apply fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4;
+  }
+
+  .luxury-modal-box {
+    @apply bg-[#161616] border border-[#30463B] w-full max-w-lg p-6 sm:p-8 rounded-sm shadow-2xl relative;
+  }
+
+  .luxury-modal-title {
+    @apply text-xl font-heading font-medium text-[#E5E2E1] uppercase tracking-wider mb-6;
+  }
+    /* Home Page Classes */
+  .home-btn-cta {
+    @apply bg-[#E5C378] hover:bg-[#d4b065] text-[#111] font-semibold text-[11px] tracking-[0.18em] uppercase px-7 py-3 rounded-sm transition-all shadow-md;
+  }
+
+  .home-btn-outline {
+    @apply border border-[#D4AF37]/80 text-[#D4AF37] hover:bg-[#D4AF37]/10 text-[11px] font-semibold tracking-[0.18em] uppercase px-7 py-3 rounded-sm transition-all bg-black/30 backdrop-blur-sm;
+  }
+
+  .home-watch-card {
+  @apply bg-[#121212] border border-gray-800/80 rounded-sm overflow-hidden flex flex-col hover:border-[#D4AF37]/50 transition-all duration-300;
+}
+
+  .home-footer {
+    @apply bg-[#BDBDBD] text-[#1A1A1A] pt-14 pb-10 px-6 sm:px-16 mt-16;
+  }
+
+  /* Admin Table Classes */
+  .admin-table-container {
+    @apply bg-[#161616] border border-[#30463B]/60 rounded-sm overflow-hidden shadow-xl;
+  }
+
+  .admin-table-head {
+    @apply bg-[#1C1B1B] border-b border-[#30463B]/60 text-[#D0C5AF] uppercase tracking-wider font-semibold;
+  }
+}

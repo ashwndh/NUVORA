@@ -1,0 +1,74 @@
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import { AuthProvider } from './context/AuthContext';
+import Home from './pages/Home';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import VerifyOtp from './pages/VerifyOtp';
+import ForgotPassword from './pages/ForgotPassword';
+import Profile from './pages/Profile';
+import EditProfile from './pages/EditProfile';
+import AdminUsers from './pages/admin/AdminUsers';
+import AdminRoute from './components/AdminRoute';
+import AdminDashboard from './pages/admin/AdminDashboard';
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+              <Toaster
+          position="top-center"
+          reverseOrder={false}
+          gutter={12}
+          toastOptions={{
+            duration: 3500,
+            style: {
+              background: '#161616',
+              color: '#F5F0E8',
+              border: '1px solid rgba(255, 233, 176, 0.25)',
+              boxShadow: '0 20px 30px -10px rgba(0, 0, 0, 0.7), 0 0 1px 1px rgba(255, 233, 176, 0.1)',
+              padding: '12px 20px',
+              fontSize: '13px',
+              fontWeight: 500,
+              letterSpacing: '0.03em',
+              borderRadius: '4px',
+              backdropFilter: 'blur(10px)',
+            },
+            success: {
+              iconTheme: {
+                primary: '#FFE9B0', // Luxury champagne gold checkmark
+                secondary: '#161616',
+              },
+            },
+            error: {
+              iconTheme: {
+                primary: '#EF4444',
+                secondary: '#161616',
+              },
+              style: {
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+              },
+            },
+          }}
+        />
+
+        <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/verify-otp" element={<VerifyOtp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/profile/edit" element={<EditProfile />} />
+            {/* Admin Routes */}
+            <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+            <Route path="/admin/users" element={<AdminRoute> <AdminUsers /> </AdminRoute>  }/>
+          </Routes>
+        </div>
+      </Router>
+    </AuthProvider>
+  );
+}
+
+export default App;
