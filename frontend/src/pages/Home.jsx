@@ -1,9 +1,26 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Heart, ShoppingBag, User, Star } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const Home = () => {
   const { user } = useAuth();
+
+
+  // Prevent browser back button from leaving the Home page after login
+  useEffect(() => {
+    if (!user) return;
+
+    // Push state and capture back button clicks
+    window.history.pushState(null, '', window.location.href);
+
+    const handlePopState = () => {
+      window.history.pushState(null, '', window.location.href);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [user]);
 
   const trendingWatches = [
     {

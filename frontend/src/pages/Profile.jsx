@@ -23,6 +23,7 @@ const Profile = () => {
     pincode: '',
     isDefault: false,
   });
+  const [addressErrors, setAddressErrors] = useState({});
 
   // Change Password Modal States
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -32,6 +33,7 @@ const Profile = () => {
     confirmPassword: '',
   });
   const [passwordErrors, setPasswordErrors] = useState({}); 
+  const [addressToDelete, setAddressToDelete] = useState(null);
 
   const navigate = useNavigate();
 
@@ -45,7 +47,7 @@ const Profile = () => {
       }
     } catch (error) {
       toast.error('Failed to load profile');
-      navigate('/login');
+      navigate('/login',{replace:true});
     } finally {
       setLoading(false);
     }
@@ -67,6 +69,7 @@ const Profile = () => {
       pincode: '',
       isDefault: false,
     });
+    setAddressErrors({});
     setShowAddressModal(true);
   };
 
@@ -81,32 +84,54 @@ const Profile = () => {
       pincode: addr.pincode,
       isDefault: addr.isDefault,
     });
+    setAddressErrors({});
     setShowAddressModal(true);
   };
 
-  const handleSaveAddress = async (e) => {
-    e.preventDefault();
-    try {
-      if (editingAddressId) {
-        const response = await api.put(`/users/address/${editingAddressId}`, addressForm);
-        toast.success(response.data.message || 'Address updated successfully');
-      } else {
-        const response = await api.post('/users/address', addressForm);
-        toast.success(response.data.message || 'New address added successfully');
-      }
-      setShowAddressModal(false);
-      fetchProfile();
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to save address');
+  // Real-time input handling & character limits (Same as Register page)
+  const handleAddressInputChange = (e) => {
+    let { name, value } = e.target;
+
+    // Phone: only digits, max 10
+    if (name === 'phone') {
+      value = value.replace(/\D/g, '').slice(0, 10);
+    }
+
+    setAddressForm((prev) => ({ ...prev, [name]: value }));
+
+    // Instant warning when character limit reached
+    if (name === 'fullName' && value.length >= 30) {
+      setAddressErrors((prev) => ({ ...prev, fullName: 'Maximum 30 characters reached' }));
+    } else if (name === 'phone' && value.length >= 10) {
+      setAddressErrors((prev) => ({ ...prev, phone: 'Maximum 10 digits reached' }));
+    } else if (name === 'streetAddress' && value.length >= 100) {
+      setAddressErrors((prev) => ({ ...prev, streetAddress: 'Maximum 100 characters reached' }));
+    } else if (name === 'city' && value.length >= 30) {
+      setAddressErrors((prev) => ({ ...prev, city: 'Maximum 30 characters reached' }));
+    } else if (name === 'state' && value.length >= 30) {
+      setAddressErrors((prev) => ({ ...prev, state: 'Maximum 30 characters reached' }));
+    } else if (addressErrors[name]) {
+      setAddressErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
-  // Handle Pincode entry with automatic city & state lookup
+
+  // Pincode change with Indian Postal API auto-lookup
   const handlePincodeChange = async (e) => {
-    const rawVal = e.target.value.replace(/\D/g, '').slice(0, 6); // numbers only, max 6 digits
+    const rawVal = e.target.value.replace(/\D/g, '').slice(0, 6);
     setAddressForm((prev) => ({ ...prev, pincode: rawVal }));
 
-    // When 6 digits are typed, auto-fetch city and state
+    if (rawVal.length >= 6) {
+      setAddressErrors((prev) => ({ ...prev, pincode: 'Maximum 6 digits reached' }));
+    } else if (addressErrors.pincode) {
+      setAddressErrors((prev) => ({ ...prev, pincode: '' }));
+    }
+
+    // When 6 digits entered, auto-fetch city & state
     if (rawVal.length === 6) {
+      if (!/^[1-9][0-9]{5}$/.test(rawVal)) {
+        setAddressErrors((prev) => ({ ...prev, pincode: 'Enter a valid 6-digit postal pincode' }));
+        return;
+      }
       try {
         const res = await fetch(`https://api.postalpincode.in/pincode/${rawVal}`);
         const data = await res.json();
@@ -117,20 +142,114 @@ const Profile = () => {
             city: postOffice.District || postOffice.Name || prev.city,
             state: postOffice.State || prev.state,
           }));
+          setAddressErrors((prev) => ({ ...prev, pincode: '', city: '', state: '' }));
           toast.success(`Location detected: ${postOffice.District || postOffice.Name}, ${postOffice.State}`);
         } else {
-          toast.error('Invalid Pincode: location not found');
+          setAddressErrors((prev) => ({ ...prev, pincode: 'Invalid Pincode: location not found' }));
         }
       } catch (err) {
         console.error('Pincode fetch error:', err);
       }
     }
   };
-  const handleDeleteAddress = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this address?')) return;
+
+  // Strict Validation Function matching Register rules
+  const validateAddressForm = () => {
+    const errs = {};
+    const { fullName, phone, streetAddress, city, state, pincode } = addressForm;
+
+    // 1. Full Name: 3-30 chars, letters & spaces only
+    const trimmedName = (fullName || '').trim();
+    if (!trimmedName) {
+      errs.fullName = 'Full name is required';
+    } else if (trimmedName.length < 3) {
+      errs.fullName = 'Name must be at least 3 characters';
+    } else if (trimmedName.length > 30) {
+      errs.fullName = 'Name cannot exceed 30 characters';
+    } else if (!/^[A-Za-z\s]+$/.test(trimmedName)) {
+      errs.fullName = 'Name can only contain letters';
+    }
+
+    // 2. Phone Number: 10 digits starting with 6-9
+    const trimmedPhone = (phone || '').trim();
+    if (!trimmedPhone) {
+      errs.phone = 'Phone number is required';
+    } else if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
+      errs.phone = 'Enter a valid 10-digit mobile number (starts with 6-9)';
+    }
+
+    // 3. Street Address: 5-100 characters
+    const trimmedStreet = (streetAddress || '').trim();
+    if (!trimmedStreet) {
+      errs.streetAddress = 'Street address is required';
+    } else if (trimmedStreet.length < 5) {
+      errs.streetAddress = 'Address must be at least 5 characters';
+    } else if (trimmedStreet.length > 100) {
+      errs.streetAddress = 'Address cannot exceed 100 characters';
+    }
+
+    // 4. City: 2-30 characters, letters only
+    const trimmedCity = (city || '').trim();
+    if (!trimmedCity) {
+      errs.city = 'City is required';
+    } else if (trimmedCity.length < 2) {
+      errs.city = 'City must be at least 2 characters';
+    } else if (trimmedCity.length > 30) {
+      errs.city = 'City cannot exceed 30 characters';
+    } else if (!/^[A-Za-z\s]+$/.test(trimmedCity)) {
+      errs.city = 'City can only contain letters';
+    }
+
+    // 5. State: 2-30 characters, letters only
+    const trimmedState = (state || '').trim();
+    if (!trimmedState) {
+      errs.state = 'State is required';
+    } else if (trimmedState.length < 2) {
+      errs.state = 'State must be at least 2 characters';
+    } else if (trimmedState.length > 30) {
+      errs.state = 'State cannot exceed 30 characters';
+    } else if (!/^[A-Za-z\s]+$/.test(trimmedState)) {
+      errs.state = 'State can only contain letters';
+    }
+
+    // 6. Pincode: exactly 6 digits
+    const trimmedPin = (pincode || '').trim();
+    if (!trimmedPin) {
+      errs.pincode = 'Pincode is required';
+    } else if (!/^[1-9][0-9]{5}$/.test(trimmedPin)) {
+      errs.pincode = 'Enter a valid 6-digit postal pincode';
+    }
+
+    setAddressErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSaveAddress = async (e) => {
+    e.preventDefault();
+    if (!validateAddressForm()) return; // Stop if validation fails
+
     try {
-      const response = await api.delete(`/users/address/${id}`);
+      if (editingAddressId) {
+        const response = await api.put(`/users/address/${editingAddressId}`, addressForm);
+        toast.success(response.data.message || 'Address updated successfully');
+      } else {
+        const response = await api.post('/users/address', addressForm);
+        toast.success(response.data.message || 'New address added successfully');
+      }
+      setShowAddressModal(false);
+      setAddressErrors({});
+      fetchProfile();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to save address');
+    }
+  };
+
+  const handleConfirmDeleteAddress = async () => {
+    if (!addressToDelete) return;
+    try {
+      const response = await api.delete(`/users/address/${addressToDelete}`);
       toast.success(response.data.message || 'Address deleted successfully');
+      setAddressToDelete(null);
       fetchProfile();
     } catch (error) {
       toast.error('Failed to delete address');
@@ -138,14 +257,43 @@ const Profile = () => {
   };
 
    // ---------------- CHANGE PASSWORD HANDLER ----------------
-  // Real-time typing & 32-character limit warning
+    // Real-time typing validation & disallow same password check
   const handlePasswordInputChange = (e) => {
     const { name, value } = e.target;
-    setPasswordForm((prev) => ({ ...prev, [name]: value }));
+    const updatedForm = { ...passwordForm, [name]: value };
+    setPasswordForm(updatedForm);
 
+    // 1. Length limit check (32 chars)
     if (value.length >= 32) {
       setPasswordErrors((prev) => ({ ...prev, [name]: 'Maximum 32 characters reached' }));
-    } else if (passwordErrors[name]) {
+      return;
+    }
+
+    // 2. Real-time check: Disallow current password as new password
+    if (name === 'newPassword') {
+      if (updatedForm.currentPassword && value && value === updatedForm.currentPassword) {
+        setPasswordErrors((prev) => ({
+          ...prev,
+          newPassword: 'New password cannot be the same as current password',
+        }));
+        return;
+      } else if (passwordErrors.newPassword === 'New password cannot be the same as current password') {
+        setPasswordErrors((prev) => ({ ...prev, newPassword: '' }));
+      }
+    } else if (name === 'currentPassword') {
+      if (updatedForm.newPassword && value && value === updatedForm.newPassword) {
+        setPasswordErrors((prev) => ({
+          ...prev,
+          newPassword: 'New password cannot be the same as current password',
+        }));
+        return;
+      } else if (passwordErrors.newPassword === 'New password cannot be the same as current password') {
+        setPasswordErrors((prev) => ({ ...prev, newPassword: '' }));
+      }
+    }
+
+    // Clear field-specific error when user types
+    if (passwordErrors[name]) {
       setPasswordErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
@@ -162,6 +310,9 @@ const Profile = () => {
     // 2. New Password Checks
     if (!newPassword) {
       errs.newPassword = 'New password is required';
+    } else if (currentPassword && currentPassword === newPassword) {
+      // Disallow setting the same password
+      errs.newPassword = 'New password cannot be the same as current password';
     } else if (/\s/.test(newPassword)) {
       errs.newPassword = 'Password cannot contain spaces';
     } else if (newPassword.length < 6) {
@@ -176,8 +327,6 @@ const Profile = () => {
       errs.newPassword = 'Must contain at least one number (0-9)';
     } else if (!/[!@#$%^&*(),.?":{}|<>_\-]/.test(newPassword)) {
       errs.newPassword = 'Must contain at least one special character (!@#$%^&*)';
-    } else if (currentPassword && currentPassword === newPassword) {
-      errs.newPassword = 'New password cannot be the same as current password';
     }
 
     // 3. Confirm Password Match
@@ -188,6 +337,11 @@ const Profile = () => {
     }
 
     setPasswordErrors(errs);
+
+    if (errs.newPassword === 'New password cannot be the same as current password') {
+      toast.error('New password cannot be the same as current password');
+    }
+
     return Object.keys(errs).length === 0;
   };
 
@@ -351,12 +505,12 @@ const Profile = () => {
                         >
                           <Edit2 size={12} /> Edit
                         </button>
-                        <button
-                          onClick={() => handleDeleteAddress(addr._id)}
-                          className="text-red-400/80 hover:text-red-400 flex items-center gap-1"
-                        >
-                          <Trash2 size={12} /> Delete
-                        </button>
+                      <button
+                    onClick={() => setAddressToDelete(addr._id)}
+                   className="text-red-400/80 hover:text-red-400 flex items-center gap-1"
+                       >
+                       <Trash2 size={12} /> Delete
+                         </button>
                       </div>
                     </div>
                   ))}
@@ -367,7 +521,7 @@ const Profile = () => {
         </div>
       </main>
 
-      {/* --- ADD / EDIT ADDRESS MODAL --- */}
+         {/* --- ADD / EDIT ADDRESS MODAL --- */}
       {showAddressModal && (
         <div className="luxury-modal-backdrop">
           <div className="luxury-modal-box">
@@ -375,80 +529,110 @@ const Profile = () => {
               {editingAddressId ? 'EDIT ADDRESS' : 'ADD NEW ADDRESS'}
             </h3>
 
-            <form onSubmit={handleSaveAddress} className="space-y-4">
+            <form onSubmit={handleSaveAddress} noValidate className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Full Name */}
                 <div>
                   <label className="luxury-label-sm">Full Name *</label>
                   <input
                     type="text"
-                    required
+                    name="fullName"
+                    maxLength={30}
                     value={addressForm.fullName}
-                    onChange={(e) => setAddressForm({ ...addressForm, fullName: e.target.value })}
-                    className="luxury-input-sm"
+                    onChange={handleAddressInputChange}
+                    placeholder="enter full name"
+                    className={`luxury-input-sm ${addressErrors.fullName ? 'luxury-input-error' : ''}`}
                   />
+                  {addressErrors.fullName && (
+                    <p className="luxury-error-text mt-1">{addressErrors.fullName}</p>
+                  )}
                 </div>
-                               <div>
+
+                {/* Phone */}
+                <div>
                   <label className="luxury-label-sm">Phone Number *</label>
                   <input
                     type="tel"
-                    required
+                    name="phone"
                     maxLength={10}
                     value={addressForm.phone}
-                    onChange={(e) =>
-                      setAddressForm({
-                        ...addressForm,
-                        phone: e.target.value.replace(/\D/g, '').slice(0, 10),
-                      })
-                    }
-                    placeholder="9876543210"
-                    className="luxury-input-sm"
+                    onChange={handleAddressInputChange}
+      
+                    className={`luxury-input-sm ${addressErrors.phone ? 'luxury-input-error' : ''}`}
                   />
+                  {addressErrors.phone && (
+                    <p className="luxury-error-text mt-1">{addressErrors.phone}</p>
+                  )}
                 </div>
               </div>
 
+              {/* Street Address */}
               <div>
                 <label className="luxury-label-sm">Street Address *</label>
                 <input
                   type="text"
-                  required
+                  name="streetAddress"
+                  maxLength={100}
                   value={addressForm.streetAddress}
-                  onChange={(e) => setAddressForm({ ...addressForm, streetAddress: e.target.value })}
-                  className="luxury-input-sm"
+                  onChange={handleAddressInputChange}
+                  placeholder="House/Flat No., Building, Street, Area"
+                  className={`luxury-input-sm ${addressErrors.streetAddress ? 'luxury-input-error' : ''}`}
                 />
+                {addressErrors.streetAddress && (
+                  <p className="luxury-error-text mt-1">{addressErrors.streetAddress}</p>
+                )}
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* City */}
                 <div>
                   <label className="luxury-label-sm">City *</label>
                   <input
                     type="text"
-                    required
+                    name="city"
+                    maxLength={30}
                     value={addressForm.city}
-                    onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
-                    className="luxury-input-sm"
+                    onChange={handleAddressInputChange}
+                    placeholder="City / District"
+                    className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
                   />
+                  {addressErrors.city && (
+                    <p className="luxury-error-text mt-1">{addressErrors.city}</p>
+                  )}
                 </div>
+
+                {/* State */}
                 <div>
                   <label className="luxury-label-sm">State *</label>
                   <input
                     type="text"
-                    required
+                    name="state"
+                    maxLength={30}
                     value={addressForm.state}
-                    onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
-                    className="luxury-input-sm"
+                    onChange={handleAddressInputChange}
+                    placeholder="State"
+                    className={`luxury-input-sm ${addressErrors.state ? 'luxury-input-error' : ''}`}
                   />
+                  {addressErrors.state && (
+                    <p className="luxury-error-text mt-1">{addressErrors.state}</p>
+                  )}
                 </div>
-                               <div>
+
+                {/* Pincode */}
+                <div>
                   <label className="luxury-label-sm">Pincode *</label>
                   <input
                     type="text"
-                    required
+                    name="pincode"
                     maxLength={6}
                     value={addressForm.pincode}
                     onChange={handlePincodeChange}
                     placeholder="6-digit pincode"
-                    className="luxury-input-sm"
+                    className={`luxury-input-sm ${addressErrors.pincode ? 'luxury-input-error' : ''}`}
                   />
+                  {addressErrors.pincode && (
+                    <p className="luxury-error-text mt-1">{addressErrors.pincode}</p>
+                  )}
                 </div>
               </div>
 
@@ -465,7 +649,10 @@ const Profile = () => {
               <div className="flex justify-end gap-3 pt-4 border-t border-[#30463B]/40">
                 <button
                   type="button"
-                  onClick={() => setShowAddressModal(false)}
+                  onClick={() => {
+                    setShowAddressModal(false);
+                    setAddressErrors({});
+                  }}
                   className="luxury-btn-outline"
                 >
                   Cancel
@@ -475,6 +662,38 @@ const Profile = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+            {/* --- CONFIRM DELETE ADDRESS MODAL --- */}
+      {addressToDelete && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-sm text-center">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 border border-red-500/20 flex items-center justify-center mx-auto mb-4">
+              <Trash2 size={22} />
+            </div>
+
+            <h3 className="luxury-modal-title">Delete Address?</h3>
+            <p className="text-xs text-[#D0C5AF]/80 mb-6">
+              Are you sure you want to delete this address?
+            </p>
+
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAddressToDelete(null)}
+                className="luxury-btn-outline"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteAddress}
+                className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-sm bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-colors"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

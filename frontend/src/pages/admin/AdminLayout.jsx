@@ -27,7 +27,8 @@ const AdminLayout = ({ children }) => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useAuth();
+
+  const { user,setUser } = useAuth();
 
   const handleAdminLogout = async () => {
     try {
@@ -35,9 +36,10 @@ const AdminLayout = ({ children }) => {
     } catch (e) {
       // ignore
     }
+    setUser(null);
     setShowLogoutModal(false);
     toast.success('Admin signed out');
-    navigate('/login');
+    navigate('/login',{replace:true});
   };
 
   // Exact 13 Navigation items from Figma:

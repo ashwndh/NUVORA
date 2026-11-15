@@ -23,6 +23,7 @@ const EditProfile = () => {
   const [currentOtp, setCurrentOtp] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newEmailOtp, setNewEmailOtp] = useState('');
+  const [newEmailError, setNewEmailError] = useState('');
   const [currentOtpSent, setCurrentOtpSent] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
   const fileInputRef = useRef(null);
@@ -178,24 +179,44 @@ const EditProfile = () => {
     }
   };
 
+   // Handle typing & real-time check for same email
+  const handleNewEmailChange = (e) => {
+    const val = e.target.value;
+    setNewEmail(val);
+
+    const clean = val.trim().toLowerCase();
+    const current = (user?.email || '').trim().toLowerCase();
+
+    if (clean && clean === current) {
+      setNewEmailError('New email cannot be the same as your current email');
+    } else {
+      setNewEmailError('');
+    }
+  };
+
   // 3. Send OTP to New Email
   const handleSendNewEmailOtp = async (e) => {
     e.preventDefault();
-    const cleanEmail = newEmail.trim();
+    const cleanEmail = newEmail.trim().toLowerCase();
+    const current = (user?.email || '').trim().toLowerCase();
 
     if (!cleanEmail) {
+      setNewEmailError('Please enter a new email address');
       toast.error('Please enter a new email address');
       return;
     }
-    if (cleanEmail === user.email) {
+    if (cleanEmail === current) {
+      setNewEmailError('New email cannot be the same as your current email');
       toast.error('New email cannot be the same as your current email');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setNewEmailError('Please enter a valid email address');
       toast.error('Please enter a valid email address');
       return;
     }
 
+    setNewEmailError('');
     setEmailLoading(true);
     try {
       const response = await api.post('/users/change-email/send-otp', { newEmail: cleanEmail });
@@ -461,17 +482,20 @@ const EditProfile = () => {
                 <p className="text-xs text-[#D0C5AF]/80">
                   Step 2 of 2: Enter your new email address. A verification code will be sent to it.
                 </p>
-                <div>
+                            <div>
                   <label className="luxury-label-sm">NEW EMAIL ADDRESS *</label>
                   <input
                     type="email"
                     required
                     maxLength={64}
                     value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
+                    onChange={handleNewEmailChange}
                     placeholder="newemail@example.com"
-                    className="luxury-input-sm"
+                    className={`luxury-input-sm ${newEmailError ? 'luxury-input-error' : ''}`}
                   />
+                  {newEmailError && (
+                    <p className="luxury-error-text mt-1">{newEmailError}</p>
+                  )}
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-[#30463B]/40">

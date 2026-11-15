@@ -4,6 +4,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import GoogleAuthButton from '../components/GoogleAuthButton';
+import { useAuth } from '../context/AuthContext';
+import { useEffect } from 'react';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -18,6 +20,13 @@ const Register = () => {
   const [errors, setErrors] = useState({});
 
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+useEffect(() => {
+  if (user) {
+    navigate(user.role === 'admin' ? '/admin/dashboard' : '/', { replace: true });
+  }
+}, [user, navigate]);
 
     // Strict Input Validation
   const validate = () => {

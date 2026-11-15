@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState,useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -13,8 +13,19 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const { login } = useAuth();
+  const { user,login } = useAuth();
   const navigate = useNavigate();
+
+    // If already logged in, never allow visiting the login page (redirect immediately)
+  useEffect(() => {
+    if (user) {
+      if (user.role === 'admin') {
+        navigate('/admin/dashboard', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
+    }
+  }, [user, navigate]);
   
   // Input validation
   const validate = () => {
@@ -72,9 +83,9 @@ const Login = () => {
 
         // if admin go to admin panel, if user go to home
       if (response.data.user.role === 'admin') {
-  navigate('/admin/dashboard');
+  navigate('/admin/dashboard',{replace:true});
 }else {
-          navigate('/');
+          navigate('/', {replace:true});
         }
       }
     } catch (error) {

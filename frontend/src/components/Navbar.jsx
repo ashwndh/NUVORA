@@ -13,7 +13,7 @@ const Navbar = () => {
     await logout();
         setShowLogoutModal(false);
     toast.success('logout successfully');
-    navigate('/login');
+    navigate('/login',{replace:true});
   };
 
   return (<>

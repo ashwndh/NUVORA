@@ -328,6 +328,14 @@ export const forgotPasswordReset=async(req,res,next)=>{
           res.status(400);
           throw new Error('Password must contain uppercase, lowercase, number, and a special character');
         }
+                // Disallow setting the same password as current
+        if (user.password) {
+          const isSamePassword = await user.matchPassword(newPassword);
+          if (isSamePassword) {
+            res.status(400);
+            throw new Error('New password cannot be the same as current password');
+          }
+        }
 
         //update the new password
         user.password=newPassword;

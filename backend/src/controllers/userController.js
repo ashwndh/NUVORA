@@ -220,18 +220,26 @@ export const sendEmailChangeOtp = async (req, res, next) => {
       throw new Error('Accounts created with Google cannot change their email address.');
     }
 
-    if (!newEmail) {
+      if (!newEmail) {
       res.status(400);
       throw new Error('Enter the new email');
     }
 
-    if (newEmail === user.email) {
+    const cleanNewEmail = newEmail.trim().toLowerCase();
+    const currentEmail = user.email.trim().toLowerCase();
+
+    // Disallow changing to the current email
+    if (cleanNewEmail === currentEmail) {
       res.status(400);
-      throw new Error('This is your existing email');
+      throw new Error('New email cannot be the same as your current email');
     }
 
     // Check if another user is already using this email
-    const emailExists = await User.findOne({ email: newEmail });
+    const emailExists = await User.findOne({ email: cleanNewEmail });
+    if (emailExists) {
+      res.status(400);
+      throw new Error('Email is already registered with another account');
+    }
     if (emailExists) {
       res.status(400);
       throw new Error('Email already exists');
@@ -260,6 +268,13 @@ export const verifyEmailChangeOtp = async (req, res, next) => {
       res.status(400);
       throw new Error('enter Email and OTP');
     }
+        const cleanNewEmail = newEmail.trim().toLowerCase();
+    const currentEmail = user.email.trim().toLowerCase();
+
+    if (cleanNewEmail === currentEmail) {
+      res.status(400);
+      throw new Error('New email cannot be the same as your current email');
+    }
     const otpRecord = await OTP.findOne({ email: newEmail, otp, type: 'email_change' });
     if (!otpRecord) {
       res.status(400);
@@ -283,34 +298,71 @@ export const verifyEmailChangeOtp = async (req, res, next) => {
 
 //===> ADDRESS management <===//
 
-  //6.add address
+   // 6. Add Address
   export const addAddress = async (req, res, next) => {
   try {
     const { fullName, phone, streetAddress, city, state, pincode, isDefault } = req.body;
-    if (!fullName || !phone || !streetAddress || !city || !state || !pincode) {
+
+    const trimmedName = (fullName || '').trim();
+    const trimmedPhone = (phone || '').trim();
+    const trimmedStreet = (streetAddress || '').trim();
+    const trimmedCity = (city || '').trim();
+    const trimmedState = (state || '').trim();
+    const trimmedPin = (pincode || '').trim();
+
+    if (!trimmedName || !trimmedPhone || !trimmedStreet || !trimmedCity || !trimmedState || !trimmedPin) {
       res.status(400);
-      throw new Error('must enter all fields');
+      throw new Error('All address fields are required');
     }
+
+    if (trimmedName.length < 3 || trimmedName.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedName)) {
+      res.status(400);
+      throw new Error('Name must be between 3 and 30 characters and contain letters only');
+    }
+
+    if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
+      res.status(400);
+      throw new Error('Please enter a valid 10-digit mobile number (starts with 6-9)');
+    }
+
+    if (trimmedStreet.length < 5 || trimmedStreet.length > 100) {
+      res.status(400);
+      throw new Error('Street address must be between 5 and 100 characters');
+    }
+
+    if (trimmedCity.length < 2 || trimmedCity.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedCity)) {
+      res.status(400);
+      throw new Error('City must be between 2 and 30 characters and contain letters only');
+    }
+
+    if (trimmedState.length < 2 || trimmedState.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedState)) {
+      res.status(400);
+      throw new Error('State must be between 2 and 30 characters and contain letters only');
+    }
+
+    if (!/^[1-9][0-9]{5}$/.test(trimmedPin)) {
+      res.status(400);
+      throw new Error('Please enter a valid 6-digit postal pincode');
+    }
+
     const user = await User.findById(req.user._id);
-    // other addresses default change when this set as default
     if (isDefault) {
       user.addresses.forEach((addr) => (addr.isDefault = false));
     }
-    // automatically set default when it is the first address
     const shouldBeDefault = user.addresses.length === 0 ? true : isDefault || false;
     user.addresses.push({
-      fullName,
-      phone,
-      streetAddress,
-      city,
-      state,
-      pincode,
+      fullName: trimmedName,
+      phone: trimmedPhone,
+      streetAddress: trimmedStreet,
+      city: trimmedCity,
+      state: trimmedState,
+      pincode: trimmedPin,
       isDefault: shouldBeDefault,
     });
     await user.save();
     res.status(201).json({
       success: true,
-      message: 'address added successfully',
+      message: 'Address added successfully',
       addresses: user.addresses,
     });
   } catch (error) {
@@ -318,38 +370,81 @@ export const verifyEmailChangeOtp = async (req, res, next) => {
   }
 };
 
-//7.update address
+// 7. Update Address
 export const updateAddress = async (req, res, next) => {
   try {
     const { addressId } = req.params;
     const { fullName, phone, streetAddress, city, state, pincode, isDefault } = req.body;
+
+    const trimmedName = (fullName || '').trim();
+    const trimmedPhone = (phone || '').trim();
+    const trimmedStreet = (streetAddress || '').trim();
+    const trimmedCity = (city || '').trim();
+    const trimmedState = (state || '').trim();
+    const trimmedPin = (pincode || '').trim();
+
+    if (!trimmedName || !trimmedPhone || !trimmedStreet || !trimmedCity || !trimmedState || !trimmedPin) {
+      res.status(400);
+      throw new Error('All address fields are required');
+    }
+
+    if (trimmedName.length < 3 || trimmedName.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedName)) {
+      res.status(400);
+      throw new Error('Name must be between 3 and 30 characters and contain letters only');
+    }
+
+    if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
+      res.status(400);
+      throw new Error('Please enter a valid 10-digit mobile number (starts with 6-9)');
+    }
+
+    if (trimmedStreet.length < 5 || trimmedStreet.length > 100) {
+      res.status(400);
+      throw new Error('Street address must be between 5 and 100 characters');
+    }
+
+    if (trimmedCity.length < 2 || trimmedCity.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedCity)) {
+      res.status(400);
+      throw new Error('City must be between 2 and 30 characters and contain letters only');
+    }
+
+    if (trimmedState.length < 2 || trimmedState.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedState)) {
+      res.status(400);
+      throw new Error('State must be between 2 and 30 characters and contain letters only');
+    }
+
+    if (!/^[1-9][0-9]{5}$/.test(trimmedPin)) {
+      res.status(400);
+      throw new Error('Please enter a valid 6-digit postal pincode');
+    }
+
     const user = await User.findById(req.user._id);
     const address = user.addresses.id(addressId);
     if (!address) {
       res.status(404);
-      throw new Error('address not found');
+      throw new Error('Address not found');
     }
     if (isDefault) {
       user.addresses.forEach((addr) => (addr.isDefault = false));
     }
-    address.fullName = fullName || address.fullName;
-    address.phone = phone || address.phone;
-    address.streetAddress = streetAddress || address.streetAddress;
-    address.city = city || address.city;
-    address.state = state || address.state;
-    address.pincode = pincode || address.pincode;
+    address.fullName = trimmedName;
+    address.phone = trimmedPhone;
+    address.streetAddress = trimmedStreet;
+    address.city = trimmedCity;
+    address.state = trimmedState;
+    address.pincode = trimmedPin;
     if (isDefault !== undefined) address.isDefault = isDefault;
+
     await user.save();
     res.status(200).json({
       success: true,
-      message: 'address updated successfully',
+      message: 'Address updated successfully',
       addresses: user.addresses,
     });
   } catch (error) {
     next(error);
   }
 };
-
 //delete address
 export const deleteAddress = async (req, res, next) => {
   try {

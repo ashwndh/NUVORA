@@ -43,9 +43,9 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
         toast.success(res.data.message || 'Signed in with Google');
         login(res.data.user);
         if (res.data.user.role === 'admin') {
-          navigate('/admin/users');
+          navigate('/admin/users',{replace:true});
         } else {
-          navigate('/');
+          navigate('/', {replace:true});
         }
       }
     } catch (error) {
