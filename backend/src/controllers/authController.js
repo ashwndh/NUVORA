@@ -1,8 +1,8 @@
+import jwt from "jsonwebtoken";
 import User from "../models/userModel.js";
 import OTP from "../models/otpModel.js";
-import { generateToken } from "../utils/generateToken.js";
 import { sendOtpEmail } from "../services/emailService.js";
-
+import { generateToken, generateAccessToken } from "../utils/generateToken.js";
 //function of creating 6 digit otp
 const generateOtpNumber=()=>{
     return Math.floor(100000+Math.random()*900000).toString();
@@ -407,5 +407,34 @@ export const googleAuth = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+//for refreshing access token
+export const refreshAccessToken = async (req, res) => {
+  const refreshToken = req.cookies.refreshToken;
+
+  if (!refreshToken) {
+    return res.status(401).json({ message: 'No refresh token provided' });
+  }
+
+  try {
+    // Verify the Refresh Token with the refresh secret
+    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+    
+    // Find user to ensure they still exist and are not blocked
+    const user = await User.findById(decoded.userId);
+    if (!user || user.isBlocked) {
+      return res.status(403).json({ message: 'User not authorized' });
+    }
+
+    // Generate a new 15-minute Access Token
+    const newAccessToken = generateAccessToken(user._id);
+
+    res.status(200).json({
+      success: true,
+      accessToken: newAccessToken,
+    });
+  } catch (error) {
+    return res.status(403).json({ message: 'Invalid or expired refresh token' });
   }
 };

@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 
 export const sendOtpEmail = async (email, otp, type = 'Verification') => {
-  // Transporter INSIDE function — env vars guaranteed loaded by now
+
   const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {

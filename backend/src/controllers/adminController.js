@@ -4,13 +4,11 @@ import User from '../models/userModel.js'
 
 export const getAllUsers=async(req,res,next)=>{
     try{
-        //gets the query parameters
         const page=parseInt(req.query.page) || 1;
         const limit=parseInt(req.query.limit) || 10;
         const search =req.query.search?req.query.search.trim():'';
 
 
-        //makes search query
         const query={
             role:'user',
         };
@@ -25,11 +23,9 @@ export const getAllUsers=async(req,res,next)=>{
             ]
         }
 
-        //find total users
         const totalUsers=await User.countDocuments(query);
 
 
-        //getting users from DB
         const users=await User.find(query)
         .select('-password')
         .sort({createdAt:-1})
@@ -64,13 +60,11 @@ export const toggleBlockUser=async(req,res,next)=>{
             throw new Error('user not found')
         }
 
-        //dont allow to block admin account
         if(user.role==='admin'){
             res.status(400);
             throw new Error('can not block admin')
         }
 
-        //change current block status
         user.isBlocked=!user.isBlocked;
         await user.save();
 

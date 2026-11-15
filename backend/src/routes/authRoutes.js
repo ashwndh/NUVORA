@@ -9,6 +9,7 @@ import {
     forgotPasswordReset,
     forgotPasswordVerifyOtp,
     googleAuth,
+    refreshAccessToken,
 } from '../controllers/authController.js'
 
 const router = express.Router();
@@ -29,4 +30,6 @@ router.post('/google', googleAuth);
 router.post('/forgot-password/send-otp',forgotPasswordSendOtp);
 router.post('/forgot-password/verify-reset',forgotPasswordReset);
 router.post('/forgot-password/verify-otp', forgotPasswordVerifyOtp); 
+//refresh token
+router.post('/refresh-token', refreshAccessToken);
 export default router;
