@@ -1,11 +1,11 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/userModel.js';
 
-// 1. Customer / User Protection (verifies the Access Token)
+// verifies the Access Token
 export const protect = async (req, res, next) => {
   let token;
 
-  // Check Authorization header (Bearer <token>) OR cookies
+  // Check authorization header or cookies
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
   } else if (req.cookies && (req.cookies.accessToken || req.cookies.user_jwt || req.cookies.jwt)) {
@@ -18,7 +18,7 @@ export const protect = async (req, res, next) => {
   }
 
     try {
-    // Verifies with JWT_SECRET (for cookies) or ACCESS_TOKEN_SECRET (for Bearer tokens)
+    // verifies with JWT_SECRET (for cookies) or ACCESS_TOKEN_SECRET (for Bearer tokens)
     let decoded;
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
@@ -44,7 +44,7 @@ export const protect = async (req, res, next) => {
   }
 };
 
-// 2. Admin Console Protection (verifies Access Token + Admin role)
+// 2. Admin Console Protection
 export const adminProtect = async (req, res, next) => {
   let token;
 

@@ -58,7 +58,7 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
   useEffect(() => {
     if (!clientId) return;
 
-    // Load Google Identity Services SDK
+    // Load Google Identity Services 
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;

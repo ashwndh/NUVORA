@@ -3,12 +3,12 @@ import User from "../models/userModel.js";
 import OTP from "../models/otpModel.js";
 import { sendOtpEmail } from "../services/emailService.js";
 import { generateToken, generateAccessToken } from "../utils/generateToken.js";
-//function of creating 6 digit otp
+
 const generateOtpNumber=()=>{
     return Math.floor(100000+Math.random()*900000).toString();
 };
 
-//1.otp for signup
+//otp for signup
 
 export const sendSignupOtp=async(req,res,next)=>{
     try{
@@ -19,22 +19,19 @@ export const sendSignupOtp=async(req,res,next)=>{
             throw new Error('Email required')
         }
 
-        // checking the email is existing
         const existingUser =await User.findOne({email});
         if(existingUser){
             res.status(400);
             throw new Error('email already exist')
         }
         const otp=generateOtpNumber();
-        //OTP shows in terminal
+
         console.log(` SIGNUP OTP FOR ${email}: ${otp}`);
 
-        //change old otp
         await OTP.deleteMany({email,type:'signup'});
         await OTP.create({email,otp,type:'signup'});
 
 
-        //otp send through email
         await sendOtpEmail(email,otp,'Signup Verification')
 
         res.status(200).json({
@@ -47,7 +44,7 @@ export const sendSignupOtp=async(req,res,next)=>{
 
 };
 
-// 2. verify the otp and completing the registration
+// verify the otp and completing the registration
 export const verifySignupOtp = async (req, res, next) => {
   try {
     const { name, email, phone, password, otp } = req.body;
@@ -62,18 +59,15 @@ export const verifySignupOtp = async (req, res, next) => {
       throw new Error('Name must be between 3 and 50 letters with no numbers or symbols');
     }
 
-    // Phone check
     if (phone && !/^[6-9]\d{9}$/.test(phone.trim())) {
       res.status(400);
       throw new Error('Please enter a valid 10-digit phone number');
     }
-        // Email length check
     if (email.trim().length > 64) {
       res.status(400);
       throw new Error('Email cannot exceed 64 characters');
     }
 
-    // Password strength check
     if (/\s/.test(password)) {
       res.status(400);
       throw new Error('Password cannot contain spaces');
@@ -90,7 +84,6 @@ export const verifySignupOtp = async (req, res, next) => {
       throw new Error('Password must be at least 6 characters and contain uppercase, lowercase, number, and a special character');
     }
 
-    // checking the otp
     const otpRecord = await OTP.findOne({ email, otp, type: 'signup' });
     if (!otpRecord) {
       res.status(400);
@@ -128,7 +121,8 @@ export const verifySignupOtp = async (req, res, next) => {
     next(error);
   }
 };
-//3.resend OTP
+
+//resend OTP
 export const resendOtp=async(req,res,next)=>{
     try{
         const{email,type='signup'}=req.body;
@@ -155,7 +149,7 @@ res.status(200).json({
     }
 }
 
-//4.user/admin login
+//user/admin login
 export const loginUser=async (req,res,next)=>{
     try{
         const{email,password}=req.body;
@@ -175,14 +169,12 @@ export const loginUser=async (req,res,next)=>{
        throw new Error('This account was created with Google. Please use Continue with Google.');
      }
      
-        //checking password is correct
         const isMatch=await user.matchPassword(password);
         if(!isMatch){
             res.status(401);
             throw new Error('invalid password or password')
         }
 
-        //checking the it is a blocked user
         if(user.isBlocked){
             res.status(403)
             throw new Error('you are blocked by admin')
@@ -190,8 +182,9 @@ export const loginUser=async (req,res,next)=>{
 
         
 
-        // Generate role-specific token (admin_jwt for admin, user_jwt for customer)
+        // generate role-specific token 
         const cookieName = user.role === 'admin' ? 'admin_jwt' : 'user_jwt';
+
         generateToken(res, user._id, cookieName);
         res.status(200).json({
              success: true,
@@ -244,7 +237,6 @@ export const forgotPasswordSendOtp = async (req, res, next) => {
       throw new Error('No account found with this email address');
     }
 
-    // Google accounts cannot reset password
     if (!user.password) {
       res.status(400);
       throw new Error('This account was created with Google and does not have a password.');
@@ -266,7 +258,7 @@ export const forgotPasswordSendOtp = async (req, res, next) => {
   }
 };
 
-// 6b. Verify OTP step before resetting password
+// Verify OTP step before resetting password
 export const forgotPasswordVerifyOtp = async (req, res, next) => {
   try {
     const { email, otp } = req.body;
@@ -290,7 +282,7 @@ export const forgotPasswordVerifyOtp = async (req, res, next) => {
   }
 };
 
-//7.password changing using otp verifcation in forgot password
+//password changing using otp verifcation in forgot password
 export const forgotPasswordReset=async(req,res,next)=>{
     try{
         const {email,otp,newPassword}=req.body;
@@ -312,7 +304,7 @@ export const forgotPasswordReset=async(req,res,next)=>{
             throw new Error('user not found')
         }
 
-        // Validate new password (no spaces, 6 to 32 chars, strong pattern)
+        // Validate new password
         if (/\s/.test(newPassword)) {
           res.status(400);
           throw new Error('Password cannot contain spaces');
@@ -328,7 +320,7 @@ export const forgotPasswordReset=async(req,res,next)=>{
           res.status(400);
           throw new Error('Password must contain uppercase, lowercase, number, and a special character');
         }
-                // Disallow setting the same password as current
+                // not allow the same password as current
         if (user.password) {
           const isSamePassword = await user.matchPassword(newPassword);
           if (isSamePassword) {
@@ -366,13 +358,11 @@ export const googleAuth = async (req, res, next) => {
     let user = await User.findOne({ $or: [{ email }, { googleId }] });
 
     if (user) {
-      // If user is blocked by admin
       if (user.isBlocked) {
         res.status(403);
         throw new Error('Your account has been blocked by admin');
       }
 
-      // Link googleId if not previously linked
       if (!user.googleId) {
         user.googleId = googleId;
         if (!user.profileImage && profileImage) user.profileImage = profileImage;
@@ -385,7 +375,7 @@ export const googleAuth = async (req, res, next) => {
         email,
         googleId,
         profileImage: profileImage || '',
-        isVerified: true, // Google emails are already verified
+        isVerified: true, 
       });
     }
 
@@ -418,16 +408,17 @@ export const refreshAccessToken = async (req, res) => {
   }
 
   try {
-    // Verify the Refresh Token with the refresh secret
+    // verify the Refresh Token with the refresh secret
     const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
     
-    // Find user to ensure they still exist and are not blocked
+    // find user to ensure they still exist and are not blocked
     const user = await User.findById(decoded.userId);
+    
     if (!user || user.isBlocked) {
       return res.status(403).json({ message: 'User not authorized' });
     }
 
-    // Generate a new 15-minute Access Token
+    // generate a new 15-minute Access Token
     const newAccessToken = generateAccessToken(user._id);
 
     res.status(200).json({

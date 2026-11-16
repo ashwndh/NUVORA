@@ -39,7 +39,7 @@ const EditProfile = () => {
     }
   }, [user]);
 
-  // Handle direct file upload to Cloudinary
+  // handle direct file upload to Cloudinary
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -75,18 +75,18 @@ const EditProfile = () => {
     }
   };
 
-  // Handle typing & real-time character limit warnings
+  // handle typing & real-time character limit warnings
   const handleChange = (e) => {
     let { name, value } = e.target;
 
-    // Phone: only allow digits and cut off at 10 digits
+    // phonenumber: only allow digits and cut off at 10 digits
     if (name === 'phone') {
       value = value.replace(/\D/g, '').slice(0, 10);
     }
 
     setFormData((prev) => ({ ...prev, [name]: value }));
 
-    // Show warnings when maximum limit is reached
+    // show warnings when maximum limit is reached
     if (name === 'name' && value.length >= 30) {
       setErrors((prev) => ({ ...prev, name: 'Maximum 30 characters reached' }));
     } else if (name === 'phone' && value.length >= 10) {

@@ -42,7 +42,7 @@ const AdminLayout = ({ children }) => {
     navigate('/login',{replace:true});
   };
 
-  // Exact 13 Navigation items from Figma:
+  // sidebar
   const menuItems = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard size={18} />, enabled: true },
     { name: 'Products', path: '/admin/products', icon: <Watch size={18} />, enabled: false },

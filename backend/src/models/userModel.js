@@ -59,7 +59,7 @@ const userSchema = new mongoose.Schema(
     addresses: [addressSchema],
   },
   {
-    timestamps: true, // createdAt, updatedAt automatically comes (usefull for Descending sorting)
+    timestamps: true, 
   }
 );
 

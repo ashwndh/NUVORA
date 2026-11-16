@@ -10,7 +10,7 @@ const generateOtpNumber =()=>{
 };
 
 
-//1.show the profile details
+//show the profile details
 
 export const getUserProfile = async (req, res, next) => {
   try {
@@ -36,7 +36,7 @@ export const getUserProfile = async (req, res, next) => {
   }
 };
 
-//2.edit the profile details
+//edit the profile details
 
 export const updateUserProfile=async(req,res,next)=>{
     try{
@@ -73,7 +73,7 @@ export const updateUserProfile=async(req,res,next)=>{
     }
 }
 
-// 3.change pasword
+// change pasword
 export const changePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -102,18 +102,15 @@ export const changePassword = async (req, res, next) => {
       throw new Error('Current password is incorrect');
     }
 
-    // Check new password strength (no spaces, 6+ chars, uppercase, lowercase, number, symbol)
     if (/\s/.test(newPassword)) {
       res.status(400);
       throw new Error('New password cannot contain spaces');
     }
-        // Disallow setting the same password
     if (currentPassword === newPassword) {
       res.status(400);
       throw new Error('New password cannot be the same as current password');
     }
 
-    // Limit length to 32 characters
     if (newPassword.length > 32) {
       res.status(400);
       throw new Error('New password cannot exceed 32 characters');
@@ -138,7 +135,7 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
-// 4a. Send OTP to CURRENT email to start email change
+// send otp to current email 
 export const sendCurrentEmailOtp = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
@@ -169,7 +166,7 @@ export const sendCurrentEmailOtp = async (req, res, next) => {
   }
 };
 
-// 4b. Verify CURRENT email OTP to unlock entering new email
+// verify current email otp
 export const verifyCurrentEmailOtp = async (req, res, next) => {
   try {
     const { otp } = req.body;
@@ -190,7 +187,7 @@ export const verifyCurrentEmailOtp = async (req, res, next) => {
       throw new Error('Invalid or expired OTP');
     }
 
-    // Delete used OTP
+    // delete used otp
     await OTP.deleteOne({ _id: otpRecord._id });
 
     res.status(200).json({
@@ -203,7 +200,7 @@ export const verifyCurrentEmailOtp = async (req, res, next) => {
 };
 
 
-// 4. OTP send to the new email for changing email
+// otp send to the new email 
 export const sendEmailChangeOtp = async (req, res, next) => {
   try {
     const { newEmail } = req.body;
@@ -228,7 +225,7 @@ export const sendEmailChangeOtp = async (req, res, next) => {
     const cleanNewEmail = newEmail.trim().toLowerCase();
     const currentEmail = user.email.trim().toLowerCase();
 
-    // Disallow changing to the current email
+    // dont allow to the current email
     if (cleanNewEmail === currentEmail) {
       res.status(400);
       throw new Error('New email cannot be the same as your current email');
@@ -260,7 +257,7 @@ export const sendEmailChangeOtp = async (req, res, next) => {
   }
 };
 
-//5.update the email when after verifies the otp
+//update the email when after verifies the otp
 export const verifyEmailChangeOtp = async (req, res, next) => {
   try {
     const { newEmail, otp } = req.body;
@@ -296,9 +293,9 @@ export const verifyEmailChangeOtp = async (req, res, next) => {
 
 
 
-//===> ADDRESS management <===//
+// ADDRESS management
 
-   // 6. Add Address
+   // add Address
   export const addAddress = async (req, res, next) => {
   try {
     const { fullName, phone, streetAddress, city, state, pincode, isDefault } = req.body;
@@ -370,7 +367,7 @@ export const verifyEmailChangeOtp = async (req, res, next) => {
   }
 };
 
-// 7. Update Address
+//update Address
 export const updateAddress = async (req, res, next) => {
   try {
     const { addressId } = req.params;
@@ -464,7 +461,7 @@ export const deleteAddress = async (req, res, next) => {
 
 
 
-// Upload profile photo directly to Cloudinary
+// upload profile photo directly to Cloudinary
 export const uploadProfileImage = async (req, res, next) => {
   try {
     if (!req.file) {
@@ -489,7 +486,7 @@ export const uploadProfileImage = async (req, res, next) => {
           return next(error);
         }
 
-        // Save Cloudinary secure URL to user profile
+        // Save Cloudinary secure url to user profile
         user.profileImage = result.secure_url;
         await user.save();
 

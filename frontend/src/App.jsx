@@ -36,7 +36,7 @@ function App() {
             },
             success: {
               iconTheme: {
-                primary: '#FFE9B0', // Luxury champagne gold checkmark
+                primary: '#FFE9B0', 
                 secondary: '#161616',
               },
             },
