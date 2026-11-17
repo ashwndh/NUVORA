@@ -336,7 +336,7 @@ const EditProfile = () => {
               disabled={uploadingImage}
               className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#FFE9B0] hover:underline"
             >
-              {uploadingImage ? 'UPLOADING TO CLOUDINARY...' : 'UPLOAD NEW PHOTO'}
+              {uploadingImage ? 'UPLOADING...' : 'UPLOAD NEW PHOTO'}
             </button>
             <span className="text-[10px] text-[#D0C5AF]/50 mt-1">
               Supports JPG, PNG, WEBP (Max 5MB)

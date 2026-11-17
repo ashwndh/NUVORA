@@ -1,61 +1,35 @@
-import  User from '../models/userModel.js';
-import OTP from '../models/otpModel.js';
-import { sendOtpEmail } from '../services/emailService.js';
-import cloudinary from '../config/cloudinary.js';
+import {
+  getUserProfileService,
+  updateUserProfileService,
+  changePasswordService,
+  sendCurrentEmailOtpService,
+  verifyCurrentEmailOtpService,
+  sendEmailChangeOtpService,
+  verifyEmailChangeOtpService,
+  addAddressService,
+  updateAddressService,
+  deleteAddressService,
+  uploadProfileImageService,
+} from '../services/userService.js';
 
-//6 digit otp function
-
-const generateOtpNumber =()=>{
-    return Math.floor(100000+Math.random()*900000).toString();
-};
-
-
-//show the profile details
-
+// get Profile Details
 export const getUserProfile = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      res.status(404);
-      throw new Error('User not found');
-    }
-
-    const userObj = user.toObject();
-    const hasPassword = Boolean(user.password);
-    delete userObj.password;
-
-    res.status(200).json({
-      success: true,
-      user: {
-        ...userObj,
-        hasPassword,
-      },
-    });
+    const user = await getUserProfileService(req.user._id);
+    res.status(200).json({ success: true, user });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-//edit the profile details
-
-export const updateUserProfile=async(req,res,next)=>{
-    try{
-        const user=await User.findById(req.user._id);
-        if(!user){
-            res.status(404);
-            throw new Error('user not found')
-        }
-        user.name=req.body.name || user.name;
-        user.phone=req.body.phone || user.phone;
-        if(req.body.profileImage){
-            user.profileImage=req.body.profileImage;
-        }
-
-        const updatedUser= await user.save();
-
-        res.status(200).json({
-                success: true,
-      message: 'profile updated succesfully',
+// update Profile 
+export const updateUserProfile = async (req, res, next) => {
+  try {
+    const updatedUser = await updateUserProfileService(req.user._id, req.body);
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
       user: {
         _id: updatedUser._id,
         name: updatedUser.name,
@@ -64,404 +38,124 @@ export const updateUserProfile=async(req,res,next)=>{
         profileImage: updatedUser.profileImage,
         role: updatedUser.role,
       },
-        })
+    });
+  } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
+    next(error);
+  }
+};
 
-
-
-    }catch(error){
-        next(error)
-    }
-}
-
-// change pasword
+// change Password
 export const changePassword = async (req, res, next) => {
   try {
-    const { currentPassword, newPassword } = req.body;
-
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      res.status(404);
-      throw new Error('User not found');
-    }
-
-    // Block users who signed up with Google first (no password exists)
-    if (!user.password) {
-      res.status(400);
-      throw new Error('Accounts created with Google do not have a password and cannot change password.');
-    }
-
-    if (!currentPassword || !newPassword) {
-      res.status(400);
-      throw new Error('Please enter both current and new password');
-    }
-
-    // Check existing password
-    const isMatch = await user.matchPassword(currentPassword);
-    if (!isMatch) {
-      res.status(400);
-      throw new Error('Current password is incorrect');
-    }
-
-    if (/\s/.test(newPassword)) {
-      res.status(400);
-      throw new Error('New password cannot contain spaces');
-    }
-    if (currentPassword === newPassword) {
-      res.status(400);
-      throw new Error('New password cannot be the same as current password');
-    }
-
-    if (newPassword.length > 32) {
-      res.status(400);
-      throw new Error('New password cannot exceed 32 characters');
-    }
-
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>_\-]).{6,}$/;
-    if (!passwordRegex.test(newPassword)) {
-      res.status(400);
-      throw new Error('New password must be at least 6 characters and contain uppercase, lowercase, number, and a special character');
-    }
-
-    // Save new password
-    user.password = newPassword;
-    await user.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Password changed successfully',
-    });
+    const result = await changePasswordService(req.user._id, req.body);
+    res.status(200).json({ success: true, message: result.message });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-// send otp to current email 
+// send OTP to Current Email
 export const sendCurrentEmailOtp = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      res.status(404);
-      throw new Error('User not found');
-    }
-
-    // Google-only users cannot change email
-    if (!user.password) {
-      res.status(400);
-      throw new Error('Google-authenticated accounts cannot change their email.');
-    }
-
-    const otp = generateOtpNumber();
-    await OTP.deleteMany({ email: user.email, type: 'current_email_verify' });
-    await OTP.create({ email: user.email, otp, type: 'current_email_verify' });
-
-    await sendOtpEmail(user.email, otp, 'Verify Current Email for Email Change');
-    console.log(`CURRENT EMAIL OTP FOR ${user.email}: ${otp}`);
-
+    const result = await sendCurrentEmailOtpService(req.user._id);
     res.status(200).json({
       success: true,
-      message: `OTP sent to your current email (${user.email})`,
+      message: `OTP sent to your current email (${result.email})`,
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-// verify current email otp
+// verify Current Email OTP
 export const verifyCurrentEmailOtp = async (req, res, next) => {
   try {
-    const { otp } = req.body;
-    if (!otp) {
-      res.status(400);
-      throw new Error('Please enter the OTP');
-    }
-
-    const user = await User.findById(req.user._id);
-    const otpRecord = await OTP.findOne({
-      email: user.email,
-      otp,
-      type: 'current_email_verify',
-    });
-
-    if (!otpRecord) {
-      res.status(400);
-      throw new Error('Invalid or expired OTP');
-    }
-
-    // delete used otp
-    await OTP.deleteOne({ _id: otpRecord._id });
-
-    res.status(200).json({
-      success: true,
-      message: 'Current email verified. You may now enter your new email.',
-    });
+    const result = await verifyCurrentEmailOtpService(req.user._id, req.body.otp);
+    res.status(200).json({ success: true, message: result.message });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-
-// otp send to the new email 
+// send OTP to New Email
 export const sendEmailChangeOtp = async (req, res, next) => {
   try {
-    const { newEmail } = req.body;
-
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      res.status(404);
-      throw new Error('User not found');
-    }
-
-    // Block users who signed up with Google first
-    if (!user.password) {
-      res.status(400);
-      throw new Error('Accounts created with Google cannot change their email address.');
-    }
-
-      if (!newEmail) {
-      res.status(400);
-      throw new Error('Enter the new email');
-    }
-
-    const cleanNewEmail = newEmail.trim().toLowerCase();
-    const currentEmail = user.email.trim().toLowerCase();
-
-    // dont allow to the current email
-    if (cleanNewEmail === currentEmail) {
-      res.status(400);
-      throw new Error('New email cannot be the same as your current email');
-    }
-
-    // Check if another user is already using this email
-    const emailExists = await User.findOne({ email: cleanNewEmail });
-    if (emailExists) {
-      res.status(400);
-      throw new Error('Email is already registered with another account');
-    }
-    if (emailExists) {
-      res.status(400);
-      throw new Error('Email already exists');
-    }
-
-    const otp = generateOtpNumber();
-    await OTP.deleteMany({ email: newEmail, type: 'email_change' });
-    await OTP.create({ email: newEmail, otp, type: 'email_change' });
-
-    // Send OTP to new email
-    await sendOtpEmail(newEmail, otp, 'Email Change Verification');
+    const result = await sendEmailChangeOtpService(req.user._id, req.body.newEmail);
     res.status(200).json({
       success: true,
-      message: `OTP sent to your new email (${newEmail})`,
+      message: `OTP sent to your new email (${result.newEmail})`,
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-//update the email when after verifies the otp
+// verify New Email OTP
 export const verifyEmailChangeOtp = async (req, res, next) => {
   try {
-    const { newEmail, otp } = req.body;
-    if (!newEmail || !otp) {
-      res.status(400);
-      throw new Error('enter Email and OTP');
-    }
-        const cleanNewEmail = newEmail.trim().toLowerCase();
-    const currentEmail = user.email.trim().toLowerCase();
-
-    if (cleanNewEmail === currentEmail) {
-      res.status(400);
-      throw new Error('New email cannot be the same as your current email');
-    }
-    const otpRecord = await OTP.findOne({ email: newEmail, otp, type: 'email_change' });
-    if (!otpRecord) {
-      res.status(400);
-      throw new Error('invalid otp');
-    }
-    const user = await User.findById(req.user._id);
-    user.email = newEmail;
-    await user.save();
-    await OTP.deleteOne({ _id: otpRecord._id });
+    const result = await verifyEmailChangeOtpService(req.user._id, req.body);
     res.status(200).json({
       success: true,
-      message: 'email updated successfully',
-      email: user.email,
+      message: 'Email updated successfully',
+      email: result.email,
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-
-
-// ADDRESS management
-
-   // add Address
-  export const addAddress = async (req, res, next) => {
+// add Address
+export const addAddress = async (req, res, next) => {
   try {
-    const { fullName, phone, streetAddress, city, state, pincode, isDefault } = req.body;
-
-    const trimmedName = (fullName || '').trim();
-    const trimmedPhone = (phone || '').trim();
-    const trimmedStreet = (streetAddress || '').trim();
-    const trimmedCity = (city || '').trim();
-    const trimmedState = (state || '').trim();
-    const trimmedPin = (pincode || '').trim();
-
-    if (!trimmedName || !trimmedPhone || !trimmedStreet || !trimmedCity || !trimmedState || !trimmedPin) {
-      res.status(400);
-      throw new Error('All address fields are required');
-    }
-
-    if (trimmedName.length < 3 || trimmedName.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedName)) {
-      res.status(400);
-      throw new Error('Name must be between 3 and 30 characters and contain letters only');
-    }
-
-    if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
-      res.status(400);
-      throw new Error('Please enter a valid 10-digit mobile number (starts with 6-9)');
-    }
-
-    if (trimmedStreet.length < 5 || trimmedStreet.length > 100) {
-      res.status(400);
-      throw new Error('Street address must be between 5 and 100 characters');
-    }
-
-    if (trimmedCity.length < 2 || trimmedCity.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedCity)) {
-      res.status(400);
-      throw new Error('City must be between 2 and 30 characters and contain letters only');
-    }
-
-    if (trimmedState.length < 2 || trimmedState.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedState)) {
-      res.status(400);
-      throw new Error('State must be between 2 and 30 characters and contain letters only');
-    }
-
-    if (!/^[1-9][0-9]{5}$/.test(trimmedPin)) {
-      res.status(400);
-      throw new Error('Please enter a valid 6-digit postal pincode');
-    }
-
-    const user = await User.findById(req.user._id);
-    if (isDefault) {
-      user.addresses.forEach((addr) => (addr.isDefault = false));
-    }
-    const shouldBeDefault = user.addresses.length === 0 ? true : isDefault || false;
-    user.addresses.push({
-      fullName: trimmedName,
-      phone: trimmedPhone,
-      streetAddress: trimmedStreet,
-      city: trimmedCity,
-      state: trimmedState,
-      pincode: trimmedPin,
-      isDefault: shouldBeDefault,
-    });
-    await user.save();
+    const addresses = await addAddressService(req.user._id, req.body);
     res.status(201).json({
       success: true,
       message: 'Address added successfully',
-      addresses: user.addresses,
+      addresses,
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-//update Address
+// update Address
 export const updateAddress = async (req, res, next) => {
   try {
-    const { addressId } = req.params;
-    const { fullName, phone, streetAddress, city, state, pincode, isDefault } = req.body;
-
-    const trimmedName = (fullName || '').trim();
-    const trimmedPhone = (phone || '').trim();
-    const trimmedStreet = (streetAddress || '').trim();
-    const trimmedCity = (city || '').trim();
-    const trimmedState = (state || '').trim();
-    const trimmedPin = (pincode || '').trim();
-
-    if (!trimmedName || !trimmedPhone || !trimmedStreet || !trimmedCity || !trimmedState || !trimmedPin) {
-      res.status(400);
-      throw new Error('All address fields are required');
-    }
-
-    if (trimmedName.length < 3 || trimmedName.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedName)) {
-      res.status(400);
-      throw new Error('Name must be between 3 and 30 characters and contain letters only');
-    }
-
-    if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
-      res.status(400);
-      throw new Error('Please enter a valid 10-digit mobile number (starts with 6-9)');
-    }
-
-    if (trimmedStreet.length < 5 || trimmedStreet.length > 100) {
-      res.status(400);
-      throw new Error('Street address must be between 5 and 100 characters');
-    }
-
-    if (trimmedCity.length < 2 || trimmedCity.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedCity)) {
-      res.status(400);
-      throw new Error('City must be between 2 and 30 characters and contain letters only');
-    }
-
-    if (trimmedState.length < 2 || trimmedState.length > 30 || !/^[A-Za-z\s]+$/.test(trimmedState)) {
-      res.status(400);
-      throw new Error('State must be between 2 and 30 characters and contain letters only');
-    }
-
-    if (!/^[1-9][0-9]{5}$/.test(trimmedPin)) {
-      res.status(400);
-      throw new Error('Please enter a valid 6-digit postal pincode');
-    }
-
-    const user = await User.findById(req.user._id);
-    const address = user.addresses.id(addressId);
-    if (!address) {
-      res.status(404);
-      throw new Error('Address not found');
-    }
-    if (isDefault) {
-      user.addresses.forEach((addr) => (addr.isDefault = false));
-    }
-    address.fullName = trimmedName;
-    address.phone = trimmedPhone;
-    address.streetAddress = trimmedStreet;
-    address.city = trimmedCity;
-    address.state = trimmedState;
-    address.pincode = trimmedPin;
-    if (isDefault !== undefined) address.isDefault = isDefault;
-
-    await user.save();
+    const addresses = await updateAddressService(req.user._id, req.params.addressId, req.body);
     res.status(200).json({
       success: true,
       message: 'Address updated successfully',
-      addresses: user.addresses,
+      addresses,
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
-//delete address
+
+// delete Address
 export const deleteAddress = async (req, res, next) => {
   try {
-    const { addressId } = req.params;
-    const user = await User.findById(req.user._id);
-    user.addresses = user.addresses.filter((addr) => addr._id.toString() !== addressId);
-    await user.save();
+    const addresses = await deleteAddressService(req.user._id, req.params.addressId);
     res.status(200).json({
       success: true,
-      message: 'delete the address successfully',
-      addresses: user.addresses,
+      message: 'Delete the address successfully',
+      addresses,
     });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
 
-
-
-// upload profile photo directly to Cloudinary
+// upload Profile Photo
 export const uploadProfileImage = async (req, res, next) => {
   try {
     if (!req.file) {
@@ -469,45 +163,15 @@ export const uploadProfileImage = async (req, res, next) => {
       throw new Error('Please select an image file to upload');
     }
 
-    const user = await User.findById(req.user._id);
-    if (!user) {
-      res.status(404);
-      throw new Error('User not found');
-    }
-
-    // Upload memory buffer to Cloudinary using upload_stream
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: 'novora_profiles',
-        transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'face' }],
-      },
-      async (error, result) => {
-        if (error) {
-          return next(error);
-        }
-
-        // Save Cloudinary secure url to user profile
-        user.profileImage = result.secure_url;
-        await user.save();
-
-        res.status(200).json({
-          success: true,
-          message: 'Profile image uploaded successfully',
-          profileImage: result.secure_url,
-          user: {
-            _id: user._id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone,
-            role: user.role,
-            profileImage: user.profileImage,
-          },
-        });
-      }
-    );
-
-    uploadStream.end(req.file.buffer);
+    const result = await uploadProfileImageService(req.user._id, req.file);
+    res.status(200).json({
+      success: true,
+      message: 'Profile image uploaded successfully',
+      profileImage: result.profileImage,
+      user: result.user,
+    });
   } catch (error) {
+    if (error.statusCode) res.status(error.statusCode);
     next(error);
   }
 };
