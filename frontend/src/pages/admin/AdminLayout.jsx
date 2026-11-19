@@ -45,8 +45,8 @@ const AdminLayout = ({ children }) => {
   // sidebar
   const menuItems = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard size={18} />, enabled: true },
-    { name: 'Products', path: '/admin/products', icon: <Watch size={18} />, enabled: false },
-    { name: 'Categories', path: '/admin/categories', icon: <FolderTree size={18} />, enabled: false },
+    { name: 'Products', path: '/admin/products', icon: <Watch size={18} />, enabled: true },
+    { name: 'Categories', path: '/admin/categories', icon: <FolderTree size={18} />, enabled: true },
     { name: 'Orders', path: '/admin/orders', icon: <ShoppingBag size={18} />, enabled: false },
     { name: 'Returns', path: '/admin/returns', icon: <RotateCcw size={18} />, enabled: false },
     { name: 'Users', path: '/admin/users', icon: <Users size={18} />, enabled: true }, // ACTIVE LINK

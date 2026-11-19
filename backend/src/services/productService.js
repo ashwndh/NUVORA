@@ -1,0 +1,227 @@
+import Product from '../models/productModel.js';
+import Category from '../models/categoryModel.js';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
+import s3Client from '../config/s3.js';
+
+//1. Upload Multiple Product Images to AWS S3 & Loops through cropped image files and returns array of public S3 URLs
+ 
+export const uploadProductImagesService = async (files) => {
+  if (!files || files.length === 0) {
+    throw new Error('Please select images to upload');
+  }
+
+  const uploadPromises = files.map(async (file) => {
+    const fileExt = file.originalname ? file.originalname.split('.').pop() : 'jpeg';
+    const fileName = `products/${Date.now()}-${Math.round(Math.random() * 1e9)}.${fileExt}`;
+
+    const uploadParams = {
+      Bucket: process.env.AWS_BUCKET_NAME,
+      Key: fileName,
+      Body: file.buffer,
+      ContentType: file.mimetype || 'image/jpeg',
+    };
+
+    await s3Client.send(new PutObjectCommand(uploadParams));
+
+    return `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileName}`;
+  });
+
+  const imageUrls = await Promise.all(uploadPromises);
+  return imageUrls;
+};
+
+//2. Create Product & Validates minimum 3 images, valid prices, stock, and category
+ 
+export const createProductService = async ({
+  name,
+  description,
+  brand,
+  category,
+  regularPrice,
+  salePrice,
+  stock,
+  images,
+}) => {
+  const cleanName = name?.trim();
+  if (!cleanName) throw new Error('Product name is required');
+  if (cleanName.length < 3) throw new Error('Product name must be at least 3 characters');
+
+  // Verify unique product name
+  const existingProduct = await Product.findOne({
+    name: { $regex: new RegExp(`^${cleanName}$`, 'i') },
+  });
+  if (existingProduct) throw new Error(`Product "${cleanName}" already exists`);
+
+  // Verify category exists
+  const existingCategory = await Category.findById(category);
+  if (!existingCategory) throw new Error('Selected category does not exist');
+
+  // Validate images count (Specification: minimum 3 images)
+  if (!Array.isArray(images) || images.length < 3) {
+    throw new Error('Product must have at least 3 images');
+  }
+
+  // Validate prices
+  const regPrice = Number(regularPrice);
+  if (isNaN(regPrice) || regPrice <= 0) {
+    throw new Error('Regular price must be a valid positive number');
+  }
+
+  let slPrice = null;
+  if (salePrice !== undefined && salePrice !== null && salePrice !== '') {
+    slPrice = Number(salePrice);
+    if (isNaN(slPrice) || slPrice < 0) {
+      throw new Error('Sale price cannot be negative');
+    }
+    if (slPrice >= regPrice) {
+      throw new Error('Sale price must be less than regular price');
+    }
+  }
+
+  // Validate stock
+  const stockQty = Number(stock);
+  if (isNaN(stockQty) || stockQty < 0) {
+    throw new Error('Stock quantity cannot be negative');
+  }
+
+  const product = await Product.create({
+    name: cleanName,
+    description: description?.trim() || '',
+    brand: brand?.trim() || '',
+    category,
+    regularPrice: regPrice,
+    salePrice: slPrice,
+    stock: stockQty,
+    images,
+    isDeleted: false,
+  });
+
+  return product;
+};
+
+ //3. Get All Products for Admin (Search, Filter, Pagination, Descending Sort)
+
+export const getProductsAdminService = async ({
+  page = 1,
+  limit = 8,
+  search = '',
+  category = '',
+}) => {
+  const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+  const limitNumber = Math.max(1, parseInt(limit, 10) || 8);
+  const skip = (pageNumber - 1) * limitNumber;
+
+  const query = {};
+
+  // Search by name or brand
+  if (search && search.trim() !== '') {
+    const searchRegex = { $regex: search.trim(), $options: 'i' };
+    query.$or = [{ name: searchRegex }, { brand: searchRegex }];
+  }
+
+  // Filter by category
+  if (category && category !== 'all') {
+    query.category = category;
+  }
+
+  // Descending sort (createdAt: -1 -> newest first)
+  const [products, totalProducts] = await Promise.all([
+    Product.find(query)
+      .populate('category', 'name isDeleted')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNumber),
+    Product.countDocuments(query),
+  ]);
+
+  const totalPages = Math.ceil(totalProducts / limitNumber) || 1;
+
+  return {
+    products,
+    totalProducts,
+    totalPages,
+    currentPage: pageNumber,
+    limit: limitNumber,
+  };
+};
+
+ //4. Get Single Product by ID
+export const getProductByIdService = async (productId) => {
+  const product = await Product.findById(productId).populate('category', 'name isDeleted');
+  if (!product) throw new Error('Product not found');
+  return product;
+};
+
+ // 5. Update Product (Edit)
+export const updateProductService = async (productId, updateData) => {
+  const product = await Product.findById(productId);
+  if (!product) throw new Error('Product not found');
+
+  if (updateData.name) {
+    const cleanName = updateData.name.trim();
+    const duplicate = await Product.findOne({
+      _id: { $ne: productId },
+      name: { $regex: new RegExp(`^${cleanName}$`, 'i') },
+    });
+    if (duplicate) throw new Error(`Another product with name "${cleanName}" already exists`);
+    product.name = cleanName;
+  }
+
+  if (updateData.description !== undefined) product.description = updateData.description.trim();
+  if (updateData.brand !== undefined) product.brand = updateData.brand.trim();
+
+  if (updateData.category) {
+    const existingCategory = await Category.findById(updateData.category);
+    if (!existingCategory) throw new Error('Selected category does not exist');
+    product.category = updateData.category;
+  }
+
+  if (updateData.regularPrice !== undefined) {
+    const regPrice = Number(updateData.regularPrice);
+    if (isNaN(regPrice) || regPrice <= 0) throw new Error('Invalid regular price');
+    product.regularPrice = regPrice;
+  }
+
+  if (updateData.salePrice !== undefined) {
+    if (updateData.salePrice === '' || updateData.salePrice === null) {
+      product.salePrice = null;
+    } else {
+      const slPrice = Number(updateData.salePrice);
+      if (isNaN(slPrice) || slPrice < 0) throw new Error('Invalid sale price');
+      if (slPrice >= product.regularPrice) {
+        throw new Error('Sale price must be less than regular price');
+      }
+      product.salePrice = slPrice;
+    }
+  }
+
+  if (updateData.stock !== undefined) {
+    const stockQty = Number(updateData.stock);
+    if (isNaN(stockQty) || stockQty < 0) throw new Error('Stock cannot be negative');
+    product.stock = stockQty;
+  }
+
+  if (updateData.images) {
+    if (!Array.isArray(updateData.images) || updateData.images.length < 3) {
+      throw new Error('Product must have at least 3 images');
+    }
+    product.images = updateData.images;
+  }
+
+  await product.save();
+  return product;
+};
+
+ // 6. Soft Delete / Toggle Product Status (List - Unlist)
+export const toggleProductStatusService = async (productId) => {
+  const product = await Product.findById(productId);
+  if (!product) throw new Error('Product not found');
+
+  product.isDeleted = !product.isDeleted;
+  await product.save();
+
+  return {
+    product,
+    status: product.isDeleted ? 'Unlisted' : 'Listed',
+  };
+};

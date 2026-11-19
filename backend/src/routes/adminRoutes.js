@@ -1,6 +1,23 @@
 import express from 'express';
 import { getAllUsers, toggleBlockUser } from '../controllers/adminController.js';
 import { adminProtect } from '../middlewares/authMiddleware.js';
+import {
+  createCategory,
+  getAllCategories,
+  getCategoryById,
+  updateCategory,
+  toggleCategoryStatus,
+} from '../controllers/categoryController.js';
+import {
+  uploadProductImages,
+  createProduct,
+  getAllProductsAdmin,
+  getProductById,
+  updateProduct,
+  toggleProductStatus,
+} from '../controllers/productController.js';
+import { upload } from '../middlewares/uploadMiddleware.js';
+
 
 const router = express.Router();
 
@@ -29,5 +46,20 @@ router.get('/check-auth', (req, res) => {
 // user Management
 router.get('/users', getAllUsers);
 router.patch('/users/:id/block', toggleBlockUser);
+
+// Category Management
+router.post('/categories', createCategory);
+router.get('/categories', getAllCategories);
+router.get('/categories/:id', getCategoryById);
+router.put('/categories/:id', updateCategory);
+router.patch('/categories/:id/toggle-status', toggleCategoryStatus);
+
+// Product Management
+router.post('/products/upload-images', upload.array('images', 10), uploadProductImages);
+router.post('/products', createProduct);
+router.get('/products', getAllProductsAdmin);
+router.get('/products/:id', getProductById);
+router.put('/products/:id', updateProduct);
+router.patch('/products/:id/toggle-status', toggleProductStatus);
 
 export default router;

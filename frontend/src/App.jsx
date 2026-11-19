@@ -11,6 +11,11 @@ import EditProfile from './pages/EditProfile';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminRoute from './components/AdminRoute';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminCategories from './pages/admin/AdminCategories';
+import AdminProducts from './pages/admin/AdminProducts';
+import AddProduct from './pages/admin/AddProduct';
+import EditProduct from './pages/admin/EditProduct';
+
 
 function App() {
   return (
@@ -64,6 +69,11 @@ function App() {
             {/* Admin Routes */}
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             <Route path="/admin/users" element={<AdminRoute> <AdminUsers /> </AdminRoute>  }/>
+            <Route path="/admin/categories" element={<AdminRoute> <AdminCategories /> </AdminRoute> } />
+            <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
+            <Route path="/admin/products/add" element={<AdminRoute><AddProduct /></AdminRoute>} />
+            <Route path="/admin/products/edit/:id" element={<AdminRoute><EditProduct /></AdminRoute>} />
+          
           </Routes>
         </div>
       </Router>
