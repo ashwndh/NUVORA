@@ -1,4 +1,5 @@
 import Category from "../models/categoryModel.js";
+import Product from "../models/productModel.js";
 
 //1.create new category
 
@@ -43,23 +44,39 @@ export const getCategoriesService=async({page=1,limit=10,search=''})=>{
     query.name = { $regex: search.trim(), $options: 'i' }; // case-insensitive partial match
   }
 
-    // Fetch with Descending Sort (createdAt: -1 -> newest first)
-  const [categories, totalCategories] = await Promise.all([
+      // Fetch with Descending Sort (createdAt: -1 -> newest first)
+  const [rawCategories, totalCategories] = await Promise.all([
     Category.find(query)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNumber),
     Category.countDocuments(query),
   ]);
-  const totalPages=Math.ceil(totalCategories/limitNumber)||1;
 
-  return{
-      categories,
+  // Count active products in each category
+  const categories = await Promise.all(
+    rawCategories.map(async (cat) => {
+      const productCount = await Product.countDocuments({
+        category: cat._id,
+        isDeleted: false,
+      });
+
+      return {
+        ...cat.toObject(),
+        productCount,
+      };
+    })
+  );
+
+  const totalPages = Math.ceil(totalCategories / limitNumber) || 1;
+
+  return {
+    categories,
     totalCategories,
     totalPages,
     currentPage: pageNumber,
     limit: limitNumber,
-  }
+  };
 };
 
 

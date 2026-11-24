@@ -1,5 +1,38 @@
 import mongoose from 'mongoose';
 
+// 1. Color Variant Schema with Individual Stock
+const variantSchema = new mongoose.Schema(
+  {
+    color: {
+      type: String,
+      required: [true, 'Color name is required'],
+      trim: true,
+    },
+    colorCode: {
+      type: String,
+      default: '#D4AF37',
+      trim: true,
+    },
+    stock: {
+      type: Number,
+      required: [true, 'Variant stock is required'],
+      min: [0, 'Variant stock cannot be negative'],
+      default: 0,
+    },
+    images: {
+      type: [String],
+      default: [],
+    },
+        sku: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+  },
+  { _id: true }
+);
+
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -34,9 +67,14 @@ const productSchema = new mongoose.Schema(
       default: null,
       min: [0, 'Sale price cannot be negative'],
     },
+    // Color Variants with individual stock
+    variants: {
+      type: [variantSchema],
+      default: [],
+    },
+    // Total aggregated stock (Sum of all variants, or direct stock if no variants)
     stock: {
       type: Number,
-      required: [true, 'Stock quantity is required'],
       min: [0, 'Stock cannot be negative'],
       default: 0,
     },
@@ -58,9 +96,16 @@ const productSchema = new mongoose.Schema(
     },
   },
   {
-    timestamps: true, // creates createdAt and updatedAt (useful for descending sort)
+    timestamps: true,
   }
 );
+
+// Automatically recalculate total stock from variants before saving
+productSchema.pre('save', function () {
+  if (this.variants && this.variants.length > 0) {
+    this.stock = this.variants.reduce((total, v) => total + (Number(v.stock) || 0), 0);
+  }
+});
 
 // Indexes for high-speed searching & sorting
 productSchema.index({ name: 'text', brand: 'text' });

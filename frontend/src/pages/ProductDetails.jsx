@@ -1,0 +1,673 @@
+import { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';import {
+  Watch,
+  ShieldCheck,
+  Truck,
+  RotateCcw,
+  Sparkles,
+  ShoppingBag,
+  Heart,
+  ChevronRight,
+  Star,
+} from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { addToCart } from '../redux/slices/cartSlice';
+import { toggleWishlist } from '../redux/slices/wishlistSlice';
+import { useAuth } from '../context/AuthContext';
+import toast from 'react-hot-toast';
+import Navbar from '../components/Navbar';
+import api from '../api/axios';
+
+const ProductDetails = () => {
+const { id } = useParams();
+const navigate = useNavigate();
+const [searchParams, setSearchParams] = useSearchParams();
+const colorParam = searchParams.get('color');
+const dispatch = useDispatch();
+const { user } = useAuth();
+const { actionLoading } = useSelector((state) => state.cart);
+const { items: wishlistItems } = useSelector((state) => state.wishlist);
+
+  const [product, setProduct] = useState(null);
+  const [brandInfo, setBrandInfo] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedImage, setSelectedImage] = useState(0);
+  const [isUnavailable, setIsUnavailable] = useState(false);
+  const [quantity, setQuantity] = useState(1);
+  const [selectedVariant, setSelectedVariant] = useState(null);
+  const currentWishlistKey = selectedVariant
+    ? `${product?._id}-${selectedVariant.color}`
+    : `${product?._id}-default`;
+  const isInWishlist = wishlistItems.some(
+    (item) => (item.wishlistKey || item._id) === currentWishlistKey
+  );
+
+// Interactive Zoom / Lightbox State
+const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  // Amazon-Style Dynamic Hover Zoom States
+  const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handleMouseMove = (e) => {
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(100, ((e.clientX - left) / width) * 100));
+    const y = Math.max(0, Math.min(100, ((e.clientY - top) / height) * 100));
+    setZoomPos({ x, y });
+  };
+  useEffect(() => {
+    const fetchProductDetails = async () => {
+      setLoading(true);
+      try {
+        const response = await api.get(`/products/${id}`);
+        if (response.data.success) {
+          setProduct(response.data.product);
+         setBrandInfo(response.data.brandInfo || null);
+          setRelatedProducts(response.data.relatedProducts || []);
+          setSelectedImage(0);
+          setQuantity(1);
+        }
+           } catch (error) {
+        // If product is unlisted or soft-deleted, set unavailable state
+        setIsUnavailable(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProductDetails();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [id, navigate]);
+    // Automatically select variant from URL if specified, otherwise default to first in-stock
+  useEffect(() => {
+    if (product?.variants && product.variants.length > 0) {
+      const matchedByUrl = colorParam
+        ? product.variants.find((v) => v.color.toLowerCase() === colorParam.toLowerCase())
+        : null;
+
+      const firstAvailable = product.variants.find((v) => v.stock > 0) || product.variants[0];
+      setSelectedVariant(matchedByUrl || firstAvailable);
+    } else {
+      setSelectedVariant(null);
+    }
+  }, [product, colorParam]);
+
+
+  const handleAddToBag = async () => {
+    if (!user) {
+      toast.error('Please sign in to add timepieces to your bag.');
+      navigate('/login', { state: { from: `/product/${id}` } });
+      return;
+    }
+
+    try {
+      const variantPhoto = (selectedVariant?.images && selectedVariant.images[0]) || displayImages[0] || product.images?.[0];
+
+      const resultAction = await dispatch(
+        addToCart({
+          productId: product._id,
+          quantity,
+          color: selectedVariant ? selectedVariant.color : null,
+          colorCode: selectedVariant ? selectedVariant.colorCode : null,
+          image: variantPhoto,
+        })
+      );
+
+      if (addToCart.fulfilled.match(resultAction)) {
+        toast.success(`Added ${quantity} timepiece(s) (${selectedVariant?.color || 'Edition'}) to your bag!`);
+      } else {
+        toast.error(resultAction.payload || 'Failed to add to bag');
+      }
+    } catch {
+      toast.error('Something went wrong. Please try again.');
+    }
+  };
+
+  const handleToggleWishlist = () => {
+    const variantPhoto = displayImages[0] || product.images?.[0];
+    dispatch(
+      toggleWishlist({
+        ...product,
+        selectedVariant,
+        displayImage: variantPhoto,
+      })
+    );
+    if (isInWishlist) {
+      toast.success(`Removed ${selectedVariant ? selectedVariant.color : ''} edition from wishlist`);
+    } else {
+      toast.success(`Saved ${selectedVariant ? selectedVariant.color : ''} edition to your wishlist`);
+    }
+  };
+
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+        <Navbar />
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-16 flex-1 w-full animate-pulse">
+          <div className="h-4 bg-[#1C1B1B] w-48 rounded mb-8" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <div className="aspect-square bg-[#141414] rounded-sm" />
+            <div className="space-y-6">
+              <div className="h-4 bg-[#1C1B1B] w-24 rounded" />
+              <div className="h-8 bg-[#1C1B1B] w-3/4 rounded" />
+              <div className="h-6 bg-[#1C1B1B] w-1/3 rounded" />
+              <div className="h-24 bg-[#1C1B1B] rounded" />
+              <div className="h-12 bg-[#1C1B1B] w-full rounded" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+    // Elegant Screen if product was Soft Deleted / Unlisted
+  if (isUnavailable) {
+    return (
+      <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+        <Navbar />
+        <div className="max-w-xl mx-auto px-6 py-28 text-center my-auto flex-1 flex flex-col justify-center items-center">
+          <div className="w-16 h-16 rounded-full bg-red-950/40 border border-red-500/40 flex items-center justify-center mb-6">
+            <Watch size={30} className="text-red-400" />
+          </div>
+          <span className="text-[10px] uppercase tracking-[0.25em] text-red-400 font-semibold block mb-2">
+            Archived Edition
+          </span>
+          <h2 className="text-2xl font-heading font-medium text-white mb-3">
+            Timepiece Currently Unavailable
+          </h2>
+          <p className="text-xs text-[#D0C5AF]/70 leading-relaxed mb-8 max-w-md">
+            This bespoke timepiece has been unlisted from the NUVORA catalog or is no longer available in our active collection.
+          </p>
+          <Link to="/shop" className="luxury-btn-gold inline-flex items-center gap-2">
+            Explore Active Collections
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!product) return null;
+
+  const hasDiscount = product.salePrice && product.salePrice < product.regularPrice;
+  const discountPercent = hasDiscount
+    ? Math.round(((product.regularPrice - product.salePrice) / product.regularPrice) * 100)
+    : 0;
+   const validVariantImages = (selectedVariant?.images || []).filter((img) =>
+    product?.images?.includes(img)
+  );
+  const displayImages = validVariantImages.length > 0 ? validVariantImages : (product?.images || []);
+  // Effective stock: uses selected variant stock if variants exist, otherwise general stock
+  const effectiveStock = selectedVariant ? selectedVariant.stock : (product.stock || 0);
+  const isOutOfStock = effectiveStock === 0;
+  return (
+    <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+      <Navbar />
+
+      {/* ================= 1. BREADCRUMBS ================= */}
+      <div className="border-b border-[#30463B]/40 bg-[#121E19]/40 py-4 px-4 sm:px-8 text-xs text-[#D0C5AF]/70 uppercase tracking-wider">
+        <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto">
+          <Link to="/" className="hover:text-[#FFE9B0] transition-colors">
+            Home
+          </Link>
+          <ChevronRight size={12} className="text-gray-500" />
+          <Link to="/shop" className="hover:text-[#FFE9B0] transition-colors">
+            Collections
+          </Link>
+                 {product.category?.name && (
+            <>
+              <ChevronRight size={12} className="text-gray-500" />
+              <Link
+                to={`/shop?category=${product.category?._id || product.category}`}
+                className="hover:text-[#FFE9B0] transition-colors"
+              >
+                {product.category.name}
+              </Link>
+            </>
+          )}
+          <ChevronRight size={12} className="text-gray-500" />
+          <span className="text-[#FFE9B0] font-medium truncate max-w-xs">{product.name}</span>
+        </div>
+      </div>
+
+      {/* ================= 2. MAIN PRODUCT VIEW ================= */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          
+          {/* LEFT: Zoomable Main Image + Thumbnails */}
+          <div className="lg:col-span-6 space-y-4">
+                 {/* Main Product Image */}
+            <div
+              onClick={() => setIsLightboxOpen(true)}
+              onMouseEnter={() => setIsHovered(true)}
+              onMouseMove={handleMouseMove}
+              onMouseLeave={() => setIsHovered(false)}
+              className="w-full aspect-square bg-[#121212] border border-[#30463B]/60 rounded-sm overflow-hidden relative cursor-crosshair flex items-center justify-center group"
+            >
+              {/* Badges */}
+              <div className="absolute top-4 left-4 z-20 flex flex-col gap-2 pointer-events-none">
+                {isOutOfStock ? (
+                  <span className="bg-red-950/90 text-red-300 border border-red-500/50 text-[10px] uppercase font-bold tracking-widest px-2.5 py-1 rounded-sm shadow-md">
+                    Out of Stock
+                  </span>
+                ) : effectiveStock <= 5 ? (
+                  <span className="bg-amber-950/90 text-amber-300 border border-amber-500/50 text-[10px] uppercase font-bold tracking-widest px-2.5 py-1 rounded-sm shadow-md">
+                    Only {effectiveStock} Left In Stock
+                  </span>
+                ) : (
+                  <span className="bg-[#121E19]/90 text-[#FFE9B0] border border-[#FFE9B0]/40 text-[10px] uppercase font-bold tracking-widest px-2.5 py-1 rounded-sm">
+                    In Stock
+                  </span>
+                )}
+
+                {hasDiscount && (
+                  <span className="bg-[#FFE9B0] text-[#131313] text-[10px] uppercase font-bold tracking-widest px-2.5 py-1 rounded-sm shadow-md">
+                    {discountPercent}% OFF
+                  </span>
+                )}
+              </div>
+
+              {/* Main Image */}
+              {product.images && product.images.length > 0 ? (
+                <img
+                  src={displayImages[selectedImage] || displayImages[0]}
+                  alt={product.name}
+                  style={{
+                    transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
+                    transform: isHovered ? 'scale(2.5)' : 'scale(1)',
+                  }}
+                  className="w-full h-full object-contain object-center transition-transform duration-100 ease-out pointer-events-none will-change-transform"
+                />
+              ) : (
+                <Watch size={64} className="text-gray-600" />
+              )}
+
+              {/* Status Hint Badge */}
+              <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm border border-gray-700/50 px-3 py-1 rounded text-[10px] uppercase tracking-wider text-[#FFE9B0] opacity-80 group-hover:opacity-100 transition-opacity pointer-events-none">
+                {isHovered ? 'Inspecting Timepiece' : 'Hover to Zoom • Click to Expand'}
+              </div>
+            </div>
+
+                    {/* Thumbnail Gallery (Filtered by Selected Color) */}
+            {displayImages && displayImages.length > 1 && (
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+                {displayImages.map((imgUrl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSelectedImage(idx)}
+                    className={`aspect-square bg-[#121212] border rounded-sm overflow-hidden transition-all ${
+                      selectedImage === idx
+                        ? 'border-[#FFE9B0] ring-1 ring-[#FFE9B0]/60'
+                        : 'border-[#30463B]/50 hover:border-gray-500 opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+                  {/* RIGHT: Product Details & Purchase Actions */}
+          <div className="lg:col-span-6 flex flex-col justify-start">
+                       {/* Brand Link & Dynamic Variant SKU */}
+            <div className="flex items-center justify-between mb-2">
+              <Link
+                to={`/shop?brand=${encodeURIComponent(product.brand)}`}
+                className="text-xs uppercase tracking-[0.25em] text-[#D4AF37] font-semibold hover:underline inline-block"
+                title={`Explore all ${product.brand} timepieces`}
+              >
+                {product.brand}
+              </Link>
+
+              {(selectedVariant?.sku || product.sku) && (
+                <span className="text-[10px] font-mono text-gray-400 uppercase tracking-widest bg-[#161616] px-2.5 py-0.5 border border-[#30463B]/60 rounded-sm">
+                  SKU: <span className="text-[#FFE9B0] font-bold">{selectedVariant?.sku || product.sku}</span>
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide mb-4">
+              {product.name}
+            </h1>
+
+            {/* Rating & Reviews Placeholder */}
+            <div className="flex items-center gap-3 mb-6 pb-6 border-b border-[#30463B]/40">
+              <div className="flex items-center text-[#FFE9B0]">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star key={star} size={14} className="fill-[#FFE9B0]" />
+                ))}
+              </div>
+              <span className="text-xs text-[#D0C5AF]/70 font-medium tracking-wider">
+                4.9 / 5.0 (24 Client Reviews)
+              </span>
+            </div>
+
+            {/* Pricing Section */}
+            <div className="mb-6">
+              <div className="flex items-baseline gap-3">
+                {hasDiscount ? (
+                  <>
+                    <span className="text-3xl font-bold text-[#FFE9B0]">
+                      ₹{product.salePrice.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-base text-gray-500 line-through">
+                      ₹{product.regularPrice.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded">
+                      Save ₹{(product.regularPrice - product.salePrice).toLocaleString('en-IN')}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-3xl font-bold text-[#FFE9B0]">
+                    ₹{product.regularPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[#D0C5AF]/60 tracking-wider mt-1">
+                Inclusive of all applicable luxury taxes & insured delivery.
+              </p>
+            </div>
+
+            {/* Description */}
+            <div className="luxury-panel !p-4 mb-6">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#D0C5AF] mb-2">
+                Horological Overview
+              </h3>
+              <p className="text-xs sm:text-sm text-[#D0C5AF]/80 leading-relaxed whitespace-pre-line">
+                {product.description}
+              </p>
+            </div>
+
+                        {/* Color / Edition Swatches */}
+            {product.variants && product.variants.length > 0 && (
+              <div className="mb-6 pb-6 border-b border-[#30463B]/40">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs uppercase tracking-wider text-[#D0C5AF] font-medium flex items-center gap-2">
+                    <span>Color Edition:</span>
+                    <span className="text-white font-semibold">
+                      {selectedVariant?.color || 'Select Color'}
+                    </span>
+                  </span>
+
+                  {/* Per-variant live stock indicator */}
+                  {selectedVariant && (
+                    <span
+                      className={`text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full border ${
+                        selectedVariant.stock === 0
+                          ? 'bg-red-950/80 text-red-300 border-red-500/40'
+                          : selectedVariant.stock <= 5
+                          ? 'bg-amber-950/80 text-amber-300 border-amber-500/40'
+                          : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                      }`}
+                    >
+                       {selectedVariant.stock === 0
+                        ? 'Out of Stock'
+                        : selectedVariant.stock <= 5
+                        ? `Only ${selectedVariant.stock} Left`
+                        : 'In Stock'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Color Swatch Buttons */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {product.variants.map((v) => {
+                    const isSelected = selectedVariant?.color === v.color;
+                    const isVariantOut = v.stock === 0;
+
+                    return (
+                      <button
+                        key={v.color}
+                        type="button"
+                      onClick={() => {
+                        setSelectedVariant(v);
+                        setSelectedImage(0);
+                        setQuantity(1);
+                        setSearchParams({ color: v.color }, { replace: true });
+                      }}
+                        
+                        className={`flex items-center gap-2 px-3 py-2 rounded-sm border text-xs transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-[#FFE9B0] bg-[#FFE9B0]/15 text-[#FFE9B0] shadow-sm'
+                            : 'border-[#30463B]/70 bg-[#161616] text-[#D0C5AF] hover:border-gray-500 hover:text-white'
+                        } ${isVariantOut ? 'opacity-50' : ''}`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                          style={{ backgroundColor: v.colorCode || '#D4AF37' }}
+                        />
+                        <span className="font-medium">{v.color}</span>
+                        {isVariantOut && (
+                          <span className="text-[9px] uppercase text-red-400 font-bold ml-1">
+                            (Out of Stock)
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Purchase Action: Quantity & Add to Cart */}
+            <div className="space-y-4 mb-8">
+              {!isOutOfStock && (
+                <div className="flex items-center gap-4">
+                  <label className="text-xs uppercase tracking-wider text-[#D0C5AF] font-medium">
+                    Quantity:
+                  </label>
+                  <div className="flex items-center border border-[#4D4635] rounded-sm bg-[#1C1B1B]">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                      disabled={quantity <= 1}
+                      className="px-3 py-1.5 text-sm hover:text-[#FFE9B0] disabled:opacity-30"
+                    >
+                      -
+                    </button>
+                    <span className="px-4 py-1.5 text-xs font-bold text-[#FFE9B0] min-w-10 text-center">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((prev) => Math.min(effectiveStock, prev + 1))}
+                      disabled={quantity >= effectiveStock || quantity >= 5}
+                      className="px-3 py-1.5 text-sm hover:text-[#FFE9B0] disabled:opacity-30"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="text-[11px] text-gray-500">
+                    (Max 5 units per client)
+                  </span>
+                </div>
+              )}
+
+                          <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  disabled={isOutOfStock || actionLoading}
+                  onClick={handleAddToBag}
+                  className={`flex-1 py-3.5 px-6 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 ${
+                    isOutOfStock
+                      ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700'
+                      : 'luxury-btn-primary !w-auto cursor-pointer'
+                  }`}
+                >
+                  <ShoppingBag size={16} />
+                  <span>
+                    {actionLoading
+                      ? 'Securing...'
+                      : isOutOfStock
+                      ? 'Out of Stock'
+                      : 'Add To Bag'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  title="Save to Wishlist"
+                  onClick={handleToggleWishlist}
+                  className={`luxury-btn-outline !py-3 !px-4 transition-colors cursor-pointer ${
+                    isInWishlist ? 'border-[#FFE9B0] text-[#FFE9B0] bg-[#FFE9B0]/10' : ''
+                  }`}
+                >
+                  <Heart size={18} className={isInWishlist ? 'fill-[#FFE9B0]' : ''} />
+                </button>
+              </div>
+            </div>
+
+            {/* Luxury Assurances */}
+            <div className="grid grid-cols-2 gap-4 pt-6 border-t border-[#30463B]/40 text-xs text-[#D0C5AF]/80">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck size={18} className="text-[#FFE9B0] shrink-0" />
+                <div>
+                  <h4 className="font-semibold text-white uppercase text-[11px] tracking-wider">
+                    5-Year Warranty
+                  </h4>
+                  <p className="text-[10px] text-gray-400">Official manufacturer warranty included</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Truck size={18} className="text-[#FFE9B0] shrink-0" />
+                <div>
+                  <h4 className="font-semibold text-white uppercase text-[11px] tracking-wider">
+                    Insured Transit
+                  </h4>
+                  <p className="text-[10px] text-gray-400">Complimentary armored courier delivery</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Sparkles size={18} className="text-[#FFE9B0] shrink-0" />
+                <div>
+                  <h4 className="font-semibold text-white uppercase text-[11px] tracking-wider">
+                    Certified Authentic
+                  </h4>
+                  <p className="text-[10px] text-gray-400">Serial number recorded & verified</p>
+                </div>
+              </div>
+
+                          <div className="flex items-start gap-2.5">
+                <RotateCcw size={18} className="text-[#FFE9B0] shrink-0" />
+                <div>
+                  <h4 className="font-semibold text-white uppercase text-[11px] tracking-wider">
+                    Concierge Returns
+                  </h4>
+                  <p className="text-[10px] text-gray-400">7-day doorstep complimentary returns</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Brand Story / Description Block */}
+            {brandInfo?.description && (
+              <div className="mt-6 p-4 rounded-sm bg-[#161616] border border-[#30463B]/50">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-[#FFE9B0] font-semibold">
+                    The Maison — {product.brand}
+                  </span>
+                  <Link
+                    to={`/shop?brand=${encodeURIComponent(product.brand)}`}
+                    className="text-[10px] text-[#FFE9B0]/70 hover:text-[#FFE9B0] transition-colors"
+                  >
+                    View All {product.brand} &rarr;
+                  </Link>
+                </div>
+                <p className="text-xs text-[#D0C5AF]/80 leading-relaxed font-light">
+                  {brandInfo.description}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ================= 3. RELATED RECOMMENDATIONS ================= */}
+        {relatedProducts.length > 0 && (
+          <div className="mt-20 pt-12 border-t border-[#30463B]/50">
+            <div className="text-center mb-10">
+              <span className="text-xs uppercase tracking-[0.25em] text-[#D4AF37] font-semibold">
+                CURATED RECOMMENDATIONS
+              </span>
+              <h2 className="text-2xl font-heading font-medium text-white tracking-wide mt-1">
+                You May Also Admire
+              </h2>
+              <div className="w-10 h-0.5 bg-[#D4AF37] mx-auto mt-2" />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {relatedProducts.map((rel) => {
+                const relDiscount = rel.salePrice && rel.salePrice < rel.regularPrice;
+                return (
+                  <Link
+                    key={rel._id}
+                    to={`/product/${rel._id}`}
+                    className="home-watch-card group p-4 bg-[#141414] border border-[#30463B]/40 hover:border-[#FFE9B0]/60 transition-all"
+                  >
+                    <div className="w-full aspect-square bg-[#0C0C0C] rounded-sm overflow-hidden mb-3 flex items-center justify-center">
+                      {rel.images && rel.images.length > 0 ? (
+                        <img
+                          src={rel.images[0]}
+                          alt={rel.name}
+                          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <Watch size={32} className="text-gray-600" />
+                      )}
+                    </div>
+                    <span className="text-[9px] uppercase tracking-[0.2em] text-[#D4AF37] font-semibold">
+                      {rel.brand}
+                    </span>
+                    <h4 className="text-xs font-medium text-[#E5E2E1] group-hover:text-[#FFE9B0] transition-colors line-clamp-1 mb-1">
+                      {rel.name}
+                    </h4>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xs font-bold text-[#FFE9B0]">
+                        ₹{(relDiscount ? rel.salePrice : rel.regularPrice).toLocaleString('en-IN')}
+                      </span>
+                      {relDiscount && (
+                        <span className="text-[10px] text-gray-500 line-through">
+                          ₹{rel.regularPrice.toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+              {/* ================= LIGHTBOX / FULLSCREEN ZOOM MODAL ================= */}
+        {isLightboxOpen && (
+          <div
+            className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4 sm:p-8 backdrop-blur-md cursor-zoom-out"
+            onClick={() => setIsLightboxOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setIsLightboxOpen(false)}
+              className="absolute top-6 right-6 text-gray-400 hover:text-[#FFE9B0] p-2 bg-[#161616] border border-[#30463B] rounded-full transition-colors z-50 text-sm font-bold w-9 h-9 flex items-center justify-center"
+              title="Close Preview"
+            >
+              ✕
+            </button>
+            <div className="relative max-w-4xl max-h-[85vh] flex items-center justify-center">
+              <img
+                src={displayImages[selectedImage] || displayImages[0]}                alt={product.name}
+                className="max-w-full max-h-[85vh] object-contain rounded shadow-2xl"
+              />
+            </div>
+          </div>
+        )}
+    </div>
+  );
+};
+
+export default ProductDetails;

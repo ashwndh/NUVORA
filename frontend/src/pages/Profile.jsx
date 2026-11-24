@@ -89,12 +89,17 @@ const Profile = () => {
   };
 
   // Real-time input handling & character limits (Same as Register page)
-  const handleAddressInputChange = (e) => {
+   const handleAddressInputChange = (e) => {
     let { name, value } = e.target;
 
-    // Phone: only digits, max 10
     if (name === 'phone') {
-      value = value.replace(/\D/g, '').slice(0, 10);
+      const rawDigits = e.target.value.replace(/\D/g, '');
+      if (rawDigits.length > 10) {
+        setAddressErrors((prev) => ({ ...prev, phone: 'Phone number cannot exceed 10 digits' }));
+      } else {
+        setAddressErrors((prev) => ({ ...prev, phone: '' }));
+      }
+      value = rawDigits.slice(0, 10);
     }
 
     setAddressForm((prev) => ({ ...prev, [name]: value }));
@@ -102,15 +107,13 @@ const Profile = () => {
     // Instant warning when character limit reached
     if (name === 'fullName' && value.length >= 30) {
       setAddressErrors((prev) => ({ ...prev, fullName: 'Maximum 30 characters reached' }));
-    } else if (name === 'phone' && value.length >= 10) {
-      setAddressErrors((prev) => ({ ...prev, phone: 'Maximum 10 digits reached' }));
     } else if (name === 'streetAddress' && value.length >= 100) {
       setAddressErrors((prev) => ({ ...prev, streetAddress: 'Maximum 100 characters reached' }));
     } else if (name === 'city' && value.length >= 30) {
       setAddressErrors((prev) => ({ ...prev, city: 'Maximum 30 characters reached' }));
     } else if (name === 'state' && value.length >= 30) {
       setAddressErrors((prev) => ({ ...prev, state: 'Maximum 30 characters reached' }));
-    } else if (addressErrors[name]) {
+    } else if (name !== 'phone' && addressErrors[name]) {
       setAddressErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
@@ -554,7 +557,7 @@ const Profile = () => {
                   <input
                     type="tel"
                     name="phone"
-                    maxLength={10}
+                    maxLength={11}
                     value={addressForm.phone}
                     onChange={handleAddressInputChange}
       

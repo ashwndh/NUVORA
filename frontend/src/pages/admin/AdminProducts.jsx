@@ -346,8 +346,7 @@ const AdminProducts = () => {
           </div>
 
           {/* Pagination Controls */}
-          {pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between px-6 py-4 border-t border-[#30463B]/50 bg-[#161616]">
+{pagination.totalProducts > 0 && (            <div className="flex items-center justify-between px-6 py-4 border-t border-[#30463B]/50 bg-[#161616]">
               <span className="text-xs text-[#D0C5AF]/60">
                 Page <span className="text-[#FFE9B0] font-semibold">{page}</span> of{' '}
                 <span className="text-[#FFE9B0] font-semibold">{pagination.totalPages}</span>

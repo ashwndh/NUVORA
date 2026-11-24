@@ -41,6 +41,7 @@ export const createProductService = async ({
   salePrice,
   stock,
   images,
+  variants = [],
 }) => {
   const cleanName = name?.trim();
   if (!cleanName) throw new Error('Product name is required');
@@ -92,6 +93,7 @@ export const createProductService = async ({
     regularPrice: regPrice,
     salePrice: slPrice,
     stock: stockQty,
+    variants: Array.isArray(variants) ? variants : [],
     images,
     isDeleted: false,
   });
@@ -199,6 +201,10 @@ export const updateProductService = async (productId, updateData) => {
     const stockQty = Number(updateData.stock);
     if (isNaN(stockQty) || stockQty < 0) throw new Error('Stock cannot be negative');
     product.stock = stockQty;
+  }
+     if (updateData.variants !== undefined) {
+    product.variants = Array.isArray(updateData.variants) ? updateData.variants : [];
+    product.markModified('variants'); // Tells Mongoose to save updated variant numbers
   }
 
   if (updateData.images) {

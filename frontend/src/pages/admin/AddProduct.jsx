@@ -20,6 +20,9 @@ const AddProduct = () => {
   // Categories list for dropdown
   const [categories, setCategories] = useState([]);
 
+//brand list for dropdown
+  const [brands, setBrands] = useState([]); 
+
   // Form Fields State
   const [formData, setFormData] = useState({
     name: '',
@@ -46,20 +49,33 @@ const AddProduct = () => {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
 
-  // 1. Fetch Categories for Dropdown
+  // Color Variants 
+  const [variants, setVariants] = useState([]);
+  const [newColorName, setNewColorName] = useState('');
+  const [newColorCode, setNewColorCode] = useState('#D4AF37');
+  const [newColorStock, setNewColorStock] = useState('');
+
+  // 1. Fetch Categories and brands for Dropdown
+  // 1. Fetch Categories and Brands for Dropdown
   useEffect(() => {
-    const fetchCategories = async () => {
+    const fetchDropdownData = async () => {
       try {
-        const response = await api.get('/admin/categories?limit=100');
-        if (response.data.success) {
-          // Only show active (non-deleted) categories
-          setCategories(response.data.categories.filter((c) => !c.isDeleted));
+        const [catRes, brandRes] = await Promise.all([
+          api.get('/admin/categories?limit=100'),
+          api.get('/admin/brands?limit=100'),
+        ]);
+
+        if (catRes.data.success) {
+          setCategories(catRes.data.categories.filter((c) => !c.isDeleted));
         }
-      } catch (err) {
-        toast.error('Failed to load categories');
+        if (brandRes.data.success) {
+          setBrands(brandRes.data.brands.filter((b) => !b.isDeleted));
+        }
+      } catch {
+        toast.error('Failed to load categories or brands');
       }
     };
-    fetchCategories();
+    fetchDropdownData();
   }, []);
 
   // 2. Handle File Selection (Triggers Image Cropper Queue)
@@ -143,7 +159,48 @@ const AddProduct = () => {
   // 4. Remove a Cropped Image
   const handleRemoveImage = (indexToRemove) => {
     setCroppedImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };  // Add a new color variant
+  const handleAddVariant = (colorName = newColorName, colorCode = newColorCode, initialStock = newColorStock) => {
+    const cleanName = colorName.trim();
+    if (!cleanName) {
+      toast.error('Color name is required');
+      return;
+    }
+    if (variants.some((v) => v.color.toLowerCase() === cleanName.toLowerCase())) {
+      toast.error(`Color "${cleanName}" already added`);
+      return;
+    }
+
+    const stockNum = Math.max(0, parseInt(initialStock, 10) || 0);
+    const updated = [...variants, { color: cleanName, colorCode, stock: stockNum }];
+    setVariants(updated);
+    setNewColorName('');
+    setNewColorStock('');
+
+    // Automatically update total stock
+    const total = updated.reduce((sum, v) => sum + v.stock, 0);
+    setFormData((prev) => ({ ...prev, stock: total }));
   };
+
+  // Update a single variant stock
+  const handleVariantStockChange = (index, value) => {
+    const stockNum = Math.max(0, parseInt(value, 10) || 0);
+    const updated = variants.map((v, i) => (i === index ? { ...v, stock: stockNum } : v));
+    setVariants(updated);
+
+    // Automatically update total stock
+    const total = updated.reduce((sum, v) => sum + v.stock, 0);
+    setFormData((prev) => ({ ...prev, stock: total }));
+  };
+
+  // Remove a variant
+  const handleRemoveVariant = (index) => {
+    const updated = variants.filter((_, i) => i !== index);
+    setVariants(updated);
+    const total = updated.reduce((sum, v) => sum + v.stock, 0);
+    setFormData((prev) => ({ ...prev, stock: total }));
+  };
+
 
   // 5. Form Validations
   const validateForm = () => {
@@ -160,10 +217,8 @@ const AddProduct = () => {
       errors.name = 'Product name must contain letters (cannot be only symbols or spaces)';
     }
 
-    if (!cleanBrand) {
-      errors.brand = 'Brand is required';
-    } else if (!/[a-zA-Z]/.test(cleanBrand)) {
-      errors.brand = 'Brand name must contain letters (cannot be only symbols or spaces)';
+  if (!formData.brand) {
+      errors.brand = 'Please select a brand';
     }
 
     if (!formData.category) {
@@ -249,6 +304,7 @@ const AddProduct = () => {
         regularPrice: Number(formData.regularPrice),
         salePrice: formData.salePrice !== '' ? Number(formData.salePrice) : null,
         stock: Number(formData.stock),
+        variants: variants,
         images: s3ImageUrls,
       };
 
@@ -326,27 +382,27 @@ const AddProduct = () => {
 
                 {/* Brand & Category Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Brand */}
+                 
+                          {/* Brand Dropdown */}
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="luxury-label-sm !mb-0">Brand Name *</label>
-                      <span className="text-[10px] font-mono text-[#D0C5AF]/50">
-                        {formData.brand.length}/50
-                      </span>
-                    </div>
-                    <input
-                      type="text"
-                      maxLength={50}
+                    <label className="luxury-label-sm mb-1">Brand *</label>
+                    <select
                       value={formData.brand}
                       onChange={(e) => {
                         setFormData({ ...formData, brand: e.target.value });
                         if (formErrors.brand) setFormErrors((p) => ({ ...p, brand: '' }));
                       }}
-                      placeholder="e.g. Rolex, Omega, Patek Philippe"
-                      className={`luxury-input-sm ${
+                      className={`luxury-input-sm bg-[#1C1B1B] cursor-pointer ${
                         formErrors.brand ? 'border-red-500 focus:border-red-500' : ''
                       }`}
-                    />
+                    >
+                      <option value="">Select a Brand</option>
+                      {brands.map((b) => (
+                        <option key={b._id} value={b.name}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
                     {formErrors.brand && (
                       <p className="text-red-400 text-[11px] mt-1 font-medium">
                         {formErrors.brand}
@@ -411,14 +467,13 @@ const AddProduct = () => {
                   )}
                 </div>
               </div>
-
               {/* Pricing & Inventory Panel */}
               <div className="luxury-panel space-y-5">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-[#FFE9B0] border-b border-[#30463B]/60 pb-3">
                   Pricing & Inventory
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Regular Price */}
                   <div>
                     <label className="luxury-label-sm mb-1">Regular Price (₹) *</label>
@@ -467,31 +522,149 @@ const AddProduct = () => {
                       </p>
                     )}
                   </div>
+                </div>
 
-                  {/* Stock Quantity */}
-                  <div>
-                    <label className="luxury-label-sm mb-1">Stock Quantity *</label>
+                {/* ================= COLOR EDITIONS & VARIANT STOCK ================= */}
+                <div className="pt-4 border-t border-[#30463B]/40 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                        Color Editions & Variant Stock
+                      </h3>
+                      <p className="text-[11px] text-gray-400">
+                        Add dial or metal finishes with individual stock allocations.
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase tracking-wider text-gray-400 block">Total Stock</span>
+                      <span className="text-xs font-bold text-[#FFE9B0]">{formData.stock || 0} Units</span>
+                    </div>
+                  </div>
+
+                  {/* Quick-add popular luxury presets */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] text-gray-400 uppercase tracking-wider mr-1">Quick Presets:</span>
+                    {[
+                      { name: 'Midnight Black', code: '#141414' },
+                      { name: 'Steel Silver', code: '#C0C0C0' },
+                      { name: 'Rose Gold', code: '#B76E79' },
+                      { name: 'Royal Gold', code: '#D4AF37' },
+                      { name: 'Emerald Green', code: '#1B4D3E' },
+                      { name: 'Royal Navy', code: '#1B365D' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        onClick={() => handleAddVariant(preset.name, preset.code, 10)}
+                        className="text-[11px] px-2.5 py-1 rounded bg-[#161616] hover:bg-[#202020] text-[#D0C5AF] border border-[#30463B]/60 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full border border-white/20" style={{ backgroundColor: preset.code }} />
+                        <span>+ {preset.name}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Custom Color Input Row */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-[#141414] p-3 rounded border border-[#30463B]/50">
+                    <input
+                      type="color"
+                      value={newColorCode}
+                      onChange={(e) => setNewColorCode(e.target.value)}
+                      className="w-8 h-8 rounded border-0 bg-transparent cursor-pointer shrink-0"
+                      title="Select Color Swatch"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Color Name (e.g. Anthracite Grey)"
+                      value={newColorName}
+                      onChange={(e) => setNewColorName(e.target.value)}
+                      className="luxury-input-sm !py-1.5 flex-1"
+                    />
                     <input
                       type="number"
                       min="0"
-                      max="100000"
-                      step="1"
-                      value={formData.stock}
-                      onChange={(e) => {
-                        setFormData({ ...formData, stock: e.target.value });
-                        if (formErrors.stock) setFormErrors((p) => ({ ...p, stock: '' }));
-                      }}
-                      placeholder="e.g. 10"
-                      className={`luxury-input-sm font-mono ${
-                        formErrors.stock ? 'border-red-500 focus:border-red-500' : ''
-                      }`}
+                      placeholder="Stock (e.g. 10)"
+                      value={newColorStock}
+                      onChange={(e) => setNewColorStock(e.target.value)}
+                      className="luxury-input-sm !py-1.5 w-24 shrink-0 font-mono"
                     />
-                    {formErrors.stock && (
-                      <p className="text-red-400 text-[11px] mt-1 font-medium">
-                        {formErrors.stock}
-                      </p>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleAddVariant()}
+                      className="luxury-btn-accent !py-1.5 !px-3 text-xs shrink-0"
+                    >
+                      Add Color
+                    </button>
                   </div>
+
+                  {/* List of Added Variants */}
+                  {variants.length > 0 ? (
+                    <div className="space-y-2 pt-2">
+                      <label className="text-[11px] uppercase tracking-wider text-gray-400 block">
+                        Configured Editions ({variants.length})
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {variants.map((v, idx) => (
+                          <div
+                            key={v.color}
+                            className="flex items-center justify-between p-2.5 rounded bg-[#1A1A1A] border border-[#30463B]/60"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
+                                style={{ backgroundColor: v.colorCode }}
+                              />
+                              <span className="text-xs font-medium text-[#E5E2E1]">{v.color}</span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-gray-400">Stock:</span>
+                              <input
+                                type="number"
+                                min="0"
+                                value={v.stock}
+                                onChange={(e) => handleVariantStockChange(idx, e.target.value)}
+                                className="w-16 px-2 py-1 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0] text-center"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveVariant(idx)}
+                                className="text-gray-400 hover:text-red-400 p-1 transition-colors text-base"
+                                title="Remove color"
+                              >
+                                &times;
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    /* Default Simple Stock input if no variants added */
+                    <div className="pt-2">
+                      <label className="luxury-label-sm mb-1">General Stock Quantity (If no color variants)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={formData.stock}
+                        onChange={(e) => {
+                          setFormData({ ...formData, stock: e.target.value });
+                          if (formErrors.stock) setFormErrors((p) => ({ ...p, stock: '' }));
+                        }}
+                        placeholder="e.g. 10"
+                        className={`luxury-input-sm font-mono max-w-xs ${
+                          formErrors.stock ? 'border-red-500 focus:border-red-500' : ''
+                        }`}
+                      />
+                      {formErrors.stock && (
+                        <p className="text-red-400 text-[11px] mt-1 font-medium">
+                          {formErrors.stock}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

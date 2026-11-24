@@ -98,25 +98,27 @@ useEffect(() => {
   const handleChange = (e) => {
     let { name, value } = e.target;
 
-    // If phone number: allow ONLY numbers and cut off at 10 digits
     if (name === 'phone') {
-      value = value.replace(/\D/g, '').slice(0, 10);
+      const rawDigits = e.target.value.replace(/\D/g, '');
+      if (rawDigits.length > 10) {
+        setErrors((prev) => ({ ...prev, phone: 'Phone number cannot exceed 10 digits' }));
+      } else {
+        setErrors((prev) => ({ ...prev, phone: '' }));
+      }
+      value = rawDigits.slice(0, 10);
     }
 
     setFormData({ ...formData, [name]: value });
 
-    // Show instant warning message when limit is reached
     if (name === 'name' && value.length >= 30) {
       setErrors((prev) => ({ ...prev, name: 'Maximum 30 characters reached' }));
     } else if (name === 'email' && value.length >= 64) {
       setErrors((prev) => ({ ...prev, email: 'Maximum 64 characters reached' }));
-    } else if (name === 'phone' && value.length >= 10) {
-      setErrors((prev) => ({ ...prev, phone: 'Maximum 10 digits reached' }));
     } else if (name === 'password' && value.length >= 32) {
       setErrors((prev) => ({ ...prev, password: 'Maximum 32 characters reached' }));
     } else if (name === 'confirmPassword' && value.length >= 32) {
       setErrors((prev) => ({ ...prev, confirmPassword: 'Maximum 32 characters reached' }));
-    } else if (errors[name]) {
+    } else if (name !== 'phone' && errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
@@ -206,7 +208,7 @@ useEffect(() => {
               <input
                 type="tel"
                 name="phone"
-                maxLength={10}
+                maxLength={11}
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="9876543210"

@@ -1,66 +1,98 @@
-import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, Heart, ShoppingBag, User, Star } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Search, ShoppingBag, User, Star, Watch } from 'lucide-react';
+import { useSelector, useDispatch } from 'react-redux';
+import { fetchCart } from '../redux/slices/cartSlice';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/axios';
 
 const Home = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
+  const { totalItems } = useSelector((state) => state.cart);
 
-  // Prevent browser back button from leaving the Home page after login
+  const [trendingProducts, setTrendingProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Prevent browser back button loop after login
   useEffect(() => {
     if (!user) return;
-
-    // Push state and capture back button clicks
     window.history.pushState(null, '', window.location.href);
-
     const handlePopState = () => {
       window.history.pushState(null, '', window.location.href);
     };
-
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [user]);
 
-  const trendingWatches = [
-    {
-      id: 1,
-      brand: 'GENEVE',
-      name: 'Rolex Oyster Perpetual - ...',
-      rating: 4.9,
-      price: '₹8,50,000',
-      badge: 'NEW',
-      image:
-        'https://images.unsplash.com/photo-1547996160-71dfa63582d8?auto=format&fit=crop&w=700&q=80',
-    },
-    {
-      id: 2,
-      brand: 'AETHEL',
-      name: 'Slimline Classic',
-      rating: 4.8,
-      price: '₹85,000',
-      image:
-        'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=700&q=80',
-    },
-    {
-      id: 3,
-      brand: 'VANGUARD',
-      name: 'Aqua Terra Deep',
-      rating: 4.7,
-      price: '₹1,45,500',
-      image:
-        'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=700&q=80',
-    },
-    {
-      id: 4,
-      brand: 'LUMIERE',
-      name: 'Tourbillon Skeleton',
-      rating: 4.9,
-      price: '₹3,99,999',
-      image:
-        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=700&q=80',
-    },
-  ];
+  // Fetch live products for trending section & load cart
+  useEffect(() => {
+    if (user) {
+      dispatch(fetchCart());
+    }
+
+    const loadHomeData = async () => {
+      try {
+        const prodRes = await api.get('/products?limit=4&sort=newest');
+        if (prodRes.data.success) {
+          setTrendingProducts(prodRes.data.products || []);
+                  // Fetch real active categories from MongoDB
+        const filterRes = await api.get('/products/filters');
+        if (filterRes.data.success) {
+          setCategories(filterRes.data.categories || []);
+        }
+        }
+      } catch (err) {
+        console.error('Failed to load trending products:', err);
+      } finally {
+        setLoadingProducts(false);
+      }
+    };
+
+    loadHomeData();
+  }, [dispatch, user]);
+
+  // Search input handler
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
+    } else {
+      navigate('/shop');
+    }
+  };
+
+    // Select Curated Categories with Priority: Luxury (1st) -> Chronograph (2nd) -> Skeleton (3rd)
+  // If any of these 3 are deleted/missing, fills with the next active category
+  const curatedCategories = (() => {
+    const priorityKeywords = ['luxury', 'chronograph', 'skeleton'];
+    const result = [];
+
+    // 1. Pick preferred categories in exact priority order
+    priorityKeywords.forEach((keyword) => {
+      const match = categories.find(
+        (cat) =>
+          cat.name.toLowerCase().includes(keyword) &&
+          !result.some((c) => c._id === cat._id)
+      );
+      if (match) {
+        result.push(match);
+      }
+    });
+
+    // 2. If any of the 3 slots are empty, fill with the next available active categories
+    categories.forEach((cat) => {
+      if (result.length < 3 && !result.some((c) => c._id === cat._id)) {
+        result.push(cat);
+      }
+    });
+
+    return result;
+  })();
 
   return (
     <div className="min-h-screen bg-[#0C0C0C] text-[#F5F0E8] flex flex-col font-sans selection:bg-[#E5C378] selection:text-[#111]">
@@ -72,24 +104,40 @@ const Home = () => {
           NUVORA
         </Link>
 
-        {/* Center Pill Search Bar */}
-        <div className="hidden md:flex items-center w-full max-w-md mx-8 relative">
-          <Search size={15} className="absolute left-4 text-gray-400" />
+        {/* Center Pill Search Bar (Functional) */}
+               {/* Center Pill Search Bar (Clickable Search Icon & Enter) */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="hidden md:flex items-center w-full max-w-md mx-8 relative"
+        >
           <input
             type="text"
-            placeholder="Search curated collections..."
-            className="w-full bg-[#181818]/80 text-xs text-gray-200 placeholder:text-gray-400 pl-11 pr-4 py-2 rounded-full border border-gray-700/60 focus:outline-none focus:border-[#D4AF37] transition-colors backdrop-blur-sm"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search men's luxury timepieces..."            className="w-full bg-[#181818]/80 text-xs text-gray-200 placeholder:text-gray-400 pl-5 pr-11 py-2.5 rounded-full border border-gray-700/60 focus:outline-none focus:border-[#D4AF37] transition-colors backdrop-blur-sm"
           />
-        </div>
+          <button
+            type="submit"
+            title="Search"
+            className="absolute right-3.5 text-[#D4AF37] hover:text-[#FFE9B0] p-1 transition-colors cursor-pointer"
+          >
+            <Search size={16} />
+          </button>
+        </form>
 
         {/* Right Icon Actions */}
         <div className="flex items-center gap-5 sm:gap-6 text-gray-300">
-          <button title="Wishlist" className="hover:text-[#D4AF37] transition-colors">
-            <Heart size={19} />
-          </button>
-          <button title="Cart" className="hover:text-[#D4AF37] transition-colors">
+          {/* Shopping Bag with live counter badge */}
+          <Link to="/cart" title="Cart" className="relative hover:text-[#D4AF37] transition-colors">
             <ShoppingBag size={19} />
-          </button>
+            {totalItems > 0 && (
+              <span className="absolute -top-1.5 -right-2 bg-[#FFE9B0] text-[#131313] text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow">
+                {totalItems}
+              </span>
+            )}
+          </Link>
+
+          {/* User Profile / Sign In */}
           <Link
             to={user ? '/profile' : '/login'}
             title={user ? user.name : 'Sign In'}
@@ -105,11 +153,10 @@ const Home = () => {
         </div>
       </header>
 
-      {/* ---------------- 2. HERO SECTION ---------------- */}
+      {/* ---------------- 2. HERO SECTION (Clear Video, No Excessive Darkness) ---------------- */}
       <section className="relative min-h-[92vh] flex items-center px-6 sm:px-16 pt-24 pb-16 overflow-hidden">
-           
-           
-           {/* 4K Ultra-HD Local Video */}
+        {/* Video Background */}
+                {/* Video Background - Restored Original Luxury Darkness */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           <video
             autoPlay
@@ -124,33 +171,27 @@ const Home = () => {
           <div className="absolute inset-0 bg-gradient-to-t from-[#0C0C0C] via-transparent to-black/60" />
         </div>
 
-
-        {/* Hero Content */}
+               {/* Hero Content */}
         <div className="relative z-10 max-w-xl space-y-6">
+          <span className="text-[11px] uppercase tracking-[0.3em] text-[#D4AF37] font-semibold block">
+            Exclusive Men&apos;s Haute Horlogerie
+          </span>
+
           <h1 className="text-4xl sm:text-6xl font-serif font-bold text-white tracking-tight leading-[1.15]">
             Time, Reimagined.
           </h1>
 
           <p className="text-xs sm:text-sm text-gray-300/90 leading-relaxed font-light pr-4">
-            Discover watches crafted for every moment, every style, and every generation. Experience
-            horology at its finest.
+            An exclusive vault of certified luxury, chronograph, and mechanical timepieces curated exclusively for gentlemen of distinction. Experience horology at its finest.
           </p>
 
           <div className="pt-2 flex items-center gap-4">
-            <a
-              href="#collections"
-             className="home-btn-cta"
-
-              >
+            <Link to="/shop" className="home-btn-cta">
               SHOP NOW
-            </a>
+            </Link>
 
             {user ? (
-              <Link
-                to="/profile"
-             className="home-btn-outline"
-
-                >
+              <Link to="/profile" className="home-btn-outline">
                 MY ACCOUNT
               </Link>
             ) : (
@@ -165,60 +206,92 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ---------------- 3. CURATED COLLECTIONS ---------------- */}
+      {/* ---------------- 3. CURATED COLLECTIONS (Exact Figma) ---------------- */}
       <section id="collections" className="py-20 px-6 sm:px-16 max-w-7xl mx-auto w-full">
-        <div className="text-center mb-14">
-          <h2 className="text-2xl sm:text-3xl font-serif font-medium text-white tracking-wide">
-            Curated Collections
-          </h2>
-          <div className="w-10 h-0.5 bg-[#D4AF37] mx-auto mt-2" />
+              {/* Section Header with VIEW ALL */}
+        <div className="flex items-end justify-between mb-10 pb-3 border-b border-gray-800/80">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-serif font-medium text-white tracking-wide">
+              Curated Collections
+            </h2>
+            <div className="w-10 h-0.5 bg-[#D4AF37] mt-2" />
+          </div>
+
+          <Link
+            to="/shop"
+            className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37] hover:underline"
+          >
+            VIEW ALL
+          </Link>
         </div>
+
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    {/* Large Left Card: Men's Luxury */}
-          <div className="lg:col-span-6 relative rounded-sm overflow-hidden group min-h-[380px] bg-[#141414] border border-gray-800/80">
-            <img
-              src="https://images.unsplash.com/photo-1526045431048-f857369baa09?auto=format&fit=crop&w=1200&q=85"
-              alt="Men's Luxury"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.75] contrast-110"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-            <div className="absolute bottom-8 left-8 space-y-1">
-              <h3 className="text-2xl font-serif font-medium text-white">Men&apos;s Luxury</h3>
-              <span className="text-[10px] font-bold tracking-[0.25em] text-[#D4AF37] uppercase block cursor-pointer hover:underline">
-                EXPLORE
-              </span>
-            </div>
-          </div>
-          {/* Right Top Card: Chronograph */}
-          <div className="lg:col-span-3 relative rounded-sm overflow-hidden group min-h-[380px] bg-[#141414] border border-gray-800/80 flex flex-col justify-end">
-            <img
-              src="https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80"
-              alt="Chronograph"
-              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.7]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-            <div className="relative z-10 p-6">
-              <h3 className="text-lg font-serif font-medium text-white">Chronograph</h3>
-            </div>
-          </div>
+          {curatedCategories.length > 0 ? (
+            curatedCategories.map((cat, idx) => {
+              // Curated luxury background images as fallbacks
+              const bgImages = [
+                'https://images.unsplash.com/photo-1526045431048-f857369baa09?auto=format&fit=crop&w=1200&q=85',
+                'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80',
+                'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=800&q=80',
+              ];
 
-          {/* Right Bottom Card: Smart */}
-          <div className="lg:col-span-3 relative rounded-sm overflow-hidden group min-h-[380px] bg-[#141414] border border-gray-800/80 flex flex-col justify-end">
-            <img
-              src="https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=800&q=80"
-              alt="Smart"
-              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.65]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-            <div className="relative z-10 p-6">
-              <h3 className="text-lg font-serif font-medium text-white">Smart</h3>
+              const isLargeCard = idx === 0;
+
+              return (
+                <Link
+                  key={cat._id}
+                  to={`/shop?category=${cat._id}`}
+                  className={`${
+                    isLargeCard ? 'lg:col-span-6' : 'lg:col-span-3'
+                  } relative rounded-sm overflow-hidden group min-h-[380px] bg-[#141414] border border-gray-800/80 flex flex-col justify-end p-8`}
+                >
+                  {/* First product image or curated fallback */}
+                  <img
+                    src={cat.image || bgImages[idx % bgImages.length]}
+                    alt={cat.name}
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.7] contrast-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+
+                  <div className="relative z-10 space-y-1">
+                    <span className="text-[10px] uppercase tracking-[0.25em] text-[#D4AF37] font-bold block">
+                      COLLECTION
+                    </span>
+                    <h3 className="text-2xl font-serif font-medium text-white group-hover:text-[#FFE9B0] transition-colors">
+                      {cat.name}
+                    </h3>
+
+                    {/* Category Description */}
+                    {cat.description && (
+                      <p className="text-xs text-gray-300/85 font-light line-clamp-2 max-w-sm pt-0.5">
+                        {cat.description}
+                      </p>
+                    )}
+
+                    <span className="text-[10px] font-bold tracking-[0.25em] text-[#D4AF37] uppercase block pt-1 group-hover:underline">
+                      EXPLORE
+                    </span>
+                  </div>
+                </Link>
+              );
+            })
+          ) : (
+            <div className="col-span-12 text-center py-16 luxury-panel">
+              <p className="text-xs text-gray-400 uppercase tracking-wider">
+                No active categories found in vault.
+              </p>
+              <Link to="/shop" className="luxury-btn-gold mt-4 inline-block text-xs">
+                Explore All Timepieces
+              </Link>
             </div>
-          </div>
+          )}
         </div>
+
+
       </section>
 
-      {/* ---------------- 4. TRENDING MASTERPIECES ---------------- */}
+      {/* ---------------- 4. TRENDING MASTERPIECES (Exact Figma + Functional Links) ---------------- */}
       <section className="py-16 px-6 sm:px-16 max-w-7xl mx-auto w-full">
         {/* Section Header */}
         <div className="flex items-end justify-between mb-10 pb-3 border-b border-gray-800/80">
@@ -229,90 +302,128 @@ const Home = () => {
             <div className="w-10 h-0.5 bg-[#D4AF37] mt-2" />
           </div>
 
-          <a
-            href="#collections"
+          <Link
+            to="/shop"
             className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37] hover:underline"
           >
             VIEW ALL
-          </a>
+          </Link>
         </div>
 
         {/* 4 Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {trendingWatches.map((watch) => (
-            <div
-              key={watch.id}
-            className="home-watch-card group"
-
-              >
-              {/* Image Frame */}
-              <div className="relative aspect-square bg-[#1A1A1A] overflow-hidden">
-                <img
-                  src={watch.image}
-                  alt={watch.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 brightness-95"
-                />
-                {watch.badge && (
-                  <span className="absolute top-3 right-3 bg-black/80 text-gray-300 text-[10px] font-semibold px-2 py-0.5 rounded-sm border border-gray-700">
-                    {watch.badge}
-                  </span>
-                )}
+          {loadingProducts ? (
+            [1, 2, 3, 4].map((n) => (
+              <div key={n} className="home-watch-card p-4 animate-pulse">
+                <div className="aspect-square bg-[#1A1A1A] rounded mb-4" />
+                <div className="h-3 bg-[#1A1A1A] w-1/3 mb-2 rounded" />
+                <div className="h-4 bg-[#1A1A1A] w-3/4 mb-3 rounded" />
+                <div className="h-4 bg-[#1A1A1A] w-1/2 rounded" />
               </div>
+            ))
+          ) : trendingProducts.length === 0 ? (
+            <div className="col-span-4 text-center py-16 luxury-panel">
+              <Watch size={40} className="mx-auto text-gray-600 mb-3" />
+              <p className="text-xs text-gray-400">No timepieces currently available.</p>
+              <Link to="/shop" className="luxury-btn-gold mt-4 inline-block">
+                Visit Catalog
+              </Link>
+            </div>
+          ) : (
+            trendingProducts.map((watch) => {
+              const hasDiscount = watch.salePrice && watch.salePrice < watch.regularPrice;
+              const effectivePrice = hasDiscount ? watch.salePrice : watch.regularPrice;
 
-              {/* Watch Details */}
-              <div className="p-5 text-center flex-1 flex flex-col justify-between">
-                <div>
-                  <span className="text-[10px] uppercase tracking-[0.25em] text-gray-400 block mb-1">
-                    {watch.brand}
-                  </span>
-                  <h3 className="text-sm font-serif font-medium text-white tracking-wide group-hover:text-[#D4AF37] transition-colors truncate">
-                    {watch.name}
-                  </h3>
+              return (
+                <Link
+                  key={watch._id}
+                  to={`/product/${watch._id}`}
+                  className="home-watch-card group"
+                >
+                  {/* Image Frame */}
+                  <div className="relative aspect-square bg-[#1A1A1A] overflow-hidden">
+                    {watch.images && watch.images.length > 0 ? (
+                      <img
+                        src={watch.images[0]}
+                        alt={watch.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 brightness-95"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Watch size={40} className="text-gray-600" />
+                      </div>
+                    )}
+                    {watch.stock === 0 ? (
+                      <span className="absolute top-3 right-3 bg-red-950/90 text-red-300 text-[10px] font-semibold px-2 py-0.5 rounded-sm border border-red-500/40">
+                        SOLD OUT
+                      </span>
+                    ) : hasDiscount ? (
+                      <span className="absolute top-3 right-3 bg-[#FFE9B0] text-[#131313] text-[10px] font-semibold px-2 py-0.5 rounded-sm shadow">
+                        SALE
+                      </span>
+                    ) : null}
+                  </div>
 
-                  {/* Stars Rating */}
-                  <div className="flex items-center justify-center gap-1.5 mt-2">
-                    <span className="text-xs text-gray-300 font-medium">{watch.rating}</span>
-                    <div className="flex text-[#D4AF37]">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} size={11} fill="#D4AF37" strokeWidth={0} />
-                      ))}
+                  {/* Watch Details */}
+                  <div className="p-5 text-center flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-[0.25em] text-gray-400 block mb-1">
+                        {watch.brand}
+                      </span>
+                      <h3 className="text-sm font-serif font-medium text-white tracking-wide group-hover:text-[#D4AF37] transition-colors truncate">
+                        {watch.name}
+                      </h3>
+
+                      {/* Stars Rating */}
+                      <div className="flex items-center justify-center gap-1.5 mt-2">
+                        <span className="text-xs text-gray-300 font-medium">4.9</span>
+                        <div className="flex text-[#D4AF37]">
+                          {[...Array(5)].map((_, i) => (
+                            <Star key={i} size={11} fill="#D4AF37" strokeWidth={0} />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-gray-800/60">
+                      <span className="text-base font-bold text-white tracking-wide">
+                        ₹{effectivePrice.toLocaleString('en-IN')}
+                      </span>
                     </div>
                   </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-gray-800/60">
-                  <span className="text-base font-bold text-white tracking-wide">
-                    {watch.price}
-                  </span>
-                </div>
-              </div>
-            </div>
-          ))}
+                </Link>
+              );
+            })
+          )}
         </div>
       </section>
 
-      {/* ---------------- 5. FOOTER (Exact Light Grey) ---------------- */}
-         <footer className="home-footer">
+      {/* ---------------- 5. FOOTER---------------- */}
+      <footer className="home-footer">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8 pb-10 border-b border-gray-400/60">
           <div className="space-y-2 max-w-sm">
             <h4 className="text-xl font-serif font-bold tracking-[0.2em] text-[#111]">
               NUVORA
             </h4>
-            <p className="text-xs text-gray-700 leading-relaxed font-light">
-              Curators of fine horology. Delivering exceptional timepieces for discerning collectors.
-            </p>
+         <p className="text-xs text-gray-700 leading-relaxed font-light">
+            Curators of fine horology. Delivering exceptional timepieces for discerning gentlemen.
+        </p>
           </div>
 
           <div className="flex flex-wrap gap-8 text-xs font-semibold tracking-wider text-gray-800 uppercase">
-            <span className="hover:text-black cursor-pointer">SHOP</span>
-            <span className="hover:text-black cursor-pointer">CATEGORIES</span>
+            <Link to="/shop" className="hover:text-black cursor-pointer">
+              SHOP
+            </Link>
+            <Link to="/shop" className="hover:text-black cursor-pointer">
+              CATEGORIES
+            </Link>
             <span className="hover:text-black cursor-pointer">PRIVACY POLICY</span>
             <span className="hover:text-black cursor-pointer">CONTACT US</span>
           </div>
         </div>
 
         <div className="max-w-7xl mx-auto pt-6 text-center text-xs text-gray-600">
-          © 2024 NUVORA. All rights reserved.
+          © 2026 NUVORA. All rights reserved.
         </div>
       </footer>
 

@@ -15,7 +15,12 @@ import AdminCategories from './pages/admin/AdminCategories';
 import AdminProducts from './pages/admin/AdminProducts';
 import AddProduct from './pages/admin/AddProduct';
 import EditProduct from './pages/admin/EditProduct';
-
+import Shop from './pages/Shop';
+import ProductDetails from './pages/ProductDetails';
+import Cart from './pages/Cart';
+import AdminBrands from './pages/admin/AdminBrands';
+import Wishlist from './pages/Wishlist';
+import NotFound from './pages/NotFound';
 
 function App() {
   return (
@@ -60,6 +65,10 @@ function App() {
         <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/product/:id" element={<ProductDetails />} />
+            <Route path="/cart" element={<Cart />} />
+                <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-otp" element={<VerifyOtp />} />
@@ -70,10 +79,11 @@ function App() {
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             <Route path="/admin/users" element={<AdminRoute> <AdminUsers /> </AdminRoute>  }/>
             <Route path="/admin/categories" element={<AdminRoute> <AdminCategories /> </AdminRoute> } />
+            <Route path="/admin/brands" element={<AdminRoute><AdminBrands /></AdminRoute>} />
             <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
             <Route path="/admin/products/add" element={<AdminRoute><AddProduct /></AdminRoute>} />
             <Route path="/admin/products/edit/:id" element={<AdminRoute><EditProduct /></AdminRoute>} />
-          
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
       </Router>

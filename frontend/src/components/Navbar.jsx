@@ -1,13 +1,28 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { User, LogOut,AlertCircle } from 'lucide-react';
+import { User, LogOut,AlertCircle,ShoppingBag,Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
+import { useEffect } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { fetchCart } from '../redux/slices/cartSlice';
+
 
 const Navbar = () => {
   const { user, logout } = useAuth();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
   const navigate = useNavigate();
+
+  const dispatch = useDispatch();
+const { totalItems } = useSelector((state) => state.cart);
+ const { items: wishlistItems } = useSelector((state) => state.wishlist);
+   const wishlistCount = wishlistItems?.length || 0;
+   
+useEffect(() => {
+  if (user) {
+    dispatch(fetchCart());
+  }
+}, [dispatch, user]);
 
   const handleLogout = async () => {
     await logout();
@@ -31,6 +46,34 @@ const Navbar = () => {
 
         {/* Right Actions */}
         <div className="flex items-center gap-6">
+                    {/* Wishlist Link with Live Counter Badge */}
+          <Link
+            to="/wishlist"
+            className="relative text-[#D0C5AF] hover:text-[#FFE9B0] transition-colors p-2 flex items-center justify-center"
+            title="View Private Wishlist"
+          >
+            <Heart size={20} className={wishlistCount > 0 ? 'fill-[#FFE9B0]/20 text-[#FFE9B0]' : ''} />
+            {wishlistCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-[#D4AF37] text-[#131313] text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow">
+                {wishlistCount}
+              </span>
+            )}
+          </Link>
+                    {/* Shopping Bag with Live Counter Badge */}
+          <Link
+            to="/cart"
+            className="relative text-[#D0C5AF] hover:text-[#FFE9B0] transition-colors p-2 flex items-center justify-center"
+            title="View Horological Bag"
+          >
+            <ShoppingBag size={20} />
+            {totalItems > 0 && (
+              <span className="absolute -top-1 -right-1 bg-[#FFE9B0] text-[#131313] text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow">
+                {totalItems}
+              </span>
+            )}
+          </Link>
+
+
           {user ? (
             <div className="flex items-center gap-4">
               <Link

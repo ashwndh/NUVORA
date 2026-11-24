@@ -17,7 +17,13 @@ import {
   toggleProductStatus,
 } from '../controllers/productController.js';
 import { upload } from '../middlewares/uploadMiddleware.js';
-
+import {
+  createBrand,
+  getAllBrands,
+  getBrandById,
+  updateBrand,
+  toggleBrandStatus,
+} from '../controllers/brandController.js';
 
 const router = express.Router();
 
@@ -61,5 +67,12 @@ router.get('/products', getAllProductsAdmin);
 router.get('/products/:id', getProductById);
 router.put('/products/:id', updateProduct);
 router.patch('/products/:id/toggle-status', toggleProductStatus);
+
+// Brand Management
+router.post('/brands', createBrand);
+router.get('/brands', getAllBrands);
+router.get('/brands/:id', getBrandById);
+router.put('/brands/:id', updateBrand);
+router.patch('/brands/:id/toggle-status', toggleBrandStatus);
 
 export default router;

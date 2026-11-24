@@ -257,8 +257,7 @@ const AdminCategories=()=>{
             <table className="w-full text-left text-xs border-collapse">
             <thead className="admin-table-head">                <tr className="border-b border-[#30463B]/80 bg-[#101713] text-[#D0C5AF]/70 uppercase tracking-wider text-[11px]">
                   <th className="py-3.5 px-4 font-medium">Category Name</th>
-                  <th className="py-3.5 px-4 font-medium">Description</th>
-                  <th className="py-3.5 px-4 font-medium">Created Date</th>
+<th className="py-3.5 px-4 font-medium text-center">Products</th>                  <th className="py-3.5 px-4 font-medium">Created Date</th>
                   <th className="py-3.5 px-4 font-medium">Status</th>
                   <th className="py-3.5 px-4 font-medium text-right">Actions</th>
                 </tr>
@@ -285,9 +284,11 @@ const AdminCategories=()=>{
                       <td className="py-3.5 px-4 font-medium text-[#F5F0E8]">
                         {cat.name}
                       </td>
-                      <td className="py-3.5 px-4 text-[#D0C5AF]/80 max-w-xs truncate">
-                        {cat.description || <span className="italic text-[#D0C5AF]/40">No description</span>}
-                      </td>
+                    <td className="py-3.5 px-4 text-center">
+  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFE9B0]/10 text-[#FFE9B0] border border-[#FFE9B0]/30">
+    {cat.productCount || 0} {cat.productCount === 1 ? 'Product' : 'Products'}
+  </span>
+</td>
                       <td className="py-3.5 px-4 text-[#D0C5AF]/70 font-mono text-[11px]">
                         {new Date(cat.createdAt).toLocaleDateString('en-GB', {
                           day: '2-digit',
