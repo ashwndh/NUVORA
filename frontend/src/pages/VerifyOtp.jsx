@@ -6,15 +6,29 @@ import { useAuth } from '../context/AuthContext';
 
 const VerifyOtp = () => {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [timer, setTimer] = useState(60); 
-  const [canResend, setCanResend] = useState(false);
+    
+  // timer counter 
+  const [timer, setTimer] = useState(() => {
+    const savedExpiry = localStorage.getItem('otp_timer_expiry');
+       if (savedExpiry !== null) {
+      if (savedExpiry === '0') return 0;
+      const remainingSeconds = Math.ceil((parseInt(savedExpiry, 10) - Date.now()) / 1000);
+      return remainingSeconds > 0 ? remainingSeconds : 0;
+    }
+
+    const newExpiry = Date.now() + 60 * 1000;
+    localStorage.setItem('otp_timer_expiry', newExpiry.toString());
+    return 60;
+  });
+
+  const [canResend, setCanResend] = useState(timer === 0);
   const [loading, setLoading] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  // user data  that passed  from the register page
+  // user data that passed from the register page
   const userData = location.state;
 
   useEffect(() => {
@@ -23,20 +37,26 @@ const VerifyOtp = () => {
     }
   }, [userData, navigate]);
 
-  // timer counter logic
+  // ✅ 2.timer counter logic
   useEffect(() => {
     let interval;
     if (timer > 0) {
+      setCanResend(false);
       interval = setInterval(() => {
-        setTimer((prev) => prev - 1);
+        setTimer((prev) => {
+          if (prev <= 1) {
+            setCanResend(true);
+localStorage.setItem('otp_timer_expiry', '0');
+            return 0;
+          }
+          return prev - 1;
+        });
       }, 1000);
     } else {
       setCanResend(true);
-      clearInterval(interval);
     }
     return () => clearInterval(interval);
   }, [timer]);
-
   // Automatically move the focus to the next input box when typing in each box.
   const handleChange = (element, index) => {
     if (isNaN(element.value)) return false;
@@ -76,6 +96,7 @@ const VerifyOtp = () => {
       });
 
       if (response.data.success) {
+        localStorage.removeItem('otp_timer_expiry')
         toast.success(response.data.message || 'registration successful!');
         login(response.data.user);
         navigate('/');
@@ -97,8 +118,12 @@ const VerifyOtp = () => {
         email: userData.email,
         type: 'signup',
       });
-      if (response.data.success) {
+           if (response.data.success) {
         toast.success('send new OTP ');
+        //set new 60 sec expiry time
+        const newExpiry = Date.now() + 60 * 1000;
+        localStorage.setItem('otp_timer_expiry', newExpiry.toString());
+
         setTimer(60);
         setCanResend(false);
         setOtp(['', '', '', '', '', '']);

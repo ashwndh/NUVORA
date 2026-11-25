@@ -28,7 +28,18 @@ const EditProfile = () => {
   const [emailLoading, setEmailLoading] = useState(false);
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
+  const [emailTimer, setEmailTimer] = useState(60);
 
+  // Email Change OTP timer counter
+  useEffect(() => {
+    let interval;
+    if (showEmailModal && (currentOtpSent || emailStep === 3) && emailTimer > 0) {
+      interval = setInterval(() => {
+        setEmailTimer((prev) => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [showEmailModal, currentOtpSent, emailStep, emailTimer]);
   useEffect(() => {
     if (user) {
       setFormData({
@@ -152,6 +163,7 @@ const EditProfile = () => {
       if (response.data.success) {
         toast.success(response.data.message || 'OTP sent to current email');
         setCurrentOtpSent(true);
+        setEmailTimer(60);
       }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to send OTP to current email');
@@ -197,8 +209,8 @@ const EditProfile = () => {
   };
 
   // 3. Send OTP to New Email
-  const handleSendNewEmailOtp = async (e) => {
-    e.preventDefault();
+    const handleSendNewEmailOtp = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
     const cleanEmail = newEmail.trim().toLowerCase();
     const current = (user?.email || '').trim().toLowerCase();
 
@@ -224,7 +236,8 @@ const EditProfile = () => {
       const response = await api.post('/users/change-email/send-otp', { newEmail: cleanEmail });
       if (response.data.success) {
         toast.success(response.data.message || 'OTP sent to your new email');
-        setEmailStep(3); // Move to Step 3
+        setEmailStep(3);
+        setEmailTimer(60); // Move to Step 3
       }
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to send OTP to new email');
@@ -451,6 +464,22 @@ const EditProfile = () => {
                       <span className="text-[10px] text-[#D0C5AF]/60 block mt-1">
                         Code sent to: {user?.email}
                       </span>
+                                            {/* Step 1 Resend OTP */}
+                      <div className="flex items-center justify-between text-xs text-[#D0C5AF]/70 pt-2">
+                        <span>Didn't receive code?</span>
+                        {emailTimer > 0 ? (
+                          <span className="text-[#FFE9B0] font-mono">Resend in {emailTimer}s</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={emailLoading}
+                            onClick={handleSendCurrentEmailOtp}
+                            className="text-[#FFE9B0] hover:underline font-semibold uppercase tracking-wider cursor-pointer"
+                          >
+                            Resend OTP
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex justify-end gap-3 pt-4 border-t border-[#30463B]/40">
@@ -532,6 +561,22 @@ const EditProfile = () => {
                     placeholder="123456"
                     className="luxury-input-sm text-center tracking-[0.5em] font-bold text-[#FFE9B0]"
                   />
+                  {/* Resend OTP */}
+                                 <div className="flex items-center justify-between text-xs text-[#D0C5AF]/70 pt-2">
+                    <span>Didn't receive code?</span>
+                    {emailTimer > 0 ? (
+                      <span className="text-[#FFE9B0] font-mono">Resend in {emailTimer}s</span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={emailLoading}
+                        onClick={handleSendNewEmailOtp}
+                        className="text-[#FFE9B0] hover:underline font-semibold uppercase tracking-wider cursor-pointer"
+                      >
+                        Resend OTP
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-[#30463B]/40">

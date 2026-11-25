@@ -4,11 +4,9 @@ import {
   getPublicProductDetailsService,
 } from '../services/userProductService.js';
 
-/**
- * @desc    Get public product listing with search, sort, filters & pagination
- * @route   GET /api/products
- * @access  Public
- */
+//Get public product listing with search, sort, filters & pagination
+ 
+ 
 export const getPublicProducts = async (req, res) => {
   try {
     const { page, limit, search, category, brand, minPrice, maxPrice, sort } = req.query;
@@ -36,11 +34,8 @@ export const getPublicProducts = async (req, res) => {
   }
 };
 
-/**
- * @desc    Get active categories and brands for filter sidebar
- * @route   GET /api/products/filters
- * @access  Public
- */
+//Get active categories and brands for filter sidebar
+
 export const getPublicFilterMetadata = async (req, res) => {
   try {
     const metadata = await getPublicFilterMetadataService();
@@ -57,11 +52,8 @@ export const getPublicFilterMetadata = async (req, res) => {
   }
 };
 
-/**
- * @desc    Get single product details with related recommendations
- * @route   GET /api/products/:id
- * @access  Public
- */
+//Get single product details with related recommendations
+
 export const getPublicProductDetails = async (req, res) => {
   try {
     const data = await getPublicProductDetailsService(req.params.id);

@@ -156,10 +156,21 @@ const AddProduct = () => {
     setQueueFiles([]);
   };
 
-  // 4. Remove a Cropped Image
+    // 4. Remove a Cropped Image 
   const handleRemoveImage = (indexToRemove) => {
+    const removedImg = croppedImages[indexToRemove];
     setCroppedImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-  };  // Add a new color variant
+    if (removedImg) {
+      setVariants((prev) =>
+        prev.map((v) => ({
+          ...v,
+          images: (v.images || []).filter((id) => id !== removedImg.preview),
+        }))
+      );
+    }
+  };
+
+  // Add a new color variant 
   const handleAddVariant = (colorName = newColorName, colorCode = newColorCode, initialStock = newColorStock) => {
     const cleanName = colorName.trim();
     if (!cleanName) {
@@ -172,7 +183,7 @@ const AddProduct = () => {
     }
 
     const stockNum = Math.max(0, parseInt(initialStock, 10) || 0);
-    const updated = [...variants, { color: cleanName, colorCode, stock: stockNum }];
+    const updated = [...variants, { color: cleanName, colorCode, stock: stockNum, images: [] }];
     setVariants(updated);
     setNewColorName('');
     setNewColorStock('');
@@ -180,6 +191,20 @@ const AddProduct = () => {
     // Automatically update total stock
     const total = updated.reduce((sum, v) => sum + v.stock, 0);
     setFormData((prev) => ({ ...prev, stock: total }));
+  };
+
+  // ✅ Toggle images for a specific color variant
+  const handleToggleVariantImage = (variantIndex, imagePreviewUrl) => {
+    const updated = variants.map((v, idx) => {
+      if (idx !== variantIndex) return v;
+      const currentImages = Array.isArray(v.images) ? v.images : [];
+      const exists = currentImages.includes(imagePreviewUrl);
+      const newImages = exists
+        ? currentImages.filter((url) => url !== imagePreviewUrl)
+        : [...currentImages, imagePreviewUrl];
+      return { ...v, images: newImages };
+    });
+    setVariants(updated);
   };
 
   // Update a single variant stock
@@ -200,7 +225,6 @@ const AddProduct = () => {
     const total = updated.reduce((sum, v) => sum + v.stock, 0);
     setFormData((prev) => ({ ...prev, stock: total }));
   };
-
 
   // 5. Form Validations
   const validateForm = () => {
@@ -293,6 +317,18 @@ const AddProduct = () => {
 
       const s3ImageUrls = uploadRes.data.images;
 
+      const urlMap = {};
+      croppedImages.forEach((imgObj, i) => {
+        if (s3ImageUrls[i]) {
+          urlMap[imgObj.preview] = s3ImageUrls[i];
+        }
+      });
+
+      const finalVariants = variants.map((v) => ({
+        ...v,
+        images: (v.images || []).map((previewUrl) => urlMap[previewUrl] || previewUrl),
+      }));
+
       // Step B: Save Product with S3 URLs
       toast.loading('Publishing product to catalog...', { id: toastId });
 
@@ -304,7 +340,7 @@ const AddProduct = () => {
         regularPrice: Number(formData.regularPrice),
         salePrice: formData.salePrice !== '' ? Number(formData.salePrice) : null,
         stock: Number(formData.stock),
-        variants: variants,
+        variants: finalVariants, 
         images: s3ImageUrls,
       };
 
@@ -604,40 +640,92 @@ const AddProduct = () => {
                       <label className="text-[11px] uppercase tracking-wider text-gray-400 block">
                         Configured Editions ({variants.length})
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {variants.map((v, idx) => (
-                          <div
-                            key={v.color}
-                            className="flex items-center justify-between p-2.5 rounded bg-[#1A1A1A] border border-[#30463B]/60"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span
-                                className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
-                                style={{ backgroundColor: v.colorCode }}
-                              />
-                              <span className="text-xs font-medium text-[#E5E2E1]">{v.color}</span>
-                            </div>
+                                         <div className="grid grid-cols-1 gap-3">
+                        {variants.map((v, idx) => {
+                          const variantImgs = Array.isArray(v.images) ? v.images : [];
+                          return (
+                            <div
+                              key={v.color}
+                              className="p-3.5 rounded bg-[#1A1A1A] border border-[#30463B]/60 space-y-3"
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2.5">
+                                  <span
+                                    className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
+                                    style={{ backgroundColor: v.colorCode }}
+                                  />
+                                  <span className="text-xs font-medium text-[#E5E2E1]">{v.color}</span>
+                                </div>
 
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-gray-400">Stock:</span>
-                              <input
-                                type="number"
-                                min="0"
-                                value={v.stock}
-                                onChange={(e) => handleVariantStockChange(idx, e.target.value)}
-                                className="w-16 px-2 py-1 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0] text-center"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveVariant(idx)}
-                                className="text-gray-400 hover:text-red-400 p-1 transition-colors text-base"
-                                title="Remove color"
-                              >
-                                &times;
-                              </button>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] text-gray-400">Stock:</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={v.stock}
+                                    onChange={(e) => handleVariantStockChange(idx, e.target.value)}
+                                    className="w-16 px-2 py-1 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0] text-center"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveVariant(idx)}
+                                    className="text-gray-400 hover:text-red-400 p-1 transition-colors text-base"
+                                    title="Remove color"
+                                  >
+                                    &times;
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 border-t border-[#30463B]/40">
+                                <div className="flex items-center justify-between mb-1.5">
+                                  <span className="text-[10px] uppercase tracking-wider text-gray-400">
+                                    Photos for this Color:
+                                  </span>
+                                  <span className="text-[10px] font-medium text-[#FFE9B0]">
+                                    {variantImgs.length} Selected
+                                  </span>
+                                </div>
+
+                                {croppedImages.length === 0 ? (
+                                  <p className="text-[10px] text-gray-500 italic">
+                                    Upload & crop product images above first to assign photos
+                                  </p>
+                                ) : (
+                                  <div className="flex flex-wrap gap-2">
+                                    {croppedImages.map((photo, pIdx) => {
+                                      const isSelected = variantImgs.includes(photo.preview);
+                                      return (
+                                        <button
+                                          key={pIdx}
+                                          type="button"
+                                          onClick={() => handleToggleVariantImage(idx, photo.preview)}
+                                          className={`relative w-12 h-12 rounded border overflow-hidden transition-all cursor-pointer ${
+                                            isSelected
+                                              ? 'border-[#FFE9B0] ring-2 ring-[#FFE9B0]/70 opacity-100 scale-105'
+                                              : 'border-gray-700 opacity-40 hover:opacity-80'
+                                          }`}
+                                          title={isSelected ? 'Selected (Click to deselect)' : 'Click to select for this color'}
+                                        >
+                                          <img
+                                            src={photo.preview}
+                                            alt={`Watch view ${pIdx + 1}`}
+                                            className="w-full h-full object-cover"
+                                          />
+                                          {isSelected && (
+                                            <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 bg-[#FFE9B0] text-black text-[9px] font-bold rounded-full flex items-center justify-center">
+                                              ✓
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   ) : (
