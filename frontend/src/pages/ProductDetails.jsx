@@ -123,19 +123,30 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
     }
   };
 
-  const handleToggleWishlist = () => {
+  const handleToggleWishlist = async () => {
+    if (!user) {
+      toast.error('Please sign in to save timepieces to your wishlist.');
+      navigate('/login', { state: { from: `/product/${id}` } });
+      return;
+    }
+
     const variantPhoto = displayImages[0] || product.images?.[0];
-    dispatch(
+    const resultAction = await dispatch(
       toggleWishlist({
         ...product,
         selectedVariant,
         displayImage: variantPhoto,
       })
     );
-    if (isInWishlist) {
-      toast.success(`Removed ${selectedVariant ? selectedVariant.color : ''} edition from wishlist`);
+
+    if (toggleWishlist.fulfilled.match(resultAction)) {
+      if (isInWishlist) {
+        toast.success(`Removed ${selectedVariant ? selectedVariant.color : ''} edition from wishlist`);
+      } else {
+        toast.success(`Saved ${selectedVariant ? selectedVariant.color : ''} edition to your wishlist`);
+      }
     } else {
-      toast.success(`Saved ${selectedVariant ? selectedVariant.color : ''} edition to your wishlist`);
+      toast.error(resultAction.payload || 'Failed to update wishlist');
     }
   };
 
@@ -189,10 +200,16 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
   if (!product) return null;
 
-  const hasDiscount = product.salePrice && product.salePrice < product.regularPrice;
+   const activeRegularPrice =
+    selectedVariant?.regularPrice > 0 ? selectedVariant.regularPrice : product.regularPrice;
+  const activeSalePrice =
+    selectedVariant?.regularPrice > 0 ? selectedVariant.salePrice : product.salePrice;
+
+  const hasDiscount = activeSalePrice && activeSalePrice < activeRegularPrice;
   const discountPercent = hasDiscount
-    ? Math.round(((product.regularPrice - product.salePrice) / product.regularPrice) * 100)
+    ? Math.round(((activeRegularPrice - activeSalePrice) / activeRegularPrice) * 100)
     : 0;
+
    const validVariantImages = (selectedVariant?.images || []).filter((img) =>
     product?.images?.includes(img)
   );
@@ -350,22 +367,22 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
             {/* Pricing Section */}
             <div className="mb-6">
-              <div className="flex items-baseline gap-3">
+                    <div className="flex items-baseline gap-3">
                 {hasDiscount ? (
                   <>
                     <span className="text-3xl font-bold text-[#FFE9B0]">
-                      ₹{product.salePrice.toLocaleString('en-IN')}
+                      ₹{activeSalePrice.toLocaleString('en-IN')}
                     </span>
                     <span className="text-base text-gray-500 line-through">
-                      ₹{product.regularPrice.toLocaleString('en-IN')}
+                      ₹{activeRegularPrice.toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded">
-                      Save ₹{(product.regularPrice - product.salePrice).toLocaleString('en-IN')}
+                      Save ₹{(activeRegularPrice - activeSalePrice).toLocaleString('en-IN')}
                     </span>
                   </>
                 ) : (
                   <span className="text-3xl font-bold text-[#FFE9B0]">
-                    ₹{product.regularPrice.toLocaleString('en-IN')}
+                    ₹{activeRegularPrice.toLocaleString('en-IN')}
                   </span>
                 )}
               </div>

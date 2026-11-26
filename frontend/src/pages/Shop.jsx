@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Search,
   X,
@@ -8,12 +8,59 @@ import {
   ChevronRight,
   RotateCcw,
   Watch,
+  Heart,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
+import { useDispatch, useSelector } from 'react-redux';
+import toast from 'react-hot-toast';
+import { toggleWishlist } from '../redux/slices/wishlistSlice';
+import { useAuth } from '../context/AuthContext';
 
 const Shop = () => {
   const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { user } = useAuth();
+  const { items: wishlistItems } = useSelector((state) => state.wishlist);
+
+  const handleToggleWishlist = async (e, product, defaultVariant) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!user) {
+      toast.error('Please sign in to save timepieces to your wishlist.');
+      navigate('/login', { state: { from: '/shop' } });
+      return;
+    }
+
+    const variantPhoto =
+      (defaultVariant?.images && defaultVariant.images[0]) || product.images?.[0] || null;
+
+    const resultAction = await dispatch(
+      toggleWishlist({
+        ...product,
+        selectedVariant: defaultVariant,
+        displayImage: variantPhoto,
+      })
+    );
+
+    if (toggleWishlist.fulfilled.match(resultAction)) {
+      const targetKey = defaultVariant
+        ? `${product._id}-${defaultVariant.color}`
+        : `${product._id}-default`;
+      const nowInWishlist = resultAction.payload.some(
+        (item) => (item.wishlistKey || item._id) === targetKey
+      );
+      toast.success(
+        nowInWishlist
+          ? `Saved "${product.name}" to your wishlist`
+          : `Removed "${product.name}" from wishlist`
+      );
+    } else {
+      toast.error(resultAction.payload || 'Failed to update wishlist');
+    }
+  };
 
   // Products & Filter Metadata state
   const [products, setProducts] = useState([]);
@@ -461,6 +508,16 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                   const discountPercent = hasDiscount
                     ? Math.round(((product.regularPrice - product.salePrice) / product.regularPrice) * 100)
                     : 0;
+                  const defaultVariant =
+                    product.variants && product.variants.length > 0
+                      ? product.variants.find((v) => v.stock > 0) || product.variants[0]
+                      : null;
+                  const targetKey = defaultVariant
+                    ? `${product._id}-${defaultVariant.color}`
+                    : `${product._id}-default`;
+                  const isInWishlist = wishlistItems.some(
+                    (item) => (item.wishlistKey || item._id) === targetKey
+                  );
 
                   return (
                     <Link
@@ -486,6 +543,19 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                           </span>
                         )}
                       </div>
+                                            {/* Wishlist Heart Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleWishlist(e, product, defaultVariant)}
+                        title={isInWishlist ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                        className={`absolute top-6 right-6 z-10 p-2 rounded-full backdrop-blur-sm border transition-all cursor-pointer ${
+                          isInWishlist
+                            ? 'bg-[#FFE9B0]/20 border-[#FFE9B0]/60 text-[#FFE9B0]'
+                            : 'bg-[#141414]/70 border-white/15 text-[#D0C5AF] hover:text-[#FFE9B0] hover:border-[#FFE9B0]/50'
+                        }`}
+                      >
+                        <Heart size={16} className={isInWishlist ? 'fill-[#FFE9B0]' : ''} />
+                      </button>
 
                       {/* Product Image */}
                       <div className="w-full aspect-square bg-[#0C0C0C] rounded-sm overflow-hidden mb-4 flex items-center justify-center relative">

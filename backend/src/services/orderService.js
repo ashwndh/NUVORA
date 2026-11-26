@@ -1,0 +1,411 @@
+import Order from '../models/orderModel.js';
+import Cart from '../models/cartModel.js';
+import Product from '../models/productModel.js';
+import User from '../models/userModel.js';
+
+// Generate unique sequential Order ID like NUV-2026-0001
+const generateOrderId = async () => {
+  const year = new Date().getFullYear();
+  const prefix = `NUV-${year}-`;
+
+  const lastOrder = await Order.findOne({ orderId: { $regex: `^${prefix}` } })
+    .sort({ createdAt: -1 })
+    .select('orderId');
+
+  let nextSeq = 1;
+  if (lastOrder?.orderId) {
+    const parts = lastOrder.orderId.split('-');
+    const lastNum = parseInt(parts[2], 10);
+    if (!isNaN(lastNum)) nextSeq = lastNum + 1;
+  }
+
+  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
+};
+
+// Adjust stock for a product (and its matching color variant if applicable)
+const adjustProductStock = async (productId, color, delta) => {
+  const product = await Product.findById(productId);
+  if (!product) return;
+
+  if (color && Array.isArray(product.variants) && product.variants.length > 0) {
+    const variant = product.variants.find(
+      (v) => v.color.toLowerCase() === color.toLowerCase()
+    );
+    if (variant) {
+      variant.stock = Math.max(0, variant.stock + delta);
+      product.stock = product.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+      product.markModified('variants');
+      await product.save();
+      return;
+    }
+  }
+
+  product.stock = Math.max(0, (product.stock || 0) + delta);
+  await product.save();
+};
+
+// Helper: calculate totals from active items
+const calculateTotals = (items) => {
+  const activeItems = items.filter((i) => i.itemStatus !== 'Cancelled');
+  if (activeItems.length === 0) {
+    return { subtotal: 0, discount: 0, tax: 0, shippingCharge: 0, totalAmount: 0 };
+  }
+
+  let subtotal = 0;
+  let discount = 0;
+
+  activeItems.forEach((item) => {
+    subtotal += item.price * item.quantity;
+    if (item.regularPrice > item.price) {
+      discount += (item.regularPrice - item.price) * item.quantity;
+    }
+  });
+
+  const tax = Math.round(subtotal * 0.18); // 18% GST
+  const shippingCharge = subtotal > 2999 ? 0 : 150;
+  const totalAmount = subtotal + tax + shippingCharge;
+
+  return { subtotal, discount, tax, shippingCharge, totalAmount };
+};
+
+// 1. Place Order (COD)
+export const placeOrderService = async (userId, addressId, paymentMethod = 'COD') => {
+  const user = await User.findById(userId);
+  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+
+  const selectedAddress = user.addresses?.id(addressId);
+  if (!selectedAddress) {
+    throw Object.assign(new Error('Please select a valid delivery address'), { statusCode: 400 });
+  }
+
+  const cart = await Cart.findOne({ user: userId }).populate({
+    path: 'items.product',
+    populate: { path: 'category', select: 'isDeleted' },
+  });
+
+  if (!cart || cart.items.length === 0) {
+    throw Object.assign(new Error('Your bag is empty'), { statusCode: 400 });
+  }
+
+  const orderItems = [];
+
+  for (const cartItem of cart.items) {
+    const prod = cartItem.product;
+    if (!prod || prod.isDeleted || (prod.category && prod.category.isDeleted)) {
+      throw Object.assign(
+        new Error(`"${prod?.name || 'A timepiece'}" is no longer available`),
+        { statusCode: 400 }
+      );
+    }
+
+    let variant = null;
+    if (cartItem.color && prod.variants?.length > 0) {
+      variant = prod.variants.find(
+        (v) => v.color.toLowerCase() === cartItem.color.toLowerCase()
+      );
+    }
+
+    const availableStock = variant ? variant.stock : prod.stock;
+    if (availableStock < cartItem.quantity) {
+      throw Object.assign(
+        new Error(
+          `Insufficient stock for ${prod.name}${cartItem.color ? ` (${cartItem.color})` : ''}. Available: ${availableStock}`
+        ),
+        { statusCode: 400 }
+      );
+    }
+
+    const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod.regularPrice;
+    const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const effectivePrice =
+      activeSalePrice && activeSalePrice < activeRegPrice ? activeSalePrice : activeRegPrice;
+
+    orderItems.push({
+      product: prod._id,
+      name: prod.name,
+      brand: prod.brand,
+      image: cartItem.image || variant?.images?.[0] || prod.images?.[0] || '',
+      color: cartItem.color || null,
+      colorCode: cartItem.colorCode || variant?.colorCode || null,
+      quantity: cartItem.quantity,
+      price: effectivePrice,
+      regularPrice: activeRegPrice,
+      itemStatus: 'Active',
+    });
+  }
+
+  // Deduct stock for each item
+  for (const item of orderItems) {
+    await adjustProductStock(item.product, item.color, -item.quantity);
+  }
+
+  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems);
+  const orderId = await generateOrderId();
+
+  const order = await Order.create({
+    orderId,
+    user: userId,
+    items: orderItems,
+    shippingAddress: {
+      fullName: selectedAddress.fullName,
+      phone: selectedAddress.phone,
+      streetAddress: selectedAddress.streetAddress,
+      city: selectedAddress.city,
+      state: selectedAddress.state,
+      pincode: selectedAddress.pincode,
+    },
+    paymentMethod,
+    paymentStatus: 'Pending',
+    subtotal,
+    discount,
+    tax,
+    shippingCharge,
+    totalAmount,
+    orderStatus: 'Pending',
+    statusHistory: [{ status: 'Pending', note: 'Order placed via Cash on Delivery' }],
+  });
+
+  // Clear user cart
+  cart.items = [];
+  await cart.save();
+
+  return order;
+};
+
+// 2. Get User Orders (with Search)
+export const getUserOrdersService = async (userId, search = '') => {
+  const query = { user: userId };
+  if (search && search.trim() !== '') {
+    const regex = { $regex: search.trim(), $options: 'i' };
+    query.$or = [{ orderId: regex }, { 'items.name': regex }];
+  }
+
+  return await Order.find(query).sort({ createdAt: -1 });
+};
+
+// 3. Get Single User Order
+export const getUserOrderByIdService = async (userId, orderId) => {
+  const order = await Order.findOne({ _id: orderId, user: userId });
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+  return order;
+};
+
+// 4. Cancel Entire Order or Specific Item (Only while Pending)
+export const cancelOrderService = async (userId, orderId, reason = '', itemId = null) => {
+  const order = await Order.findOne({ _id: orderId, user: userId });
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+
+  if (order.orderStatus !== 'Pending') {
+    throw Object.assign(
+      new Error('Order cannot be cancelled after it has been shipped'),
+      { statusCode: 400 }
+    );
+  }
+
+  if (itemId) {
+    const targetItem = order.items.id(itemId);
+    if (!targetItem) throw Object.assign(new Error('Order item not found'), { statusCode: 404 });
+    if (targetItem.itemStatus === 'Cancelled') {
+      throw Object.assign(new Error('This item is already cancelled'), { statusCode: 400 });
+    }
+
+    targetItem.itemStatus = 'Cancelled';
+    targetItem.cancelReason = reason?.trim() || 'Cancelled by customer';
+    await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
+
+    const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
+    const totals = calculateTotals(order.items);
+    order.subtotal = totals.subtotal;
+    order.discount = totals.discount;
+    order.tax = totals.tax;
+    order.shippingCharge = totals.shippingCharge;
+    order.totalAmount = totals.totalAmount;
+
+    if (!remainingActive) {
+      order.orderStatus = 'Cancelled';
+      order.cancelReason = reason?.trim() || 'All items cancelled by customer';
+      order.statusHistory.push({ status: 'Cancelled', note: order.cancelReason });
+    } else {
+      order.statusHistory.push({
+        status: 'Pending',
+        note: `Item "${targetItem.name}" cancelled by customer`,
+      });
+    }
+  } else {
+    for (const item of order.items) {
+      if (item.itemStatus === 'Active') {
+        item.itemStatus = 'Cancelled';
+        item.cancelReason = reason?.trim() || 'Cancelled by customer';
+        await adjustProductStock(item.product, item.color, item.quantity);
+      }
+    }
+    order.orderStatus = 'Cancelled';
+    order.cancelReason = reason?.trim() || 'Cancelled by customer';
+    order.statusHistory.push({ status: 'Cancelled', note: order.cancelReason });
+  }
+
+  await order.save();
+  return order;
+};
+
+// 5. Request Return (Only when Delivered, Mandatory Reason)
+export const requestReturnService = async (userId, orderId, reason) => {
+  if (!reason || reason.trim().length < 5) {
+    throw Object.assign(
+      new Error('Please provide a valid return reason (minimum 5 characters)'),
+      { statusCode: 400 }
+    );
+  }
+
+  const order = await Order.findOne({ _id: orderId, user: userId });
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+
+  if (order.orderStatus !== 'Delivered') {
+    throw Object.assign(
+      new Error('Return can only be requested for delivered orders'),
+      { statusCode: 400 }
+    );
+  }
+
+  order.orderStatus = 'Return Requested';
+  order.returnReason = reason.trim();
+  order.items.forEach((item) => {
+    if (item.itemStatus === 'Active') {
+      item.itemStatus = 'Return Requested';
+      item.returnReason = reason.trim();
+    }
+  });
+  order.statusHistory.push({ status: 'Return Requested', note: reason.trim() });
+
+  await order.save();
+  return order;
+};
+
+// ================= ADMIN ORDER SERVICES =================
+
+// 6. Get All Orders for Admin (Search, Filter, Sort, Pagination)
+export const getAdminOrdersService = async ({
+  page = 1,
+  limit = 10,
+  search = '',
+  status = 'all',
+  sort = 'newest',
+}) => {
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.max(1, parseInt(limit, 10) || 10);
+  const skip = (pageNum - 1) * limitNum;
+
+  const query = {};
+  if (status && status !== 'all') {
+    query.orderStatus = status;
+  }
+
+  if (search && search.trim() !== '') {
+    const regex = { $regex: search.trim(), $options: 'i' };
+    const matchingUsers = await User.find({
+      $or: [{ name: regex }, { email: regex }],
+    }).select('_id');
+    const userIds = matchingUsers.map((u) => u._id);
+
+    query.$or = [
+      { orderId: regex },
+      { 'shippingAddress.fullName': regex },
+      { user: { $in: userIds } },
+    ];
+  }
+
+  let sortObj = { createdAt: -1 };
+  if (sort === 'oldest') sortObj = { createdAt: 1 };
+  else if (sort === 'amount_high') sortObj = { totalAmount: -1 };
+  else if (sort === 'amount_low') sortObj = { totalAmount: 1 };
+
+  const [orders, totalOrders] = await Promise.all([
+    Order.find(query)
+      .populate('user', 'name email phone')
+      .sort(sortObj)
+      .skip(skip)
+      .limit(limitNum),
+    Order.countDocuments(query),
+  ]);
+
+  return {
+    orders,
+    totalOrders,
+    totalPages: Math.ceil(totalOrders / limitNum) || 1,
+    currentPage: pageNum,
+  };
+};
+
+// 7. Get Single Order for Admin
+export const getAdminOrderByIdService = async (orderId) => {
+  const order = await Order.findById(orderId).populate('user', 'name email phone');
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+  return order;
+};
+
+// 8. Admin Update Order / Return Status
+export const updateAdminOrderStatusService = async (orderId, newStatus, adminNote = '') => {
+  const order = await Order.findById(orderId);
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+
+  if (newStatus === 'Return Rejected' && (!adminNote || adminNote.trim().length < 5)) {
+    throw Object.assign(
+      new Error('A mandatory reason note is required when rejecting a return'),
+      { statusCode: 400 }
+    );
+  }
+
+  const prevStatus = order.orderStatus;
+
+  // Restore stock if admin cancels an uncancelled order, or marks a return as Returned (arrived at warehouse)
+  if (newStatus === 'Cancelled' && prevStatus !== 'Cancelled') {
+    for (const item of order.items) {
+      if (item.itemStatus === 'Active') {
+        item.itemStatus = 'Cancelled';
+        await adjustProductStock(item.product, item.color, item.quantity);
+      }
+    }
+  }
+
+  if (newStatus === 'Returned' && prevStatus !== 'Returned') {
+    for (const item of order.items) {
+      if (item.itemStatus !== 'Cancelled' && item.itemStatus !== 'Returned') {
+        item.itemStatus = 'Returned';
+        await adjustProductStock(item.product, item.color, item.quantity);
+      }
+    }
+  }
+
+  // Sync item statuses for return lifecycle
+  if (
+    ['Return Approved', 'Return Rejected', 'Return in Transit', 'Refund Processing', 'Refunded'].includes(
+      newStatus
+    )
+  ) {
+    order.items.forEach((item) => {
+      if (item.itemStatus !== 'Cancelled') {
+        item.itemStatus = newStatus;
+      }
+    });
+  }
+
+  if (newStatus === 'Return Rejected') {
+    order.returnAdminNote = adminNote.trim();
+  }
+  if (newStatus === 'Delivered') {
+    order.deliveredAt = new Date();
+    order.paymentStatus = 'Paid';
+  }
+  if (newStatus === 'Refunded') {
+    order.paymentStatus = 'Refunded';
+  }
+
+  order.orderStatus = newStatus;
+  order.statusHistory.push({
+    status: newStatus,
+    note: adminNote?.trim() || `Status updated to ${newStatus} by Admin`,
+  });
+
+  await order.save();
+  return order;
+};

@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Star, Watch } from 'lucide-react';
+import { Search, ShoppingBag, User, Star, Watch,Heart } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchCart } from '../redux/slices/cartSlice';
+import { fetchWishlist } from '../redux/slices/wishlistSlice'; 
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
@@ -12,7 +13,7 @@ const Home = () => {
   const dispatch = useDispatch();
 
   const { totalItems } = useSelector((state) => state.cart);
-
+  const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [trendingProducts, setTrendingProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -33,6 +34,7 @@ const Home = () => {
   useEffect(() => {
     if (user) {
       dispatch(fetchCart());
+      dispatch(fetchWishlist());
     }
 
     const loadHomeData = async () => {
@@ -127,6 +129,15 @@ const Home = () => {
 
         {/* Right Icon Actions */}
         <div className="flex items-center gap-5 sm:gap-6 text-gray-300">
+          {/* Wishlist */}
+          <Link to="/wishlist" title="Wishlist" className="relative hover:text-[#D4AF37] transition-colors">
+            <Heart size={19} />
+            {wishlistItems?.length > 0 && (
+              <span className="absolute -top-1.5 -right-2 bg-[#D4AF37] text-[#131313] text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow">
+                {wishlistItems.length}
+    </span>
+  )}
+</Link>
           {/* Shopping Bag with live counter badge */}
           <Link to="/cart" title="Cart" className="relative hover:text-[#D4AF37] transition-colors">
             <ShoppingBag size={19} />
@@ -163,9 +174,9 @@ const Home = () => {
             loop
             muted
             playsInline
-            className="w-full h-full object-cover object-center brightness-[0.80] contrast-125"
+            className="w-full h-full object-cover object-center brightness-[0.90] contrast-125"
           >
-            <source src="/watch-hero.mp4" type="video/mp4" />
+            <source src="https://nuvora-aswanth-bucket.s3.ap-southeast-2.amazonaws.com/videos/watch-hero.mp4" type="video/mp4" />
           </video>
           <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/50 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0C0C0C] via-transparent to-black/60" />

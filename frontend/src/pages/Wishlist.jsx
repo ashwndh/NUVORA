@@ -32,7 +32,15 @@ const Wishlist = () => {
     }
 
     try {
-      const resultAction = await dispatch(addToCart({ productId: product._id, quantity: 1 }));
+const resultAction = await dispatch(
+  addToCart({
+    productId: product._id,
+    quantity: 1,
+    color: product.selectedVariant?.color || null,
+    colorCode: product.selectedVariant?.colorCode || null,
+    image: product.displayImage || null,
+  })
+);
       if (addToCart.fulfilled.match(resultAction)) {
         toast.success(`Moved "${product.name}" to your bag!`);
       } else {
@@ -96,16 +104,18 @@ const Wishlist = () => {
 
               return (
                 <div
-                  key={product._id}
+                  key={product.wishlistKey || product._id}
                   className="home-watch-card group flex flex-col justify-between p-4 bg-[#141414] border border-[#30463B]/40 hover:border-[#FFE9B0]/60 transition-all rounded-sm relative"
                 >
-                  {/* Remove Button */}
+                                   {/* Remove Button */}
+                                   {/* Remove Button */}
+                                  {/* Remove Button */}
                   <button
                     type="button"
-                    onClick={() => handleRemove(product.wishlistKey || product._id, product.name)}                    className="absolute top-3 right-3 z-10 p-2 bg-[#1C1B1B]/80 hover:bg-red-950/80 text-gray-400 hover:text-red-400 border border-transparent hover:border-red-500/40 rounded-full transition-colors cursor-pointer"
-                    title="Remove from wishlist"
+                    onClick={() => handleRemove(product.wishlistItemId || product._id, product.name)}
+                    className="absolute top-3 right-3 z-10 p-2 bg-transparent backdrop-blur-sm border border-white/15 text-red-500 hover:bg-red-600/25 hover:border-red-500/60 hover:text-red-400 rounded-full transition-all cursor-pointer"                    title="Remove from wishlist"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={18} />
                   </button>
 
                   {/* Product Image & Link */}

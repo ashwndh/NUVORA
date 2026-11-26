@@ -341,7 +341,7 @@ const Cart = () => {
                 <button
                   type="button"
                   disabled={hasOutOfStock || hasUnlisted || items.length === 0}
-                  onClick={() => toast.success('Proceeding to Bespoke Checkout...')}
+                  onClick={() => navigate('/checkout')}
                   className={`w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-md ${
                     hasOutOfStock || hasUnlisted || items.length === 0
                       ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700 opacity-60'

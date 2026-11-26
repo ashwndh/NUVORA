@@ -62,6 +62,13 @@ export const createProductService = async ({
     throw new Error('Product must have at least 3 images');
   }
 
+    if (Array.isArray(variants) && variants.length > 0) {
+    const invalidVariant = variants.find((v) => !Array.isArray(v.images) || v.images.length < 3);
+    if (invalidVariant) {
+      throw new Error(`Each color edition must have at least 3 images ("${invalidVariant.color}" has ${invalidVariant.images?.length || 0})`);
+    }
+  }
+
   // Validate prices
   const regPrice = Number(regularPrice);
   if (isNaN(regPrice) || regPrice <= 0) {
@@ -202,7 +209,13 @@ export const updateProductService = async (productId, updateData) => {
     if (isNaN(stockQty) || stockQty < 0) throw new Error('Stock cannot be negative');
     product.stock = stockQty;
   }
-     if (updateData.variants !== undefined) {
+   if (updateData.variants !== undefined) {
+    if (Array.isArray(updateData.variants) && updateData.variants.length > 0) {
+      const invalidVariant = updateData.variants.find((v) => !Array.isArray(v.images) || v.images.length < 3);
+      if (invalidVariant) {
+        throw new Error(`Each color edition must have at least 3 images ("${invalidVariant.color}" has ${invalidVariant.images?.length || 0})`);
+      }
+    }
     product.variants = Array.isArray(updateData.variants) ? updateData.variants : [];
     product.markModified('variants'); // Tells Mongoose to save updated variant numbers
   }

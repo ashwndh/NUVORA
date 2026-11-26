@@ -224,9 +224,15 @@ const EditProfile = () => {
       toast.error('New email cannot be the same as your current email');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setNewEmailError('Please enter a valid email address');
-      toast.error('Please enter a valid email address');
+    const localPart = cleanEmail.split('@')[0] || '';
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail) || localPart.length < 3) {
+      setNewEmailError('Enter a valid email (at least 3 characters before @)');
+      toast.error('Enter a valid email (at least 3 characters before @)');
+      return;
+    }
+    if (cleanEmail.toLowerCase().endsWith('@gmail.com') && (localPart.length < 6 || localPart.length > 30)) {
+      setNewEmailError('Gmail address must have 6 to 30 characters before @');
+      toast.error('Gmail address must have 6 to 30 characters before @');
       return;
     }
 

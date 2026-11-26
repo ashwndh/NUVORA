@@ -45,9 +45,13 @@ export const getCartService = async (userId) => {
     if (isProductUnlisted) hasUnlisted = true;
     if (isOutOfStock) hasOutOfStock = true;
 
-    const currentPrice = prod && prod.salePrice && prod.salePrice < prod.regularPrice
-      ? prod.salePrice
-      : (prod ? prod.regularPrice : item.price);
+       const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod?.regularPrice;
+    const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod?.salePrice;
+
+    const currentPrice = prod && activeSalePrice && activeSalePrice < activeRegPrice
+      ? activeSalePrice
+      : (prod ? activeRegPrice : item.price);
+
 
     if (!isProductUnlisted) {
       subtotal += currentPrice * item.quantity;
@@ -104,10 +108,12 @@ export const addToCartService = async (userId, productId, quantity = 1, color = 
     error.statusCode = 400;
     throw error;
   }
+  const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : product.regularPrice;
+  const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : product.salePrice;
 
-  const effectivePrice = product.salePrice && product.salePrice < product.regularPrice
-    ? product.salePrice
-    : product.regularPrice;
+  const effectivePrice = activeSalePrice && activeSalePrice < activeRegPrice
+    ? activeSalePrice
+    : activeRegPrice;
 
   let cart = await Cart.findOne({ user: userId });
   if (!cart) {

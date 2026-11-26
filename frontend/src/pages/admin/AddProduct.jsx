@@ -43,6 +43,7 @@ const AddProduct = () => {
   // Cropper Modal States
   const [currentFileIndex, setCurrentFileIndex] = useState(0);
   const [queueFiles, setQueueFiles] = useState([]);
+  const [activeCropTarget, setActiveCropTarget] = useState('general');
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [currentCropImageSrc, setCurrentCropImageSrc] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -56,7 +57,6 @@ const AddProduct = () => {
   const [newColorStock, setNewColorStock] = useState('');
 
   // 1. Fetch Categories and brands for Dropdown
-  // 1. Fetch Categories and Brands for Dropdown
   useEffect(() => {
     const fetchDropdownData = async () => {
       try {
@@ -79,22 +79,21 @@ const AddProduct = () => {
   }, []);
 
   // 2. Handle File Selection (Triggers Image Cropper Queue)
-  const handleFileChange = (e) => {
+   const handleFileChange = (e, target = 'general') => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
-    // Filter valid images
     const validImages = files.filter((f) => f.type.startsWith('image/'));
     if (validImages.length === 0) {
       toast.error('Please select valid image files (JPG, PNG, WEBP)');
       return;
     }
 
-    // Set files in queue and start cropping the first file
+    setActiveCropTarget(target);
     setQueueFiles(validImages);
     setCurrentFileIndex(0);
     loadNextImageForCrop(validImages[0]);
-    e.target.value = ''; // reset file input
+    e.target.value = '';
   };
 
   // Load image into cropper
@@ -129,6 +128,17 @@ const AddProduct = () => {
         ...prev,
         { file: croppedFile, preview: previewUrl, name: croppedFile.name },
       ]);
+
+            // If uploaded from inside a specific variant, attach directly to that variant
+      if (typeof activeCropTarget === 'number') {
+        setVariants((prev) =>
+          prev.map((v, i) =>
+            i === activeCropTarget
+              ? { ...v, images: [...(v.images || []), previewUrl] }
+              : v
+          )
+        );
+      }
 
       // If there are more files in queue, advance to next
       const nextIndex = currentFileIndex + 1;
@@ -168,6 +178,35 @@ const AddProduct = () => {
         }))
       );
     }
+  };
+
+    const handleRemoveVariantImage = (variantIdx, previewUrl) => {
+    setVariants((prev) =>
+      prev.map((v, i) =>
+        i === variantIdx
+          ? { ...v, images: (v.images || []).filter((url) => url !== previewUrl) }
+          : v
+      )
+    );
+    setCroppedImages((prev) => prev.filter((img) => img.preview !== previewUrl));
+  };
+
+    // Set a variant as the Default Variant
+  const handleSetDefaultVariant = (targetIdx) => {
+    setVariants((prev) =>
+      prev.map((v, i) => ({ ...v, isDefault: i === targetIdx }))
+    );
+  };
+
+  // Move chosen image to index 0 so it becomes the variant's Thumbnail
+  const handleSetVariantThumbnail = (variantIdx, imgUrl) => {
+    setVariants((prev) =>
+      prev.map((v, i) => {
+        if (i !== variantIdx) return v;
+        const others = (v.images || []).filter((url) => url !== imgUrl);
+        return { ...v, images: [imgUrl, ...others] };
+      })
+    );
   };
 
   // Add a new color variant 
@@ -216,6 +255,13 @@ const AddProduct = () => {
     // Automatically update total stock
     const total = updated.reduce((sum, v) => sum + v.stock, 0);
     setFormData((prev) => ({ ...prev, stock: total }));
+  };
+
+    // Update a single variant price
+  const handleVariantPriceChange = (index, field, value) => {
+    const numVal = value === '' ? null : Math.max(0, Number(value));
+    const updated = variants.map((v, i) => (i === index ? { ...v, [field]: numVal } : v));
+    setVariants(updated);
   };
 
   // Remove a variant
@@ -280,8 +326,14 @@ const AddProduct = () => {
     errors.stock = 'Stock quantity cannot exceed 100,000 units';
   }
 
-    // Specification: Minimum 3 images required
-    if (croppedImages.length < 3) {
+      // Specification: Minimum 3 images required (per variant if variants exist)
+    if (variants.length > 0) {
+      const invalidVariant = variants.find((v) => !v.images || v.images.length < 3);
+      if (invalidVariant) {
+        errors.images = `Each color edition must have at least 3 images ("${invalidVariant.color}" has ${invalidVariant.images?.length || 0})`;
+        toast.error(errors.images);
+      }
+    } else if (croppedImages.length < 3) {
       errors.images = `Minimum 3 images are required (Currently uploaded: ${croppedImages.length})`;
     }
 
@@ -648,78 +700,141 @@ const AddProduct = () => {
                               key={v.color}
                               className="p-3.5 rounded bg-[#1A1A1A] border border-[#30463B]/60 space-y-3"
                             >
-                              <div className="flex items-center justify-between">
+                                                      {/* Header: Color Name & Remove Button */}
+                              <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">
                                 <div className="flex items-center gap-2.5">
                                   <span
                                     className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
                                     style={{ backgroundColor: v.colorCode }}
                                   />
-                                  <span className="text-xs font-medium text-[#E5E2E1]">{v.color}</span>
+                                  <span className="text-xs font-semibold text-[#E5E2E1]">{v.color}</span>
                                 </div>
+                                
+                                                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSetDefaultVariant(idx)}
+                                    className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                                      v.isDefault
+                                        ? 'bg-[#FFE9B0] text-[#131313] border-[#FFE9B0] font-bold'
+                                        : 'bg-transparent text-gray-400 border-[#30463B] hover:text-[#FFE9B0] hover:border-[#FFE9B0]/60'
+                                    }`}
+                                    title="Set as Default Edition"
+                                  >
+                                    {v.isDefault ? '★ Default' : 'Set Default'}
+                                  </button>
 
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[10px] text-gray-400">Stock:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveVariant(idx)}
+                                  className="text-gray-400 hover:text-red-400 px-1.5 py-0.5 rounded hover:bg-red-950/40 transition-colors text-base leading-none"
+                                  title="Remove color"
+                                >
+                                  &times;
+                                </button>
+                              </div>
+                              </div>
+
+                              {/* 3-Column Clean Inputs Grid */}
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                  <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1">
+                                    Regular Price (₹)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    placeholder={formData.regularPrice || 'Default'}
+                                    value={v.regularPrice ?? ''}
+                                    onChange={(e) => handleVariantPriceChange(idx, 'regularPrice', e.target.value)}
+                                    className="w-full px-2.5 py-1.5 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1">
+                                    Sale Price (₹)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    placeholder={formData.salePrice || 'None'}
+                                    value={v.salePrice ?? ''}
+                                    onChange={(e) => handleVariantPriceChange(idx, 'salePrice', e.target.value)}
+                                    className="w-full px-2.5 py-1.5 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0]"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1">
+                                    Stock Units
+                                  </label>
                                   <input
                                     type="number"
                                     min="0"
                                     value={v.stock}
                                     onChange={(e) => handleVariantStockChange(idx, e.target.value)}
-                                    className="w-16 px-2 py-1 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0] text-center"
+                                    className="w-full px-2.5 py-1.5 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0]"
                                   />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveVariant(idx)}
-                                    className="text-gray-400 hover:text-red-400 p-1 transition-colors text-base"
-                                    title="Remove color"
-                                  >
-                                    &times;
-                                  </button>
                                 </div>
                               </div>
 
-                              <div className="pt-2 border-t border-[#30463B]/40">
-                                <div className="flex items-center justify-between mb-1.5">
-                                  <span className="text-[10px] uppercase tracking-wider text-gray-400">
-                                    Photos for this Color:
+                                                  {/* Per-Variant Separate Image Uploader */}
+                              <div className="pt-2.5 border-t border-[#30463B]/40 space-y-2">
+                                                            <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] uppercase tracking-wider text-gray-400 truncate">
+                                    Photos ({variantImgs.length})
                                   </span>
-                                  <span className="text-[10px] font-medium text-[#FFE9B0]">
-                                    {variantImgs.length} Selected
-                                  </span>
+                                  <label className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-[#FFE9B0]/15 text-[#FFE9B0] border border-[#FFE9B0]/40 hover:bg-[#FFE9B0]/25 cursor-pointer transition-colors whitespace-nowrap shrink-0">
+                                    + Upload Photos
+                                    <input
+                                      type="file"
+                                      multiple
+                                      accept="image/jpeg,image/png,image/webp"
+                                      onChange={(e) => handleFileChange(e, idx)}
+                                      className="hidden"
+                                    />
+                                  </label>
                                 </div>
 
-                                {croppedImages.length === 0 ? (
+                                {variantImgs.length === 0 ? (
                                   <p className="text-[10px] text-gray-500 italic">
-                                    Upload & crop product images above first to assign photos
+                                    No photos uploaded for {v.color} yet.
                                   </p>
                                 ) : (
                                   <div className="flex flex-wrap gap-2">
-                                    {croppedImages.map((photo, pIdx) => {
-                                      const isSelected = variantImgs.includes(photo.preview);
-                                      return (
+                                    {variantImgs.map((imgUrl, pIdx) => (
+                                      <div
+                                        key={pIdx}
+                                        className="relative w-14 h-14 rounded border border-[#FFE9B0]/50 overflow-hidden group bg-black"
+                                      >
+                                        <img
+                                          src={imgUrl}
+                                          alt={`${v.color} ${pIdx + 1}`}
+                                          className="w-full h-full object-cover"
+                                        />
+                                                                                {pIdx === 0 ? (
+                                          <span className="absolute bottom-0 left-0 right-0 bg-[#FFE9B0] text-[#131313] text-[8px] font-bold uppercase text-center py-0.5">
+                                            Thumb
+                                          </span>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleSetVariantThumbnail(idx, imgUrl)}
+                                            className="absolute bottom-0 left-0 right-0 bg-black/80 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#131313] text-[8px] font-semibold uppercase text-center py-0.5 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
+                                            title="Set as Thumbnail"
+                                          >
+                                            Set Thumb
+                                          </button>
+                                        )}
                                         <button
-                                          key={pIdx}
                                           type="button"
-                                          onClick={() => handleToggleVariantImage(idx, photo.preview)}
-                                          className={`relative w-12 h-12 rounded border overflow-hidden transition-all cursor-pointer ${
-                                            isSelected
-                                              ? 'border-[#FFE9B0] ring-2 ring-[#FFE9B0]/70 opacity-100 scale-105'
-                                              : 'border-gray-700 opacity-40 hover:opacity-80'
-                                          }`}
-                                          title={isSelected ? 'Selected (Click to deselect)' : 'Click to select for this color'}
+                                          onClick={() => handleRemoveVariantImage(idx, imgUrl)}
+                                          className="absolute top-0.5 right-0.5 bg-red-600/90 hover:bg-red-600 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                          title="Remove photo"
                                         >
-                                          <img
-                                            src={photo.preview}
-                                            alt={`Watch view ${pIdx + 1}`}
-                                            className="w-full h-full object-cover"
-                                          />
-                                          {isSelected && (
-                                            <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 bg-[#FFE9B0] text-black text-[9px] font-bold rounded-full flex items-center justify-center">
-                                              ✓
-                                            </span>
-                                          )}
+                                          &times;
                                         </button>
-                                      );
-                                    })}
+                                      </div>
+                                    ))}
                                   </div>
                                 )}
                               </div>
@@ -780,25 +895,31 @@ const AddProduct = () => {
                   square ratio before upload.
                 </p>
 
-                {/* Upload Trigger Dropzone */}
-                <label className="border-2 border-dashed border-[#30463B] hover:border-[#FFE9B0]/60 bg-[#1C1B1B]/60 rounded-sm p-6 flex flex-col items-center justify-center cursor-pointer transition-all group text-center">
-                  <div className="w-12 h-12 rounded-full bg-[#FFE9B0]/10 flex items-center justify-center text-[#FFE9B0] group-hover:scale-110 transition-transform mb-3">
-                    <Upload size={20} />
+                              {/* Upload Trigger Dropzone (Only shown if no color variants added) */}
+                {variants.length === 0 ? (
+                  <label className="border-2 border-dashed border-[#30463B] hover:border-[#FFE9B0]/60 bg-[#1C1B1B]/60 rounded-sm p-6 flex flex-col items-center justify-center cursor-pointer transition-all group text-center">
+                    <div className="w-12 h-12 rounded-full bg-[#FFE9B0]/10 flex items-center justify-center text-[#FFE9B0] group-hover:scale-110 transition-transform mb-3">
+                      <Upload size={20} />
+                    </div>
+                    <span className="text-xs font-semibold text-[#E5E2E1] uppercase tracking-wider group-hover:text-[#FFE9B0]">
+                      Choose Images to Crop
+                    </span>
+                    <span className="text-[10px] text-[#D0C5AF]/50 mt-1">
+                      Supports JPG, PNG, WEBP (Multiple files)
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={(e) => handleFileChange(e, 'general')}
+                      className="hidden"
+                    />
+                  </label>
+                ) : (
+                  <div className="p-3.5 rounded bg-[#121212] border border-[#30463B]/50 text-xs text-[#D0C5AF]/80">
+                    Upload photos directly inside each <span className="text-[#FFE9B0] font-medium">Color Edition</span> on the left. All uploaded photos will appear below.
                   </div>
-                  <span className="text-xs font-semibold text-[#E5E2E1] uppercase tracking-wider group-hover:text-[#FFE9B0]">
-                    Choose Images to Crop
-                  </span>
-                  <span className="text-[10px] text-[#D0C5AF]/50 mt-1">
-                    Supports JPG, PNG, WEBP (Multiple files)
-                  </span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
+                )}
 
                 {formErrors.images && (
                   <p className="text-red-400 text-[11px] font-medium flex items-center gap-1.5">

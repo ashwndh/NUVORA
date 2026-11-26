@@ -21,6 +21,9 @@ import Cart from './pages/Cart';
 import AdminBrands from './pages/admin/AdminBrands';
 import Wishlist from './pages/Wishlist';
 import NotFound from './pages/NotFound';
+import Checkout from './pages/Checkout';
+import OrderSuccess from './pages/OrderSuccess';
+
 
 function App() {
   return (
@@ -75,6 +78,9 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/profile/edit" element={<EditProfile />} />
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/order-success/:id" element={<OrderSuccess />} />
+
             {/* Admin Routes */}
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             <Route path="/admin/users" element={<AdminRoute> <AdminUsers /> </AdminRoute>  }/>

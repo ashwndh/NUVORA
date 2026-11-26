@@ -29,6 +29,20 @@ const variantSchema = new mongoose.Schema(
       uppercase: true,
       default: null,
     },
+        regularPrice: {
+      type: Number,
+      default: null,
+      min: [0, 'Variant regular price cannot be negative'],
+    },
+    salePrice: {
+      type: Number,
+      default: null,
+      min: [0, 'Variant sale price cannot be negative'],
+    },
+        isDefault: {
+      type: Boolean,
+      default: false,
+    },
   },
   { _id: true }
 );

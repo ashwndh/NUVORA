@@ -24,6 +24,11 @@ import {
   updateBrand,
   toggleBrandStatus,
 } from '../controllers/brandController.js';
+import {
+  getAllOrdersAdmin,
+  getOrderByIdAdmin,
+  updateOrderStatusAdmin,
+} from '../controllers/orderController.js';
 
 const router = express.Router();
 
@@ -74,5 +79,10 @@ router.get('/brands', getAllBrands);
 router.get('/brands/:id', getBrandById);
 router.put('/brands/:id', updateBrand);
 router.patch('/brands/:id/toggle-status', toggleBrandStatus);
+
+// Order Management
+router.get('/orders', getAllOrdersAdmin);
+router.get('/orders/:id', getOrderByIdAdmin);
+router.patch('/orders/:id/status', updateOrderStatusAdmin);
 
 export default router;

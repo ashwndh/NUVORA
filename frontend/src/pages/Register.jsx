@@ -52,10 +52,12 @@ useEffect(() => {
       newErrors.email = 'Email cannot contain spaces';
     } else if (trimmedEmail.length > 64) {
       newErrors.email = 'Email cannot exceed 64 characters';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      newErrors.email = 'Enter a valid email address';
+      } else if (!/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedEmail) || trimmedEmail.split('@')[0].length < 3) {
+      newErrors.email = 'Enter a valid email (at least 3 characters before @)';
+    } else if (trimmedEmail.toLowerCase().endsWith('@gmail.com') && (trimmedEmail.split('@')[0].length < 6 || trimmedEmail.split('@')[0].length > 30)) {
+      newErrors.email = 'Gmail address must have 6 to 30 characters before @';
     }
-
+    
     // 3. Phone Number Validation (Exactly 10 digits, starts with 6-9)
     const trimmedPhone = formData.phone.trim();
     if (!trimmedPhone) {
@@ -132,6 +134,9 @@ useEffect(() => {
       const response = await api.post('/auth/send-otp', { email: formData.email });
       if (response.data.success) {
         toast.success(response.data.message || 'OTP send to your email');
+
+         const newExpiry = Date.now() + 60 * 1000;
+        localStorage.setItem('otp_timer_expiry', newExpiry.toString());
 
 
         navigate('/verify-otp', { state: { ...formData } });

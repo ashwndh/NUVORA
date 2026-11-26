@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchCart } from '../redux/slices/cartSlice';
-
+import { fetchWishlist } from '../redux/slices/wishlistSlice';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -21,6 +21,7 @@ const { totalItems } = useSelector((state) => state.cart);
 useEffect(() => {
   if (user) {
     dispatch(fetchCart());
+     dispatch(fetchWishlist());
   }
 }, [dispatch, user]);
 
