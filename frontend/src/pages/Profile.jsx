@@ -407,6 +407,11 @@ const Profile = () => {
                 <Key size={14} /> Change Password
               </button>
             )}
+
+                        <Link to="/orders" className="luxury-btn-outline">
+              My Orders
+            </Link>
+            
             <Link to="/profile/edit" className="luxury-btn-gold">
               <Edit2 size={14} /> Edit Profile
             </Link>
