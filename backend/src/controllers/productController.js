@@ -5,6 +5,7 @@ import {
   getProductByIdService,
   updateProductService,
   toggleProductStatusService,
+  updateProductStockService,
 } from '../services/productService.js';
 
 // Upload multiple product images to S3
@@ -123,6 +124,22 @@ export const toggleProductStatus = async (req, res) => {
     res.status(400).json({
       success: false,
       message: error.message || 'Failed to update product status',
+    });
+  }
+};
+
+export const updateProductStock = async (req, res) => {
+  try {
+    const product = await updateProductStockService(req.params.id, req.body);
+    res.status(200).json({
+      success: true,
+      message: 'Inventory stock updated successfully',
+      product,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message || 'Failed to update stock',
     });
   }
 };

@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
+  Boxes,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
@@ -29,6 +30,36 @@ const AdminProducts = () => {
   const [targetProduct, setTargetProduct] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+
+  // Quick Inventory Stock Modal
+const [stockProduct, setStockProduct] = useState(null);
+const [stockForm, setStockForm] = useState({ stock: 0, variants: [] });
+const [savingStock, setSavingStock] = useState(false);
+
+const openStockModal = (prod) => {
+  setStockProduct(prod);
+  setStockForm({
+    stock: prod.stock || 0,
+    variants: (prod.variants || []).map((v) => ({ ...v })),
+  });
+};
+
+const handleSaveStock = async (e) => {
+  e.preventDefault();
+  setSavingStock(true);
+  try {
+    const res = await api.patch(`/admin/products/${stockProduct._id}/stock`, stockForm);
+    if (res.data.success) {
+      toast.success('Inventory stock updated!');
+      setStockProduct(null);
+      fetchProducts(page, search, selectedCategory);
+    }
+  } catch (error) {
+    toast.error(error.response?.data?.message || 'Failed to update stock');
+  } finally {
+    setSavingStock(false);
+  }
+};
 
   const navigate = useNavigate();
 
@@ -317,6 +348,15 @@ const AdminProducts = () => {
                       {/* Actions */}
                       <td className="py-4 px-6 text-right">
                         <div className="inline-flex items-center gap-2">
+                                                 <button
+                         type="button"
+                         onClick={() => openStockModal(prod)}
+                         className="p-1.5 rounded bg-[#1C1B1B] hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#131313] border border-[#30463B]/80 transition-all cursor-pointer"
+                         title="Manage Inventory / Stock"
+                       >
+                         <Boxes size={13} />
+                       </button>
+
                           <Link
                             to={`/admin/products/edit/${prod._id}`}
                             className="p-1.5 rounded bg-[#1C1B1B] hover:bg-[#FFE9B0] text-[#D0C5AF] hover:text-[#131313] border border-[#30463B]/80 transition-all"
@@ -438,6 +478,80 @@ const AdminProducts = () => {
           </div>
         </div>
       )}
+         {/* Quick Inventory / Stock Modal */}
+   {stockProduct && (
+     <div className="luxury-modal-backdrop">
+       <div className="luxury-modal-box max-w-md">
+         <h3 className="luxury-modal-title">Inventory — {stockProduct.name}</h3>
+         <form onSubmit={handleSaveStock} className="space-y-4">
+           {stockForm.variants.length > 0 ? (
+             <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+               {stockForm.variants.map((v, idx) => (
+                 <div
+                   key={v._id || idx}
+                   className="flex items-center justify-between p-3 rounded bg-[#121212] border border-[#30463B]/50"
+                 >
+                   <div className="flex items-center gap-2">
+                     <span
+                       className="w-3 h-3 rounded-full border border-white/30"
+                       style={{ backgroundColor: v.colorCode || '#D4AF37' }}
+                     />
+                     <span className="text-xs font-medium text-white">{v.color}</span>
+                   </div>
+                   <input
+                     type="number"
+                     min="0"
+                     value={v.stock}
+                     onChange={(e) => {
+                       const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+                       const updated = stockForm.variants.map((item, i) =>
+                         i === idx ? { ...item, stock: val } : item
+                       );
+                       const total = updated.reduce((s, item) => s + (item.stock || 0), 0);
+                       setStockForm({ stock: total, variants: updated });
+                     }}
+                     className="luxury-input-sm !py-1 w-24 text-center font-mono text-xs"
+                   />
+                 </div>
+               ))}
+               <p className="text-xs text-[#FFE9B0] text-right font-semibold">
+                 Total Stock: {stockForm.stock} Units
+               </p>
+             </div>
+           ) : (
+             <div>
+               <label className="luxury-label-sm">Stock Units</label>
+               <input
+                 type="number"
+                 min="0"
+                 value={stockForm.stock}
+                 onChange={(e) =>
+                   setStockForm({
+                     ...stockForm,
+                     stock: Math.max(0, parseInt(e.target.value, 10) || 0),
+                   })
+                 }
+                 className="luxury-input-sm w-full font-mono"
+               />
+             </div>
+           )}
+
+           <div className="flex justify-end gap-3 pt-3 border-t border-[#30463B]/40">
+             <button
+               type="button"
+               onClick={() => setStockProduct(null)}
+               className="luxury-btn-outline"
+             >
+               Cancel
+             </button>
+             <button type="submit" disabled={savingStock} className="luxury-btn-gold cursor-pointer">
+               {savingStock ? 'Saving...' : 'Save Stock'}
+             </button>
+           </div>
+         </form>
+       </div>
+     </div>
+   )}
     </AdminLayout>
   );
 };

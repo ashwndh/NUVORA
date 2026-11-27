@@ -47,7 +47,7 @@ const AdminLayout = ({ children }) => {
     { name: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard size={18} />, enabled: true },
     { name: 'Products', path: '/admin/products', icon: <Watch size={18} />, enabled: true },
     { name: 'Categories', path: '/admin/categories', icon: <FolderTree size={18} />, enabled: true },
-    { name: 'Orders', path: '/admin/orders', icon: <ShoppingBag size={18} />, enabled: false },
+    { name: 'Orders', path: '/admin/orders', icon: <ShoppingBag size={18} />, enabled: true },
     { name: 'Returns', path: '/admin/returns', icon: <RotateCcw size={18} />, enabled: false },
     { name: 'Users', path: '/admin/users', icon: <Users size={18} />, enabled: true }, // ACTIVE LINK
     { name: 'Brands', path: '/admin/brands', icon: <Award size={18} />, enabled: true },

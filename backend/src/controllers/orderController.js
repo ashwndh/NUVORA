@@ -50,11 +50,12 @@ export const getMyOrderById = async (req, res, next) => {
 // 4. Cancel Order or Specific Item
 export const cancelOrder = async (req, res, next) => {
   try {
-    const { reason, itemId } = req.body;
-    const order = await cancelOrderService(req.user._id, req.params.id, reason, itemId || null);
+    const { reason, itemId, itemIds } = req.body;
+    const targets = itemIds && itemIds.length > 0 ? itemIds : itemId || null;
+    const order = await cancelOrderService(req.user._id, req.params.id, reason, targets);
     res.status(200).json({
       success: true,
-      message: itemId ? 'Item cancelled and stock restored' : 'Order cancelled and stock restored',
+      message: targets ? 'Selected timepiece(s) cancelled and stock restored' : 'Order cancelled and stock restored',
       order,
     });
   } catch (error) {

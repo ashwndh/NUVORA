@@ -1,0 +1,301 @@
+import { useState, useEffect } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, MapPin, User, Banknote, Watch, CheckCircle2, AlertTriangle } from 'lucide-react';
+import toast from 'react-hot-toast';
+import AdminLayout from './AdminLayout';
+import api from '../../api/axios';
+
+const ALL_STATUSES = [
+  'Pending',
+  'Shipped',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+  'Return Requested',
+  'Return Approved',
+  'Return Rejected',
+  'Return in Transit',
+  'Returned',
+  'Refund Processing',
+  'Refunded',
+];
+
+const AdminOrderDetails = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedStatus, setSelectedStatus] = useState('');
+  const [adminNote, setAdminNote] = useState('');
+  const [updating, setUpdating] = useState(false);
+
+  const fetchOrder = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get(`/admin/orders/${id}`);
+      if (res.data.success) {
+        setOrder(res.data.order);
+        setSelectedStatus(res.data.order.orderStatus);
+      }
+    } catch {
+      toast.error('Order not found');
+      navigate('/admin/orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrder();
+  }, [id]);
+
+  const handleUpdateStatus = async (e) => {
+    e.preventDefault();
+    if (selectedStatus === 'Return Rejected' && (!adminNote.trim() || adminNote.trim().length < 5)) {
+      toast.error('A mandatory reason note (min 5 chars) is required when rejecting a return');
+      return;
+    }
+
+    setUpdating(true);
+    try {
+      const res = await api.patch(`/admin/orders/${id}/status`, {
+        status: selectedStatus,
+        adminNote: adminNote.trim(),
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setOrder(res.data.order);
+        setAdminNote('');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update status');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <AdminLayout>
+        <div className="p-12 text-center text-xs text-[#D0C5AF]">Loading order details...</div>
+      </AdminLayout>
+    );
+  }
+
+  if (!order) return null;
+
+  return (
+    <AdminLayout>
+      <div className="space-y-6">
+        <Link
+          to="/admin/orders"
+          className="inline-flex items-center gap-2 text-xs text-[#D0C5AF]/70 hover:text-[#FFE9B0] uppercase tracking-wider"
+        >
+          <ArrowLeft size={14} /> Back to Orders
+        </Link>
+
+        {/* Header */}
+        <div className="luxury-panel p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-mono font-bold text-[#FFE9B0]">{order.orderId}</h1>
+              <span className="text-[10px] uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-[#FFE9B0]/15 text-[#FFE9B0] border border-[#FFE9B0]/40">
+                {order.orderStatus}
+              </span>
+            </div>
+            <p className="text-xs text-[#D0C5AF]/70 mt-1">
+              Placed on {new Date(order.createdAt).toLocaleString('en-IN')}
+            </p>
+          </div>
+        </div>
+
+        {/* Return Request Banner if applicable */}
+        {order.returnReason && (
+          <div className="p-4 rounded-sm bg-amber-950/30 border border-amber-500/40 flex items-start gap-3">
+            <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-1">
+              <p className="font-semibold uppercase tracking-wider text-amber-300">
+                Customer Return Reason:
+              </p>
+              <p className="text-white">{order.returnReason}</p>
+              {order.returnAdminNote && (
+                <p className="text-red-300 pt-1">
+                  Admin Rejection Note: <span className="font-semibold">{order.returnAdminNote}</span>
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* LEFT: Status Update + Ordered Items */}
+          <div className="lg:col-span-8 space-y-6">
+            {/* Change Order Status Form */}
+            <form onSubmit={handleUpdateStatus} className="luxury-panel p-6 space-y-4">
+              <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-[#FFE9B0] pb-3 border-b border-[#30463B]/40">
+                Update Order / Return Status
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="luxury-label-sm">Order Status</label>
+                  <select
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    className="luxury-input-sm w-full"
+                  >
+                    {ALL_STATUSES.map((st) => (
+                      <option key={st} value={st} className="bg-[#161616]">
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={updating}
+                    className="luxury-btn-gold w-full py-2.5 text-xs flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <CheckCircle2 size={14} />
+                    <span>{updating ? 'Updating...' : 'Save Status'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="luxury-label-sm">
+                  {selectedStatus === 'Return Rejected'
+                    ? 'Rejection Reason Note (Mandatory) *'
+                    : 'Status Note (Optional)'}
+                </label>
+                <input
+                  type="text"
+                  value={adminNote}
+                  onChange={(e) => setAdminNote(e.target.value)}
+                  placeholder={
+                    selectedStatus === 'Return Rejected'
+                      ? 'Enter mandatory reason for rejecting this return...'
+                      : 'Optional note for status history...'
+                  }
+                  className={`luxury-input-sm w-full ${
+                    selectedStatus === 'Return Rejected' && !adminNote.trim()
+                      ? 'border-amber-500/60'
+                      : ''
+                  }`}
+                />
+              </div>
+            </form>
+
+            {/* Items */}
+            <div className="luxury-panel p-6 space-y-4">
+              <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white pb-3 border-b border-[#30463B]/40">
+                Ordered Items ({order.items?.length})
+              </h2>
+              <div className="space-y-3">
+                {order.items?.map((item) => (
+                  <div
+                    key={item._id}
+                    className="flex items-center justify-between gap-4 p-3.5 rounded-sm bg-[#121212] border border-[#30463B]/40"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-14 h-14 rounded-sm bg-black overflow-hidden shrink-0">
+                        {item.image ? (
+                          <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <Watch size={20} className="m-auto mt-4 text-gray-600" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-[#D4AF37]">
+                          {item.brand}
+                        </p>
+                        <p className="text-sm font-medium text-white">{item.name}</p>
+                        <p className="text-xs text-[#D0C5AF]/70">
+                          {item.color ? `${item.color} • ` : ''}Qty: {item.quantity} • ₹
+                          {item.price?.toLocaleString('en-IN')}
+                        </p>
+                        {item.itemStatus !== 'Active' && (
+                          <span className="inline-block mt-1 text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-500/40">
+                            {item.itemStatus}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <span className="text-sm font-bold text-[#FFE9B0]">
+                      ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: Customer, Shipping & Payment Summary */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="luxury-panel p-5 space-y-3">
+              <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
+                <User size={16} />
+                <h3 className="text-xs font-semibold uppercase tracking-wider">Customer Details</h3>
+              </div>
+              <div className="text-xs text-[#D0C5AF]/80 space-y-1">
+                <p className="text-white font-semibold">{order.user?.name}</p>
+                <p>{order.user?.email}</p>
+                <p>{order.user?.phone || order.shippingAddress?.phone}</p>
+              </div>
+            </div>
+
+            <div className="luxury-panel p-5 space-y-3">
+              <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
+                <MapPin size={16} />
+                <h3 className="text-xs font-semibold uppercase tracking-wider">Shipping Address</h3>
+              </div>
+              <div className="text-xs text-[#D0C5AF]/80 space-y-1">
+                <p className="text-white font-semibold">{order.shippingAddress?.fullName}</p>
+                <p>{order.shippingAddress?.streetAddress}</p>
+                <p>
+                  {order.shippingAddress?.city}, {order.shippingAddress?.state} -{' '}
+                  {order.shippingAddress?.pincode}
+                </p>
+                <p>Phone: {order.shippingAddress?.phone}</p>
+              </div>
+            </div>
+
+            <div className="luxury-panel p-5 space-y-3">
+              <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
+                <Banknote size={16} />
+                <h3 className="text-xs font-semibold uppercase tracking-wider">Payment Summary</h3>
+              </div>
+              <div className="space-y-2 text-xs text-[#D0C5AF]/80">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span className="text-white">₹{order.subtotal?.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>GST (18%)</span>
+                  <span className="text-white">₹{order.tax?.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Shipping</span>
+                  <span className="text-white">
+                    {order.shippingCharge === 0 ? 'Free' : `₹${order.shippingCharge}`}
+                  </span>
+                </div>
+                <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
+                  <span className="text-sm font-semibold text-white">Total</span>
+                  <span className="text-lg font-bold text-[#FFE9B0]">
+                    ₹{order.totalAmount?.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </AdminLayout>
+  );
+};
+
+export default AdminOrderDetails;

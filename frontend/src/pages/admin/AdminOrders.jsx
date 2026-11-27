@@ -1,0 +1,298 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Search,
+  X,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  ShoppingBag,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import AdminLayout from './AdminLayout';
+import api from '../../api/axios';
+
+const STATUS_OPTIONS = [
+  'all',
+  'Pending',
+  'Shipped',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+  'Return Requested',
+  'Return Approved',
+  'Return Rejected',
+  'Return in Transit',
+  'Returned',
+  'Refund Processing',
+  'Refunded',
+];
+
+const getStatusBadge = (status) => {
+  switch (status) {
+    case 'Pending':
+      return 'bg-amber-950/60 text-amber-300 border-amber-500/40';
+    case 'Shipped':
+    case 'Out for Delivery':
+      return 'bg-sky-950/60 text-sky-300 border-sky-500/40';
+    case 'Delivered':
+    case 'Refunded':
+      return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
+    case 'Cancelled':
+    case 'Return Rejected':
+      return 'bg-red-950/60 text-red-300 border-red-500/40';
+    default:
+      return 'bg-[#FFE9B0]/15 text-[#FFE9B0] border-[#FFE9B0]/40';
+  }
+};
+
+const AdminOrders = () => {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [activeSearch, setActiveSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalOrders, setTotalOrders] = useState(0);
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/admin/orders', {
+        params: {
+          page,
+          limit: 10,
+          search: activeSearch,
+          status: statusFilter,
+          sort: sortBy,
+        },
+      });
+      if (res.data.success) {
+        setOrders(res.data.orders || []);
+        setTotalPages(res.data.totalPages || 1);
+        setTotalOrders(res.data.totalOrders || 0);
+      }
+    } catch {
+      toast.error('Failed to fetch orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, [page, activeSearch, statusFilter, sortBy]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setPage(1);
+    setActiveSearch(searchInput.trim());
+  };
+
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setActiveSearch('');
+    setStatusFilter('all');
+    setSortBy('newest');
+    setPage(1);
+  };
+
+  return (
+    <AdminLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#30463B]/60 pb-5">
+          <div>
+            <span className="text-[11px] uppercase tracking-[0.25em] text-[#D4AF37] font-semibold block mb-1">
+              CONCIERGE LOGISTICS
+            </span>
+            <h1 className="text-2xl font-heading font-medium text-[#E5E2E1] uppercase tracking-wide">
+              Order Management ({totalOrders})
+            </h1>
+          </div>
+        </div>
+
+        {/* Search, Filter & Sort Bar */}
+        <div className="luxury-panel p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1">
+            <div className="relative flex-1">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search by Order ID, customer name or email..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="luxury-input-sm !pl-9 !pr-8 w-full"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('');
+                    setActiveSearch('');
+                    setPage(1);
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button type="submit" className="luxury-btn-gold !py-2 !px-4 text-xs cursor-pointer">
+              Search
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              className="luxury-input-sm !py-2 text-xs"
+            >
+              {STATUS_OPTIONS.map((st) => (
+                <option key={st} value={st} className="bg-[#161616]">
+                  {st === 'all' ? 'All Statuses' : st}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+              className="luxury-input-sm !py-2 text-xs"
+            >
+              <option value="newest" className="bg-[#161616]">Newest First</option>
+              <option value="oldest" className="bg-[#161616]">Oldest First</option>
+              <option value="amount_high" className="bg-[#161616]">Amount: High to Low</option>
+              <option value="amount_low" className="bg-[#161616]">Amount: Low to High</option>
+            </select>
+
+            {(activeSearch || statusFilter !== 'all' || sortBy !== 'newest') && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="luxury-btn-outline !py-2 !px-3 text-xs flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw size={13} /> Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Orders Table */}
+        <div className="luxury-panel overflow-hidden">
+          {loading ? (
+            <div className="p-12 text-center text-xs text-[#D0C5AF]/60">Loading orders...</div>
+          ) : orders.length === 0 ? (
+            <div className="p-16 text-center space-y-3">
+              <ShoppingBag size={40} className="mx-auto text-[#FFE9B0]/30" />
+              <p className="text-sm text-[#D0C5AF]">No orders found matching your criteria.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#30463B]/60 bg-[#121E19]/60 text-[10px] uppercase tracking-widest text-[#D0C5AF]/70">
+                    <th className="py-3.5 px-5">Order ID</th>
+                    <th className="py-3.5 px-5">Order Date</th>
+                    <th className="py-3.5 px-5">Customer Details</th>
+                    <th className="py-3.5 px-5">Items</th>
+                    <th className="py-3.5 px-5">Total</th>
+                    <th className="py-3.5 px-5">Status</th>
+                    <th className="py-3.5 px-5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#30463B]/30 text-xs">
+                  {orders.map((order) => (
+                    <tr key={order._id} className="hover:bg-[#172A21]/30 transition-colors">
+                      <td className="py-4 px-5 font-mono font-bold text-[#FFE9B0]">
+                        {order.orderId}
+                      </td>
+                      <td className="py-4 px-5 text-[#D0C5AF]/80 whitespace-nowrap">
+                        {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      <td className="py-4 px-5">
+                        <div className="font-medium text-white">
+                          {order.user?.name || order.shippingAddress?.fullName}
+                        </div>
+                        <div className="text-[11px] text-[#D0C5AF]/60">
+                          {order.user?.email || order.shippingAddress?.phone}
+                        </div>
+                      </td>
+                      <td className="py-4 px-5 text-[#D0C5AF]">
+                        {order.items?.reduce((sum, i) => sum + i.quantity, 0)} unit(s)
+                      </td>
+                      <td className="py-4 px-5 font-mono font-semibold text-white">
+                        ₹{order.totalAmount?.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-4 px-5">
+                        <span
+                          className={`inline-block text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadge(
+                            order.orderStatus
+                          )}`}
+                        >
+                          {order.orderStatus}
+                        </span>
+                      </td>
+                      <td className="py-4 px-5 text-right">
+                        <Link
+                          to={`/admin/orders/${order._id}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#FFE9B0]/10 hover:bg-[#FFE9B0]/20 text-[#FFE9B0] border border-[#FFE9B0]/30 text-[11px] font-semibold uppercase tracking-wider transition-colors"
+                        >
+                          <Eye size={13} /> View Detail
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs text-[#D0C5AF]/70">
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page === 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="luxury-btn-outline !py-1.5 !px-3 text-xs disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                type="button"
+                disabled={page === totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="luxury-btn-outline !py-1.5 !px-3 text-xs disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </AdminLayout>
+  );
+};
+
+export default AdminOrders;

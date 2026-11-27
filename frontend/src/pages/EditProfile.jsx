@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Mail, Camera, Loader2 } from 'lucide-react';
+import { ArrowLeft, Mail, Camera, Loader2 ,Trash2} from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -294,6 +294,30 @@ const EditProfile = () => {
     setCurrentOtpSent(false);
   };
 
+  const [showRemovePhotoModal, setShowRemovePhotoModal] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
+
+  const handleRemovePhoto = async () => {
+    setRemovingPhoto(true);
+    try {
+      const res = await api.put('/users/profile', {
+        name: formData.name || user?.name,
+        phone: formData.phone || user?.phone,
+        profileImage: '',
+      });
+      if (res.data.success) {
+        setFormData((prev) => ({ ...prev, profileImage: '' }));
+        setUser(res.data.user);
+        setShowRemovePhotoModal(false);
+        toast.success('Profile photo removed');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to remove photo');
+    } finally {
+      setRemovingPhoto(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
       <Navbar />
@@ -351,14 +375,29 @@ const EditProfile = () => {
               className="hidden"
             />
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadingImage}
-              className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#FFE9B0] hover:underline"
-            >
-              {uploadingImage ? 'UPLOADING...' : 'UPLOAD NEW PHOTO'}
-            </button>
+                          <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingImage}
+                className="luxury-btn-outline !py-1.5 !px-3.5 text-[11px] flex items-center gap-1.5 cursor-pointer"
+              >
+                <Camera size={13} />
+                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+              </button>
+
+              {formData.profileImage && (
+                <button
+                  type="button"
+                  onClick={() => setShowRemovePhotoModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-red-950/40 hover:bg-red-900/70 text-red-300 hover:text-white border border-red-500/40 text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  <Trash2 size={13} />
+                  <span>Remove Photo</span>
+                </button>
+              )}
+            </div>
+
             <span className="text-[10px] text-[#D0C5AF]/50 mt-1">
               Supports JPG, PNG, WEBP (Max 5MB)
             </span>
@@ -599,6 +638,40 @@ const EditProfile = () => {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+            {/* --- CONFIRM REMOVE PHOTO MODAL --- */}
+      {showRemovePhotoModal && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-sm text-center">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 border border-red-500/20 flex items-center justify-center mx-auto mb-4">
+              <Trash2 size={22} />
+            </div>
+
+            <h3 className="luxury-modal-title">Remove Profile Photo?</h3>
+            <p className="text-xs text-[#D0C5AF]/80 mb-6">
+              Are you sure you want to remove your current profile picture?
+            </p>
+
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                disabled={removingPhoto}
+                onClick={() => setShowRemovePhotoModal(false)}
+                className="luxury-btn-outline cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingPhoto}
+                onClick={handleRemovePhoto}
+                className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-sm bg-red-600/80 hover:bg-red-600 text-white border border-red-500/40 transition-colors cursor-pointer"
+              >
+                {removingPhoto ? 'Removing...' : 'Confirm Remove'}
+              </button>
+            </div>
           </div>
         </div>
       )}

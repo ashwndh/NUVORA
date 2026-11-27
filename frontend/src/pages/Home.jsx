@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Star, Watch,Heart } from 'lucide-react';
+import { Search, ShoppingBag, User, Star, Watch,Heart,Package } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { fetchWishlist } from '../redux/slices/wishlistSlice'; 
@@ -147,6 +147,7 @@ const Home = () => {
               </span>
             )}
           </Link>
+          
 
           {/* User Profile / Sign In */}
           <Link

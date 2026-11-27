@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Phone, MapPin, Plus, Edit2, Trash2, Key, Check ,ArrowLeft} from 'lucide-react';
+import { Link, useNavigate ,useSearchParams} from 'react-router-dom';
+import { Mail, Phone, MapPin, Plus, Edit2, Trash2, Key, Check, ArrowLeft, User, Package, Heart, LogOut, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 
 const Profile = () => {
-  const { user, setUser } = useAuth();
-  const [profileData, setProfileData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { user, setUser,logout } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'addresses' ? 'addresses' : 'profile';
+  const [profileData, setProfileData] = useState(user || null);
+  const [loading, setLoading] = useState(!user);
 
   // Address Modal States
   const [showAddressModal, setShowAddressModal] = useState(false);
@@ -378,14 +380,30 @@ const Profile = () => {
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
       <Navbar />
 
-      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1">
-        
-                <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs text-[#D0C5AF]/70 hover:text-[#FFE9B0] uppercase tracking-wider mb-6 transition-colors"
-        >
-          <ArrowLeft size={14} /> Back to Home
-        </Link>
+        {/* Breadcrumbs */}
+   <div className="border-b border-[#30463B]/40 bg-[#121E19]/40 py-4 px-4 sm:px-8">
+       <div className="max-w-7xl mx-auto flex items-center gap-2 text-[11px] text-[#D0C5AF]/70 uppercase tracking-wider">
+       <Link to="/" className="hover:text-[#FFE9B0]">Home</Link>
+       <ChevronRight size={12} className="text-gray-500" />
+       {activeTab === 'addresses' ? (
+         <>
+           <button
+             type="button"
+             onClick={() => setSearchParams({})}
+             className="hover:text-[#FFE9B0] uppercase cursor-pointer"
+           >
+             My Account
+           </button>
+           <ChevronRight size={12} className="text-gray-500" />
+           <span className="text-[#FFE9B0] font-medium">Saved Addresses</span>
+         </>
+       ) : (
+         <span className="text-[#FFE9B0] font-medium">My Account</span>
+       )}
+     </div>
+   </div>
+
+   <main className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
 
         {/* Page Title */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b border-[#30463B]/50 pb-6">
@@ -408,10 +426,6 @@ const Profile = () => {
               </button>
             )}
 
-                        <Link to="/orders" className="luxury-btn-outline">
-              My Orders
-            </Link>
-            
             <Link to="/profile/edit" className="luxury-btn-gold">
               <Edit2 size={14} /> Edit Profile
             </Link>
@@ -419,9 +433,60 @@ const Profile = () => {
 
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+          {/* LEFT ACCOUNT SIDEBAR */}
+          <aside className="lg:col-span-3">
+            <div className="luxury-panel p-4 space-y-1">
+                  <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                  activeTab === 'profile'
+                    ? 'bg-[#172A21]/70 text-[#FFE9B0] border-l-2 border-[#FFE9B0] font-semibold'
+                    : 'text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0]'
+                }`}
+              >
+                <User size={15} /> Profile
+              </button>
+              <Link
+                to="/orders"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
+              >
+                <Package size={15} /> My Orders
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSearchParams({ tab: 'addresses' })}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                  activeTab === 'addresses'
+                    ? 'bg-[#172A21]/70 text-[#FFE9B0] border-l-2 border-[#FFE9B0] font-semibold'
+                    : 'text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0]'
+                }`}
+              >
+                <MapPin size={15} /> Saved Addresses
+              </button>
+              <div className="pt-2 mt-2 border-t border-[#30463B]/40">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    toast.success('Signed out successfully');
+                    navigate('/login', { replace: true });
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-red-400/80 hover:bg-red-950/30 hover:text-red-300 transition-colors cursor-pointer"
+                >
+                  <LogOut size={15} /> Logout
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          {/* RIGHT CONTENT */}
+          <div className="lg:col-span-9 space-y-6">
 
           {/* Left Column: Personal Info Card */}
+          {activeTab === 'profile' && (
           <div className="luxury-panel relative h-fit">
             <div className="flex items-center gap-4 mb-6 pb-6 border-b border-[#30463B]/40">
               <div className="w-16 h-16 rounded-full bg-[#1C1B1B] border border-[#FFE9B0]/30 flex items-center justify-center text-[#FFE9B0] text-2xl font-bold font-heading overflow-hidden">
@@ -460,9 +525,11 @@ const Profile = () => {
               </div>
             </div>
           </div>
+          )}
 
-          {/* Right Column: Address Management */}
-          <div className="lg:col-span-2 space-y-6">
+          {/* Address Management */}
+          {activeTab === 'addresses' && (
+          <div id="saved-addresses" className="space-y-6">
             <div className="luxury-panel">
               <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#30463B]/40">
                 <div className="flex items-center gap-2.5">
@@ -523,8 +590,10 @@ const Profile = () => {
                     </div>
                   ))}
                 </div>
-              )}
+                        )}
             </div>
+          </div>
+          )}
           </div>
         </div>
       </main>

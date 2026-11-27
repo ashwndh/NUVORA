@@ -244,3 +244,28 @@ export const toggleProductStatusService = async (productId) => {
     status: product.isDeleted ? 'Unlisted' : 'Listed',
   };
 };
+
+// Quick Inventory / Stock Update
+export const updateProductStockService = async (productId, { stock, variants }) => {
+  const product = await Product.findById(productId);
+  if (!product) throw new Error('Product not found');
+
+  if (Array.isArray(variants) && variants.length > 0) {
+    product.variants = product.variants.map((existingVar) => {
+      const incoming = variants.find((v) => v._id?.toString() === existingVar._id.toString());
+      if (incoming !== undefined) {
+        existingVar.stock = Math.max(0, parseInt(incoming.stock, 10) || 0);
+      }
+      return existingVar;
+    });
+    product.stock = product.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+    product.markModified('variants');
+  } else {
+    const qty = parseInt(stock, 10);
+    if (isNaN(qty) || qty < 0) throw new Error('Stock cannot be negative');
+    product.stock = qty;
+  }
+
+  await product.save();
+  return product;
+};

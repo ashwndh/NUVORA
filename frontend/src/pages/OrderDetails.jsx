@@ -12,13 +12,22 @@ import {
   Clock,
   AlertTriangle,
   Truck,
+  Package,
+  ShieldCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
 
-const SHIPPING_STEPS = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered'];
+const SHIPPING_STEPS = [
+  { key: 'Pending', label: 'PLACED' },
+  { key: 'Pending_Proc', label: 'PROCESSING' },
+  { key: 'Shipped', label: 'SHIPPED' },
+  { key: 'Out for Delivery', label: 'OUT FOR DELIVERY' },
+  { key: 'Delivered', label: 'DELIVERED' },
+];
+
 const RETURN_STEPS = [
   'Return Requested',
   'Return Approved',
@@ -28,6 +37,14 @@ const RETURN_STEPS = [
   'Refunded',
 ];
 
+const QUICK_CANCEL_REASONS = [
+  'Found a better timepiece / changed preference',
+  'Selected wrong color edition',
+  'Delivery timeline is too long',
+  'Need to update shipping address',
+  'Other personal reason',
+];
+
 const OrderDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -35,8 +52,9 @@ const OrderDetails = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Cancel Modal State (itemId === null means entire order)
-  const [cancelModal, setCancelModal] = useState({ open: false, itemId: null, itemName: '' });
+  // Figma Cancel Modal State (Select entire order or specific piece + Reason)
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [selectedCancelIds, setSelectedCancelIds] = useState([]);
   const [cancelReason, setCancelReason] = useState('');
   const [submittingAction, setSubmittingAction] = useState(false);
 
@@ -64,29 +82,32 @@ const OrderDetails = () => {
     fetchOrder();
   }, [id]);
 
-  // Handle Cancel Order / Specific Item
-  const handleConfirmCancel = async (e) => {
-    e.preventDefault();
-    setSubmittingAction(true);
-    try {
-      const res = await api.patch(`/orders/${id}/cancel`, {
-        reason: cancelReason.trim(),
-        itemId: cancelModal.itemId,
-      });
-      if (res.data.success) {
-        toast.success(res.data.message);
-        setOrder(res.data.order);
-        setCancelModal({ open: false, itemId: null, itemName: '' });
-        setCancelReason('');
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to cancel');
-    } finally {
-      setSubmittingAction(false);
+const handleConfirmCancel = async (e) => {
+  e.preventDefault();
+  if (selectedCancelIds.length === 0) {
+    toast.error('Please select at least one timepiece to withdraw');
+    return;
+  }
+  setSubmittingAction(true);
+  try {
+    const res = await api.patch(`/orders/${id}/cancel`, {
+      reason: cancelReason.trim(),
+      itemIds: selectedCancelIds,
+    });
+    if (res.data.success) {
+      toast.success(res.data.message);
+      setOrder(res.data.order);
+      setShowCancelModal(false);
+      setCancelReason('');
+      setSelectedCancelIds([]);
     }
-  };
+  } catch (error) {
+    toast.error(error.response?.data?.message || 'Failed to cancel');
+  } finally {
+    setSubmittingAction(false);
+  }
+};
 
-  // Handle Return Request (Mandatory Reason)
   const handleConfirmReturn = async (e) => {
     e.preventDefault();
     if (!returnReason.trim() || returnReason.trim().length < 5) {
@@ -127,8 +148,21 @@ const OrderDetails = () => {
   if (!order) return null;
 
   const isReturnFlow = RETURN_STEPS.includes(order.orderStatus);
-  const currentShippingIdx = SHIPPING_STEPS.indexOf(order.orderStatus);
+  const activeItems = (order.items || []).filter((i) => i.itemStatus === 'Active');
+
+  const getShippingStepIndex = (status) => {
+    if (status === 'Pending') return 1; // Placed & Processing active
+    if (status === 'Shipped') return 2;
+    if (status === 'Out for Delivery') return 3;
+    if (status === 'Delivered') return 4;
+    return 0;
+  };
+
+  const currentShippingIdx = getShippingStepIndex(order.orderStatus);
   const currentReturnIdx = RETURN_STEPS.indexOf(order.orderStatus);
+
+  const expectedDate = new Date(order.createdAt);
+  expectedDate.setDate(expectedDate.getDate() + 5);
 
   return (
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
@@ -136,7 +170,7 @@ const OrderDetails = () => {
 
       {/* Breadcrumbs */}
       <div className="border-b border-[#30463B]/40 bg-[#121E19]/40 py-4 px-4 sm:px-8">
-        <div className="max-w-6xl mx-auto flex items-center gap-2 text-xs text-[#D0C5AF]/70 uppercase tracking-wider">
+        <div className="max-w-7xl mx-auto flex items-center gap-2 text-[11px] text-[#D0C5AF]/70 uppercase tracking-wider">
           <Link to="/" className="hover:text-[#FFE9B0]">Home</Link>
           <ChevronRight size={12} className="text-gray-500" />
           <Link to="/orders" className="hover:text-[#FFE9B0]">My Orders</Link>
@@ -145,25 +179,29 @@ const OrderDetails = () => {
         </div>
       </div>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full space-y-6">
-        {/* Top Header */}
-        <div className="luxury-panel p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <main className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full space-y-8">
+        {/* Top Title & Action Buttons (Matching Figma) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#30463B]/40">
           <div>
-            <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-xl sm:text-2xl font-mono font-bold text-[#FFE9B0]">
-                {order.orderId}
-              </h1>
-              <span className="text-[10px] uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-[#FFE9B0]/15 text-[#FFE9B0] border border-[#FFE9B0]/40">
+            <h1 className="text-2xl sm:text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide uppercase">
+              ORDER DETAILS
+            </h1>
+            <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-[#D0C5AF]/70">
+              <span className="font-mono font-bold text-[#FFE9B0]">{order.orderId}</span>
+              <span>•</span>
+              <span>
+                Placed on{' '}
+                {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                  day: '2-digit',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </span>
+              <span>•</span>
+              <span className="text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-sm bg-[#FFE9B0]/15 text-[#FFE9B0] border border-[#FFE9B0]/40">
                 {order.orderStatus}
               </span>
             </div>
-            <p className="text-xs text-[#D0C5AF]/70">
-              Placed on{' '}
-              {new Date(order.createdAt).toLocaleString('en-IN', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -171,16 +209,20 @@ const OrderDetails = () => {
               <button
                 type="button"
                 onClick={() => generateInvoicePDF(order)}
-                className="luxury-btn-gold !py-2.5 !px-4 text-xs flex items-center gap-2 cursor-pointer"
+                className="luxury-btn-outline !py-2.5 !px-4 text-xs flex items-center gap-2 cursor-pointer"
               >
-                <Download size={14} /> Download Invoice (PDF)
+                <Download size={14} /> Download Invoice
               </button>
             )}
 
-            {order.orderStatus === 'Pending' && (
+            {order.orderStatus === 'Pending' && activeItems.length > 0 && (
               <button
                 type="button"
-                onClick={() => setCancelModal({ open: true, itemId: null, itemName: '' })}
+                onClick={() => {
+                  setSelectedCancelIds(activeItems.map((i) => i._id));
+                  setCancelReason('');
+                  setShowCancelModal(true);
+                }}
                 className="px-4 py-2.5 rounded-sm bg-red-950/60 hover:bg-red-900/80 text-red-300 border border-red-500/40 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <XCircle size={14} /> Cancel Order
@@ -195,7 +237,7 @@ const OrderDetails = () => {
                   setReturnError('');
                   setShowReturnModal(true);
                 }}
-                className="luxury-btn-outline !py-2.5 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
+                className="luxury-btn-gold !py-2.5 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw size={14} /> Request Return
               </button>
@@ -203,13 +245,13 @@ const OrderDetails = () => {
           </div>
         </div>
 
-        {/* Return Rejected Notice */}
+        {/* Return Rejected Banner */}
         {order.orderStatus === 'Return Rejected' && (
           <div className="p-4 rounded-sm bg-red-950/40 border border-red-500/40 flex items-start gap-3">
             <AlertTriangle size={18} className="text-red-400 shrink-0 mt-0.5" />
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-red-300">
-                Return Request Rejected by Concierge
+                Return Request Rejected
               </h4>
               <p className="text-xs text-[#D0C5AF]/90 mt-1">
                 Reason: <span className="text-white font-medium">{order.returnAdminNote}</span>
@@ -218,44 +260,107 @@ const OrderDetails = () => {
           </div>
         )}
 
-        {/* Progress Stepper (Shipping or Return) */}
-        {order.orderStatus !== 'Cancelled' && order.orderStatus !== 'Return Rejected' && (
-          <div className="luxury-panel p-6">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-[#D4AF37] mb-5 flex items-center gap-2">
-              <Truck size={15} />
-              <span>{isReturnFlow ? 'Return & Refund Progress' : 'Dispatch & Delivery Status'}</span>
-            </h2>
+        {/* 2-Column Main Layout (Matching Figma) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* LEFT COLUMN (Tracking Timeline + Purchased Items) */}
+          <div className="lg:col-span-8 space-y-6">
+            {/* Tracking Timeline Card */}
+            {order.orderStatus !== 'Cancelled' && order.orderStatus !== 'Return Rejected' && (
+              <div className="luxury-panel p-6 space-y-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-heading font-semibold text-white tracking-wide flex items-center gap-2">
+                    <Truck size={16} className="text-[#FFE9B0]" />
+                    <span>{isReturnFlow ? 'Return & Refund Timeline' : 'Tracking Timeline'}</span>
+                  </h2>
+                  <span className="text-[11px] font-mono text-[#FFE9B0]">{order.orderStatus}</span>
+                </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-              {(isReturnFlow ? RETURN_STEPS : SHIPPING_STEPS).map((step, index) => {
-                const activeIdx = isReturnFlow ? currentReturnIdx : currentShippingIdx;
-                const isDone = index <= activeIdx;
-                return (
-                  <div
-                    key={step}
-                    className={`p-3 rounded-sm border text-center transition-all ${
-                      isDone
-                        ? 'bg-[#172A21]/70 border-[#FFE9B0]/60 text-[#FFE9B0]'
-                        : 'bg-[#121212] border-[#30463B]/40 text-gray-500'
-                    }`}
-                  >
-                    <div className="flex justify-center mb-1.5">
-                      {isDone ? <CheckCircle2 size={16} /> : <Clock size={16} />}
+                {/* Horizontal Progress Stepper */}
+                <div className="relative flex items-start justify-between gap-2 pt-2">
+                  {(isReturnFlow ? RETURN_STEPS.map((s) => ({ label: s.toUpperCase() })) : SHIPPING_STEPS).map(
+                    (step, index) => {
+                      const activeIdx = isReturnFlow ? currentReturnIdx : currentShippingIdx;
+                      const isDone = index <= activeIdx;
+                      const isCurrent = index === activeIdx;
+
+                      return (
+                        <div key={step.label} className="flex-1 flex flex-col items-center text-center relative">
+                          <div
+                            className={`w-9 h-9 rounded-sm flex items-center justify-center border transition-all z-10 ${
+                              isCurrent
+                                ? 'bg-[#FFE9B0] text-[#131313] border-[#FFE9B0] shadow-[0_0_15px_rgba(255,233,176,0.4)]'
+                                : isDone
+                                ? 'bg-[#172A21] text-[#FFE9B0] border-[#FFE9B0]/60'
+                                : 'bg-[#141414] text-gray-500 border-[#30463B]/50'
+                            }`}
+                          >
+                            {isDone ? <CheckCircle2 size={16} /> : <Clock size={15} />}
+                          </div>
+                          <span
+                            className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider mt-2.5 ${
+                              isDone ? 'text-[#FFE9B0]' : 'text-gray-500'
+                            }`}
+                          >
+                            {step.label}
+                          </span>
+                        </div>
+                      );
+                    }
+                  )}
+                </div>
+
+                {/* Expected Delivery Strip */}
+                {!isReturnFlow && order.orderStatus !== 'Delivered' && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-sm bg-[#121212] border border-[#30463B]/50">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
+                        EXPECTED DELIVERY
+                      </span>
+                      <span className="text-sm font-heading font-semibold text-white">
+                        {expectedDate
+                          .toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'long',
+                            year: 'numeric',
+                          })
+                          .toUpperCase()}
+                      </span>
                     </div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider">{step}</p>
+                    <span className="text-[11px] uppercase tracking-wider font-semibold text-[#FFE9B0] flex items-center gap-1.5">
+                      <ShieldCheck size={14} /> Insured Armored Courier
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* LEFT: Ordered Items */}
-          <div className="lg:col-span-8 space-y-4">
+                {/* Status History Updates */}
+                {order.statusHistory?.length > 0 && (
+                  <div className="pt-4 border-t border-[#30463B]/40 space-y-2.5">
+                    {[...order.statusHistory].reverse().map((entry, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#FFE9B0]" />
+                          <span className="text-white font-medium">{entry.status}</span>
+                          {entry.note && (
+                            <span className="text-[#D0C5AF]/60">— {entry.note}</span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#D0C5AF]/50 shrink-0">
+                          {new Date(entry.updatedAt).toLocaleString('en-IN', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Purchased Items Card */}
             <div className="luxury-panel p-6 space-y-4">
-              <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white pb-3 border-b border-[#30463B]/40">
-                Ordered Timepieces ({order.items?.length})
+              <h2 className="text-sm font-heading font-semibold text-white tracking-wide pb-3 border-b border-[#30463B]/40">
+                Purchased Items ({order.items?.length})
               </h2>
 
               <div className="space-y-4">
@@ -269,10 +374,9 @@ const OrderDetails = () => {
                         {item.image ? (
                           <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                         ) : (
-                          <Watch size={24} className="m-auto mt-5 text-gray-600" />
+                          <Watch size={22} className="m-auto mt-5 text-gray-600" />
                         )}
                       </div>
-
                       <div>
                         <span className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">
                           {item.brand}
@@ -283,13 +387,11 @@ const OrderDetails = () => {
                         >
                           {item.name}
                         </Link>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#D0C5AF]/70 mt-1">
-                          {item.color && <span>{item.color} Edition</span>}
-                          <span>• Qty: {item.quantity}</span>
-                          <span>• ₹{item.price?.toLocaleString('en-IN')} each</span>
-                        </div>
+                        <p className="text-xs text-[#D0C5AF]/70 mt-0.5">
+                          {item.color ? `${item.color} Edition • ` : ''}Qty: {item.quantity}
+                        </p>
                         {item.itemStatus !== 'Active' && (
-                          <span className="inline-block mt-1.5 text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-500/40">
+                          <span className="inline-block mt-1.5 text-[10px] uppercase font-bold px-2 py-0.5 rounded-sm bg-red-950/60 text-red-300 border border-red-500/40">
                             {item.itemStatus}
                           </span>
                         )}
@@ -297,19 +399,22 @@ const OrderDetails = () => {
                     </div>
 
                     <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2">
-                      <span className="text-sm font-bold text-[#FFE9B0]">
+                      <span className="text-sm font-bold text-[#FFE9B0] font-mono">
                         ₹{(item.price * item.quantity).toLocaleString('en-IN')}
                       </span>
 
-                      {order.orderStatus === 'Pending' && item.itemStatus === 'Active' && (
+                         {order.orderStatus === 'Pending' && item.itemStatus === 'Active' && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setCancelModal({ open: true, itemId: item._id, itemName: item.name })
-                          }
-                          className="text-[11px] text-red-400 hover:text-red-300 underline cursor-pointer"
+                          onClick={() => {
+                            setSelectedCancelIds([item._id]);
+                            setCancelReason('');
+                            setShowCancelModal(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-red-950/50 hover:bg-red-900/70 text-red-300 hover:text-white border border-red-500/40 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
                         >
-                          Cancel Item
+                          <XCircle size={12} />
+                          <span>Cancel Item</span>
                         </button>
                       )}
                     </div>
@@ -319,13 +424,65 @@ const OrderDetails = () => {
             </div>
           </div>
 
-          {/* RIGHT: Shipping & Price Breakdown */}
+          {/* RIGHT COLUMN (Order Summary + Payment Method + Shipping Address) */}
           <div className="lg:col-span-4 space-y-6">
-            {/* Shipping Address */}
+            <div className="luxury-panel p-6 space-y-4">
+              <h3 className="text-sm font-heading font-semibold text-white pb-3 border-b border-[#30463B]/40">
+                Order Summary
+              </h3>
+              <div className="space-y-2.5 text-xs text-[#D0C5AF]/80">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span className="text-white font-mono">
+                    ₹{order.subtotal?.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                {order.discount > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Discount</span>
+                    <span className="font-mono">- ₹{order.discount?.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span>GST (18%)</span>
+                  <span className="text-white font-mono">₹{order.tax?.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Delivery</span>
+                  <span className="text-emerald-400 font-medium">
+                    {order.shippingCharge === 0 ? 'Free' : `₹${order.shippingCharge}`}
+                  </span>
+                </div>
+                <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
+                  <span className="text-xs uppercase tracking-wider font-semibold text-white">
+                    TOTAL
+                  </span>
+                  <span className="text-xl font-bold text-[#FFE9B0] font-mono">
+                    ₹{order.totalAmount?.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             <div className="luxury-panel p-5 space-y-3">
-              <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
-                <MapPin size={16} />
-                <h3 className="text-xs font-semibold uppercase tracking-wider">Shipping Address</h3>
+              <div className="flex items-center gap-2 text-[#D0C5AF]/70 pb-2 border-b border-[#30463B]/40">
+                <Banknote size={15} className="text-[#FFE9B0]" />
+                <h3 className="text-[11px] uppercase tracking-wider font-semibold">Payment Method</h3>
+              </div>
+              <p className="text-xs font-medium text-white">Cash on Delivery (COD)</p>
+            </div>
+
+            <div className="luxury-panel p-5 space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">
+                <div className="flex items-center gap-2 text-[#D0C5AF]/70">
+                  <MapPin size={15} className="text-[#FFE9B0]" />
+                  <h3 className="text-[11px] uppercase tracking-wider font-semibold">
+                    Shipping Address
+                  </h3>
+                </div>
+                <span className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-sm bg-[#FFE9B0]/15 text-[#FFE9B0]">
+                  DELIVERY
+                </span>
               </div>
               <div className="text-xs text-[#D0C5AF]/80 space-y-1 leading-relaxed">
                 <p className="text-white font-semibold">{order.shippingAddress?.fullName}</p>
@@ -334,89 +491,164 @@ const OrderDetails = () => {
                   {order.shippingAddress?.city}, {order.shippingAddress?.state} -{' '}
                   {order.shippingAddress?.pincode}
                 </p>
-                <p className="pt-1">Phone: {order.shippingAddress?.phone}</p>
-              </div>
-            </div>
-
-            {/* Payment Summary */}
-            <div className="luxury-panel p-5 space-y-3">
-              <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
-                <Banknote size={16} />
-                <h3 className="text-xs font-semibold uppercase tracking-wider">Payment Summary</h3>
-              </div>
-              <div className="space-y-2 text-xs text-[#D0C5AF]/80">
-                <div className="flex justify-between">
-                  <span>Method</span>
-                  <span className="text-white">{order.paymentMethod}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span className="text-white">₹{order.subtotal?.toLocaleString('en-IN')}</span>
-                </div>
-                {order.discount > 0 && (
-                  <div className="flex justify-between text-emerald-400">
-                    <span>Savings</span>
-                    <span>- ₹{order.discount?.toLocaleString('en-IN')}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span>GST (18%)</span>
-                  <span className="text-white">₹{order.tax?.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Shipping</span>
-                  <span className="text-white">
-                    {order.shippingCharge === 0 ? 'Free' : `₹${order.shippingCharge}`}
-                  </span>
-                </div>
-                <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
-                  <span className="text-sm font-semibold text-white">Total</span>
-                  <span className="text-lg font-bold text-[#FFE9B0]">
-                    ₹{order.totalAmount?.toLocaleString('en-IN')}
-                  </span>
-                </div>
+                <p className="pt-1 text-[#FFE9B0]">+91 {order.shippingAddress?.phone}</p>
               </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* CANCEL ORDER / ITEM MODAL */}
-      {cancelModal.open && (
+       {/* ROLEX-STYLE MULTI-SELECT CANCEL MODAL */}
+      {showCancelModal && (
         <div className="luxury-modal-backdrop">
-          <div className="luxury-modal-box max-w-md">
-            <h3 className="luxury-modal-title text-red-400">
-              {cancelModal.itemId ? `Cancel "${cancelModal.itemName}"?` : 'Cancel Entire Order?'}
-            </h3>
-            <p className="text-xs text-[#D0C5AF]/70 mb-4">
-              Stock will be restored immediately. You may optionally provide a reason below.
-            </p>
-            <form onSubmit={handleConfirmCancel} className="space-y-4">
+          <div className="luxury-modal-box max-w-xl border border-[#D4AF37]/40 bg-[#0B1713]">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#30463B]/60">
               <div>
-                <label className="luxury-label-sm">Cancellation Reason (Optional)</label>
+                <span className="text-[10px] uppercase tracking-[0.25em] text-[#D4AF37] font-semibold block">
+                  CLIENT CONCIERGE SERVICES
+                </span>
+                <h3 className="text-lg font-heading font-medium text-white tracking-wider uppercase mt-0.5">
+                  Withdraw Acquisition
+                </h3>
+              </div>
+              <span className="text-[11px] font-mono text-[#FFE9B0] bg-[#141414] px-2.5 py-1 border border-[#30463B]/60 rounded-sm">
+                {order.orderId}
+              </span>
+            </div>
+
+            <form onSubmit={handleConfirmCancel} className="space-y-5">
+              {/* Select Timepieces (Multi-Select Checkboxes) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="luxury-label-sm !mb-0">
+                    Select Timepieces to Withdraw ({selectedCancelIds.length}/{activeItems.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedCancelIds(
+                        selectedCancelIds.length === activeItems.length
+                          ? []
+                          : activeItems.map((i) => i._id)
+                      )
+                    }
+                    className="text-[11px] uppercase tracking-wider text-[#FFE9B0] hover:underline cursor-pointer"
+                  >
+                    {selectedCancelIds.length === activeItems.length ? 'Deselect All' : 'Select All'}
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {activeItems.map((item) => {
+                    const isChecked = selectedCancelIds.includes(item._id);
+                    return (
+                      <div
+                        key={item._id}
+                        onClick={() =>
+                          setSelectedCancelIds((prev) =>
+                            isChecked ? prev.filter((idVal) => idVal !== item._id) : [...prev, item._id]
+                          )
+                        }
+                        className={`flex items-center justify-between gap-3 p-3 rounded-sm border cursor-pointer transition-all ${
+                          isChecked
+                            ? 'border-[#FFE9B0] bg-[#172A21]/70 ring-1 ring-[#FFE9B0]/30'
+                            : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 transition-colors ${
+                              isChecked
+                                ? 'bg-[#FFE9B0] border-[#FFE9B0] text-[#131313]'
+                                : 'border-gray-500 bg-transparent'
+                            }`}
+                          >
+                            {isChecked && <CheckCircle2 size={12} strokeWidth={3} />}
+                          </span>
+                          <div className="w-12 h-12 rounded-sm bg-black border border-[#30463B]/50 overflow-hidden shrink-0">
+                            {item.image && (
+                              <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase tracking-widest text-[#D4AF37]">
+                              {item.brand}
+                            </p>
+                            <p className="text-xs font-medium text-white">{item.name}</p>
+                            <p className="text-[10px] text-[#D0C5AF]/70">
+                              {item.color ? `${item.color} • ` : ''}Qty: {item.quantity}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-mono font-bold text-[#FFE9B0]">
+                          ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Reason for Withdrawal */}
+              <div className="space-y-2">
+                <label className="luxury-label-sm">Reason for Withdrawal (Optional)</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_CANCEL_REASONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setCancelReason(r)}
+                      className={`text-[10px] px-2.5 py-1 rounded-sm border transition-colors cursor-pointer ${
+                        cancelReason === r
+                          ? 'bg-[#FFE9B0]/20 border-[#FFE9B0] text-[#FFE9B0]'
+                          : 'bg-[#121212] border-[#30463B]/50 text-[#D0C5AF]/70 hover:text-white'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
                 <textarea
-                  rows="3"
+                  rows="2"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="e.g. Changed my mind, ordered different color..."
+                  placeholder="Optional note for our horological concierge..."
                   className="luxury-input-sm w-full"
                 />
               </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCancelModal({ open: false, itemId: null, itemName: '' })}
-                  className="luxury-btn-outline"
-                >
-                  Keep Order
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingAction}
-                  className="px-4 py-2 rounded-sm bg-red-600 hover:bg-red-500 text-white text-xs font-semibold uppercase tracking-wider cursor-pointer"
-                >
-                  {submittingAction ? 'Cancelling...' : 'Confirm Cancel'}
-                </button>
+
+              <div className="flex items-center justify-between pt-3 border-t border-[#30463B]/50">
+                <span className="text-xs text-[#D0C5AF]/70">
+                  Selected Value:{' '}
+                  <strong className="text-[#FFE9B0] font-mono">
+                    ₹
+                    {activeItems
+                      .filter((i) => selectedCancelIds.includes(i._id))
+                      .reduce((sum, i) => sum + i.price * i.quantity, 0)
+                      .toLocaleString('en-IN')}
+                  </strong>
+                </span>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelModal(false)}
+                    className="luxury-btn-outline"
+                  >
+                    Keep Order
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingAction || selectedCancelIds.length === 0}
+                    className="luxury-btn-gold cursor-pointer disabled:opacity-40"
+                  >
+                    {submittingAction
+                      ? 'Withdrawing...'
+                      : selectedCancelIds.length === activeItems.length
+                      ? 'Cancel Entire Order'
+                      : `Withdraw (${selectedCancelIds.length})`}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

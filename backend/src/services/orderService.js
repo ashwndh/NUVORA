@@ -190,8 +190,8 @@ export const getUserOrderByIdService = async (userId, orderId) => {
   return order;
 };
 
-// 4. Cancel Entire Order or Specific Item (Only while Pending)
-export const cancelOrderService = async (userId, orderId, reason = '', itemId = null) => {
+// 4. Cancel Entire Order or Specific Items (Only while Pending)
+export const cancelOrderService = async (userId, orderId, reason = '', itemIds = null) => {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
 
@@ -202,16 +202,27 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemId = 
     );
   }
 
-  if (itemId) {
-    const targetItem = order.items.id(itemId);
-    if (!targetItem) throw Object.assign(new Error('Order item not found'), { statusCode: 404 });
-    if (targetItem.itemStatus === 'Cancelled') {
-      throw Object.assign(new Error('This item is already cancelled'), { statusCode: 400 });
+  const targetIds = Array.isArray(itemIds)
+    ? itemIds
+    : itemIds
+    ? [itemIds]
+    : [];
+
+  if (targetIds.length > 0) {
+    let cancelledNames = [];
+    for (const id of targetIds) {
+      const targetItem = order.items.id(id);
+      if (targetItem && targetItem.itemStatus === 'Active') {
+        targetItem.itemStatus = 'Cancelled';
+        targetItem.cancelReason = reason?.trim() || 'Cancelled by customer';
+        await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
+        cancelledNames.push(targetItem.name);
+      }
     }
 
-    targetItem.itemStatus = 'Cancelled';
-    targetItem.cancelReason = reason?.trim() || 'Cancelled by customer';
-    await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
+    if (cancelledNames.length === 0) {
+      throw Object.assign(new Error('No active items selected to cancel'), { statusCode: 400 });
+    }
 
     const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
     const totals = calculateTotals(order.items);
@@ -228,7 +239,7 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemId = 
     } else {
       order.statusHistory.push({
         status: 'Pending',
-        note: `Item "${targetItem.name}" cancelled by customer`,
+        note: `Withdrawn: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,
       });
     }
   } else {

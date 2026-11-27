@@ -46,7 +46,7 @@ const Checkout = () => {
     isDefault: false,
   });
   const [addressErrors, setAddressErrors] = useState({});
-
+  const [verifiedPostal, setVerifiedPostal] = useState(null);
   // Redirect if not logged in
   useEffect(() => {
     if (!user) {
@@ -137,21 +137,34 @@ const Checkout = () => {
     setAddressForm((prev) => ({ ...prev, pincode: rawVal }));
     if (addressErrors.pincode) setAddressErrors((prev) => ({ ...prev, pincode: '' }));
 
-    if (rawVal.length === 6 && /^[1-9][0-9]{5}$/.test(rawVal)) {
+      if (rawVal.length === 6 && /^[1-9][0-9]{5}$/.test(rawVal)) {
       try {
         const res = await fetch(`https://api.postalpincode.in/pincode/${rawVal}`);
         const data = await res.json();
         if (data?.[0]?.Status === 'Success' && data[0].PostOffice?.length > 0) {
           const po = data[0].PostOffice[0];
+          const detectedCity = po.District || po.Name || '';
+          const detectedState = po.State || '';
+          setVerifiedPostal({
+            pincode: rawVal,
+            city: detectedCity,
+            state: detectedState,
+          });
           setAddressForm((prev) => ({
             ...prev,
-            city: po.District || po.Name || prev.city,
-            state: po.State || prev.state,
+            city: detectedCity || prev.city,
+            state: detectedState || prev.state,
           }));
+          setAddressErrors((prev) => ({ ...prev, pincode: '', city: '', state: '' }));
+        } else {
+          setVerifiedPostal(null);
+          setAddressErrors((prev) => ({ ...prev, pincode: 'Invalid pincode — no location found' }));
         }
       } catch {
-        // Ignore postal lookup error
+        setVerifiedPostal(null);
       }
+    } else {
+      setVerifiedPostal(null);
     }
   };
 
@@ -164,6 +177,20 @@ const Checkout = () => {
     if (!addressForm.city.trim()) errs.city = 'City is required';
     if (!addressForm.state.trim()) errs.state = 'State is required';
     if (!/^[1-9][0-9]{5}$/.test(addressForm.pincode)) errs.pincode = 'Enter valid 6-digit pincode';
+        if (verifiedPostal && verifiedPostal.pincode === addressForm.pincode) {
+      if (
+        verifiedPostal.city &&
+        addressForm.city.trim().toLowerCase() !== verifiedPostal.city.toLowerCase()
+      ) {
+        errs.city = `City does not match pincode (${verifiedPostal.city})`;
+      }
+      if (
+        verifiedPostal.state &&
+        addressForm.state.trim().toLowerCase() !== verifiedPostal.state.toLowerCase()
+      ) {
+        errs.state = `State does not match pincode (${verifiedPostal.state})`;
+      }
+    }
     setAddressErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -491,8 +518,7 @@ const Checkout = () => {
 
               <button
                 type="button"
-                disabled={placingOrder || !selectedAddressId || items.length === 0}
-                onClick={handlePlaceOrder}
+                disabled={placingOrder || items.length === 0}                onClick={handlePlaceOrder}
                 className="w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] luxury-btn-primary flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {placingOrder ? (

@@ -15,6 +15,7 @@ import {
   getProductById,
   updateProduct,
   toggleProductStatus,
+  updateProductStock,
 } from '../controllers/productController.js';
 import { upload } from '../middlewares/uploadMiddleware.js';
 import {
@@ -72,6 +73,7 @@ router.get('/products', getAllProductsAdmin);
 router.get('/products/:id', getProductById);
 router.put('/products/:id', updateProduct);
 router.patch('/products/:id/toggle-status', toggleProductStatus);
+router.patch('/products/:id/stock', updateProductStock);
 
 // Brand Management
 router.post('/brands', createBrand);

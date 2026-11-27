@@ -38,7 +38,7 @@ export const updateUserProfileService = async (userId, { name, phone, profileIma
 
   if (name) user.name = name;
   if (phone) user.phone = phone;
-  if (profileImage) user.profileImage = profileImage;
+  if (profileImage !== undefined) user.profileImage = profileImage;
 
   const updatedUser = await user.save();
   return updatedUser;

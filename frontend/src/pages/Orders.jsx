@@ -1,20 +1,31 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import {
+  User,
   Package,
+  Heart,
+  MapPin,
+  LogOut,
   Search,
   X,
   ChevronRight,
-  Download,
-  Eye,
   Watch,
-  Calendar,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { addToCart } from '../redux/slices/cartSlice';
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
+
+const FILTER_TABS = [
+  { label: 'ALL ORDERS', value: 'all' },
+  { label: 'PROCESSING', value: 'Pending' },
+  { label: 'SHIPPED', value: 'Shipped' },
+  { label: 'DELIVERED', value: 'Delivered' },
+  { label: 'CANCELLED', value: 'Cancelled' },
+];
 
 const getStatusBadgeClass = (status) => {
   switch (status) {
@@ -24,6 +35,7 @@ const getStatusBadgeClass = (status) => {
     case 'Out for Delivery':
       return 'bg-sky-950/60 text-sky-300 border-sky-500/40';
     case 'Delivered':
+    case 'Refunded':
       return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
     case 'Cancelled':
     case 'Return Rejected':
@@ -34,13 +46,15 @@ const getStatusBadgeClass = (status) => {
 };
 
 const Orders = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('all');
 
   useEffect(() => {
     if (!user) {
@@ -72,10 +86,37 @@ const Orders = () => {
     setActiveSearch(searchInput.trim());
   };
 
-  const handleClearSearch = () => {
-    setSearchInput('');
-    setActiveSearch('');
+  const handleBuyAgain = async (item) => {
+    const res = await dispatch(
+      addToCart({
+        productId: item.product,
+        quantity: 1,
+        color: item.color || null,
+        colorCode: item.colorCode || null,
+        image: item.image || null,
+      })
+    );
+    if (addToCart.fulfilled.match(res)) {
+      toast.success(`Added "${item.name}" to your bag`);
+      navigate('/cart');
+    } else {
+      toast.error(res.payload || 'Unable to add timepiece to bag');
+    }
   };
+
+  const handleLogout = async () => {
+    await logout();
+    toast.success('Signed out successfully');
+    navigate('/login', { replace: true });
+  };
+
+  const filteredOrders = orders.filter((order) => {
+    if (activeTab === 'all') return true;
+    if (activeTab === 'Shipped') {
+      return order.orderStatus === 'Shipped' || order.orderStatus === 'Out for Delivery';
+    }
+    return order.orderStatus === activeTab;
+  });
 
   return (
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
@@ -83,183 +124,270 @@ const Orders = () => {
 
       {/* Breadcrumbs */}
       <div className="border-b border-[#30463B]/40 bg-[#121E19]/40 py-4 px-4 sm:px-8">
-        <div className="max-w-6xl mx-auto flex items-center gap-2 text-xs text-[#D0C5AF]/70 uppercase tracking-wider">
-          <Link to="/" className="hover:text-[#FFE9B0] transition-colors">Home</Link>
+        <div className="max-w-7xl mx-auto flex items-center gap-2 text-[11px] text-[#D0C5AF]/70 uppercase tracking-wider">
+          <Link to="/" className="hover:text-[#FFE9B0]">Home</Link>
           <ChevronRight size={12} className="text-gray-500" />
-          <Link to="/profile" className="hover:text-[#FFE9B0] transition-colors">My Account</Link>
+          <Link to="/profile" className="hover:text-[#FFE9B0]">My Account</Link>
           <ChevronRight size={12} className="text-gray-500" />
           <span className="text-[#FFE9B0] font-medium">My Orders</span>
         </div>
       </div>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
-        {/* Header + Search */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-6 border-b border-[#30463B]/50">
+      <main className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
+        {/* Page Title Row (Matching Figma) */}
+        <div className="flex items-end justify-between gap-4 mb-8 pb-6 border-b border-[#30463B]/40">
           <div>
-            <span className="text-[11px] uppercase tracking-[0.25em] text-[#D4AF37] font-semibold block mb-1">
-              ACQUISITION ARCHIVE
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide uppercase">
-              My Orders
+            <h1 className="text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide uppercase">
+              MY ORDERS
             </h1>
+            <p className="text-xs text-[#D0C5AF]/70 mt-1">
+              View and manage your NUVORA purchases.
+            </p>
           </div>
-
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full md:w-96">
-            <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by Order ID or timepiece..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="luxury-input-sm !pl-9 !pr-8 w-full"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-            <button type="submit" className="luxury-btn-gold !py-2 !px-4 text-xs cursor-pointer">
-              Search
-            </button>
-          </form>
+          <span className="text-[11px] font-semibold uppercase tracking-widest px-3.5 py-1.5 rounded-sm bg-[#141414] border border-[#30463B]/60 text-[#FFE9B0]">
+            {filteredOrders.length} {filteredOrders.length === 1 ? 'ORDER' : 'ORDERS'}
+          </span>
         </div>
 
-        {/* Orders List */}
-        {loading ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="luxury-panel h-36 animate-pulse" />
-            ))}
-          </div>
-        ) : orders.length === 0 ? (
-          <div className="luxury-panel py-16 px-6 text-center max-w-lg mx-auto my-8">
-            <Package size={44} className="mx-auto text-[#FFE9B0]/40 mb-4" />
-            <h3 className="text-lg font-heading font-medium text-white mb-2">
-              {activeSearch ? 'No Matching Orders Found' : 'No Orders Yet'}
-            </h3>
-            <p className="text-xs text-[#D0C5AF]/70 mb-6">
-              {activeSearch
-                ? `We could not find any orders matching "${activeSearch}".`
-                : 'Your private horological collection awaits. Explore our vault to place your first order.'}
-            </p>
-            {activeSearch ? (
-              <button onClick={handleClearSearch} className="luxury-btn-outline text-xs cursor-pointer">
-                Clear Search
-              </button>
-            ) : (
-              <Link to="/shop" className="luxury-btn-gold inline-flex items-center gap-2 text-xs">
-                <Watch size={15} />
-                <span>Explore Collections</span>
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {orders.map((order) => (
-              <div
-                key={order._id}
-                className="luxury-panel p-5 hover:border-[#FFE9B0]/40 transition-all space-y-4"
+        {/* 2-Column Layout: Left Account Sidebar + Right Orders List */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* LEFT ACCOUNT SIDEBAR */}
+          <aside className="lg:col-span-3">
+            <div className="luxury-panel p-4 space-y-1">
+              <Link
+                to="/profile"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
               >
-                {/* Top Row: Order ID, Date, Status, Total */}
-                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#30463B]/40">
-                  <div className="flex flex-wrap items-center gap-6">
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
-                        Order ID
-                      </span>
-                      <span className="text-sm font-mono font-bold text-[#FFE9B0]">
-                        {order.orderId}
-                      </span>
-                    </div>
+                <User size={15} /> Profile
+              </Link>
+              <Link
+                to="/orders"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider bg-[#172A21]/70 text-[#FFE9B0] border-l-2 border-[#FFE9B0] font-semibold"
+              >
+                <Package size={15} /> My Orders
+              </Link>
+           
+              <Link
+                to="/profile?tab=addresses"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
+              >
+                <MapPin size={15} /> Saved Addresses
+              </Link>
+              <div className="pt-2 mt-2 border-t border-[#30463B]/40">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-red-400/80 hover:bg-red-950/30 hover:text-red-300 transition-colors cursor-pointer"
+                >
+                  <LogOut size={15} /> Logout
+                </button>
+              </div>
+            </div>
+          </aside>
 
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
-                        Order Date
-                      </span>
-                      <span className="text-xs text-white flex items-center gap-1.5 mt-0.5">
-                        <Calendar size={12} className="text-[#D4AF37]" />
-                        {new Date(order.createdAt).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </span>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
-                        Total Amount
-                      </span>
-                      <span className="text-sm font-bold text-white">
-                        ₹{order.totalAmount?.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`text-[10px] uppercase tracking-wider font-bold px-3 py-1 rounded-full border ${getStatusBadgeClass(
-                      order.orderStatus
-                    )}`}
+          {/* RIGHT CONTENT: Filter Tabs + Search + Order Cards */}
+          <div className="lg:col-span-9 space-y-6">
+            {/* Tabs & Search Row */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#30463B]/40 pb-4">
+              <div className="flex flex-wrap items-center gap-5 text-[11px] uppercase tracking-wider font-semibold">
+                {FILTER_TABS.map((tab) => (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setActiveTab(tab.value)}
+                    className={`pb-2 border-b-2 transition-colors cursor-pointer ${
+                      activeTab === tab.value
+                        ? 'text-[#FFE9B0] border-[#FFE9B0]'
+                        : 'text-[#D0C5AF]/60 border-transparent hover:text-white'
+                    }`}
                   >
-                    {order.orderStatus}
-                  </span>
-                </div>
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-                {/* Bottom Row: Items preview + Actions */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 overflow-x-auto">
-                    {order.items?.slice(0, 3).map((item, idx) => (
-                      <div key={idx} className="flex items-center gap-2.5 bg-[#121212] p-2 rounded-sm border border-[#30463B]/40 shrink-0">
-                        <div className="w-11 h-11 rounded-sm bg-black overflow-hidden">
-                          {item.image ? (
-                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <Watch size={16} className="m-auto mt-3 text-gray-600" />
-                          )}
+              <form onSubmit={handleSearchSubmit} className="relative w-full md:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="SEARCH ORDERS"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="luxury-input-sm !pl-9 !pr-8 w-full text-xs uppercase tracking-wider"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput('');
+                      setActiveSearch('');
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </form>
+            </div>
+
+            {/* Orders List */}
+            {loading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="luxury-panel h-44 animate-pulse" />
+                ))}
+              </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="luxury-panel py-16 px-6 text-center">
+                <Package size={40} className="mx-auto text-[#FFE9B0]/40 mb-4" />
+                <h3 className="text-base font-heading font-medium text-white mb-1">
+                  No Orders Found
+                </h3>
+                <p className="text-xs text-[#D0C5AF]/70 mb-6">
+                  {activeSearch
+                    ? `No orders matching "${activeSearch}".`
+                    : 'No purchases found under this category.'}
+                </p>
+                <Link to="/shop" className="luxury-btn-gold inline-flex items-center gap-2 text-xs">
+                  <Watch size={14} /> Explore Vault
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {filteredOrders.map((order) => {
+                  const firstItem = order.items?.[0];
+                  const totalQty = order.items?.reduce((sum, i) => sum + i.quantity, 0) || 0;
+
+                  return (
+                    <div
+                      key={order._id}
+                      className="luxury-panel p-5 space-y-4 hover:border-[#FFE9B0]/40 transition-all"
+                    >
+                      {/* Card Header */}
+                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#30463B]/40">
+                        <div className="flex flex-wrap items-center gap-6 sm:gap-10">
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
+                              ORDER NUMBER
+                            </span>
+                            <span className="text-xs font-mono font-bold text-white">
+                              {order.orderId}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
+                              DATE PLACED
+                            </span>
+                            <span className="text-xs text-white">
+                              {new Date(order.createdAt)
+                                .toLocaleDateString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'long',
+                                  year: 'numeric',
+                                })
+                                .toUpperCase()}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
+                              TOTAL
+                            </span>
+                            <span className="text-xs font-bold text-[#FFE9B0]">
+                              ₹{order.totalAmount?.toLocaleString('en-IN')}
+                            </span>
+                          </div>
                         </div>
-                        <div className="max-w-[160px]">
-                          <p className="text-xs font-medium text-white truncate">{item.name}</p>
-                          <p className="text-[10px] text-[#D0C5AF]/70">
-                            Qty: {item.quantity} {item.color ? `• ${item.color}` : ''}
-                          </p>
+
+                        <div className="text-right">
+                          <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block mb-1">
+                            {totalQty} {totalQty === 1 ? 'ITEM' : 'ITEMS'}
+                          </span>
+                          <span
+                            className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-sm border ${getStatusBadgeClass(
+                              order.orderStatus
+                            )}`}
+                          >
+                            {order.orderStatus}
+                          </span>
                         </div>
                       </div>
-                    ))}
-                    {order.items?.length > 3 && (
-                      <span className="text-xs text-[#FFE9B0] font-medium pl-1">
-                        +{order.items.length - 3} more
-                      </span>
-                    )}
-                  </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    {order.orderStatus !== 'Cancelled' && (
-                      <button
-                        type="button"
-                        onClick={() => generateInvoicePDF(order)}
-                        className="luxury-btn-outline !py-2 !px-3 text-xs flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Download size={13} /> Invoice
-                      </button>
-                    )}
-                    <Link
-                      to={`/orders/${order._id}`}
-                      className="luxury-btn-gold !py-2 !px-4 text-xs flex items-center gap-1.5"
-                    >
-                      <Eye size={13} /> View Details
-                    </Link>
-                  </div>
-                </div>
+                      {/* Card Body: First Product + Count */}
+                      {firstItem && (
+                        <div className="flex items-center justify-between gap-4 py-1">
+                          <div className="flex items-center gap-4">
+                            <div className="w-16 h-16 rounded-sm bg-[#0C0C0C] border border-[#30463B]/50 overflow-hidden shrink-0">
+                              {firstItem.image ? (
+                                <img
+                                  src={firstItem.image}
+                                  alt={firstItem.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Watch size={22} className="m-auto mt-5 text-gray-600" />
+                              )}
+                            </div>
+                            <div>
+                              <span className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">
+                                {firstItem.brand}
+                              </span>
+                              <h3 className="text-sm font-medium text-white">
+                                {firstItem.name}
+                                {order.items.length > 1 && (
+                                  <span className="text-xs text-[#FFE9B0] ml-2">
+                                    (+{order.items.length - 1} more)
+                                  </span>
+                                )}
+                              </h3>
+                              <p className="text-[11px] text-[#D0C5AF]/70 mt-0.5">
+                                {firstItem.color ? `${firstItem.color} • ` : ''}QTY: {firstItem.quantity}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="text-right font-mono text-sm font-semibold text-white">
+                            ₹{(firstItem.price * firstItem.quantity).toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Card Footer: VIEW DETAILS, VIEW INVOICE, BUY AGAIN */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#30463B]/40">
+                        <div className="flex items-center gap-2.5">
+                          <Link
+                            to={`/orders/${order._id}`}
+                            className="luxury-btn-outline !py-2 !px-4 text-[11px] uppercase tracking-wider"
+                          >
+                            VIEW DETAILS
+                          </Link>
+                          {order.orderStatus !== 'Cancelled' && (
+                            <button
+                              type="button"
+                              onClick={() => generateInvoicePDF(order)}
+                              className="luxury-btn-outline !py-2 !px-4 text-[11px] uppercase tracking-wider cursor-pointer"
+                            >
+                              VIEW INVOICE
+                            </button>
+                          )}
+                        </div>
+
+                        {firstItem && (
+                          <button
+                            type="button"
+                            onClick={() => handleBuyAgain(firstItem)}
+                            className="luxury-btn-gold !py-2 !px-5 text-[11px] uppercase tracking-wider cursor-pointer"
+                          >
+                            BUY AGAIN
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            )}
           </div>
-        )}
+        </div>
       </main>
     </div>
   );

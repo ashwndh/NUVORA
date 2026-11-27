@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { User, LogOut,AlertCircle,ShoppingBag,Heart } from 'lucide-react';
+import { User, LogOut,AlertCircle,ShoppingBag,Heart,Package} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { useState } from 'react';
@@ -77,6 +77,14 @@ useEffect(() => {
 
           {user ? (
             <div className="flex items-center gap-4">
+                         <Link
+             to="/orders"
+             className="luxury-btn-outline !py-2 !px-3 gap-2"
+             title="Track My Orders"
+           >
+             <Package size={15} className="text-[#FFE9B0]" />
+             <span className="hidden sm:inline">Orders</span>
+           </Link>
               <Link
                 to="/profile"
               className="luxury-btn-outline !py-2 !px-3.5 gap-2.5"
