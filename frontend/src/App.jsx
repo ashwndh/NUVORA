@@ -30,6 +30,7 @@ import AdminOrderDetails from './pages/admin/AdminOrderDetails';
 import AdminReturns from './pages/admin/AdminReturns';
 import AdminReturnDetails from './pages/admin/AdminReturnDetails';
 import ReturnRequest from './pages/ReturnRequest';
+import WriteReview from './pages/WriteReview';
 
 function App() {
   return (
@@ -89,6 +90,8 @@ function App() {
             <Route path="/orders" element={<Orders />} />
             <Route path="/orders/:id" element={<OrderDetails />} />
             <Route path="/orders/:id/return" element={<ReturnRequest />} />
+            <Route path="/review/:productId" element={<WriteReview />} />
+            
 
             {/* Admin Routes */}
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />

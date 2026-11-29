@@ -12,8 +12,8 @@ import {
   Clock,
   AlertTriangle,
   Truck,
-  Package,
   ShieldCheck,
+  Star
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
@@ -229,6 +229,7 @@ const handleConfirmCancel = async (e) => {
               </button>
             )}
 
+             
             {order.orderStatus === 'Delivered' && (
                            <button
                 type="button"
@@ -411,6 +412,16 @@ const handleConfirmCancel = async (e) => {
                         >
                           <XCircle size={12} />
                           <span>Cancel Item</span>
+                        </button>
+                                      )}
+                      {order.orderStatus === 'Delivered' && item.itemStatus === 'Active' && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/review/${item.product}?orderId=${order._id}`)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#FFE9B0]/10 hover:bg-[#FFE9B0]/20 text-[#FFE9B0] border border-[#FFE9B0]/30 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                          <Star size={12} />
+                          <span>Review</span>
                         </button>
                       )}
                     </div>

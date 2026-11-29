@@ -12,6 +12,7 @@ import productRoutes from './routes/productRoutes.js';
 import cartRoutes from './routes/cartRoutes.js';
 import wishlistRoutes from './routes/wishlistRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import reviewRoutes from './routes/reviewRoutes.js';
 
 //loads the environment variables
 
@@ -53,6 +54,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/wishlist', wishlistRoutes); 
 app.use('/api/orders', orderRoutes);
+app.use('/api/reviews', reviewRoutes);
 
 //error middlewares
 

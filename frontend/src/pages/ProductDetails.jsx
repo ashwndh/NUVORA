@@ -18,6 +18,88 @@ import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 
+const ReviewsSection = ({ productId }) => {
+  const [reviews, setReviews] = useState([]);
+  const [avgRating, setAvgRating] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchReviews = async () => {
+      try {
+        const res = await api.get(`/reviews/${productId}`);
+        if (res.data.success) {
+          setReviews(res.data.reviews);
+          setAvgRating(res.data.avgRating);
+        }
+      } catch {
+        // silent
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (productId) fetchReviews();
+  }, [productId]);
+
+  const renderStars = (rating) =>
+    [1, 2, 3, 4, 5].map((s) => (
+      <Star
+        key={s}
+        size={12}
+        className={s <= rating ? 'text-[#FFE9B0] fill-[#FFE9B0]' : 'text-[#30463B]'}
+      />
+    ));
+
+  if (loading) return null;
+
+  return (
+    <div className="mt-16 border-t border-[#30463B]/40 pt-10 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white">
+            Customer Reviews
+          </h2>
+          {reviews.length > 0 && (
+            <div className="flex items-center gap-2 mt-1">
+              <div className="flex">{renderStars(Math.round(avgRating))}</div>
+              <span className="text-xs text-[#FFE9B0] font-semibold">{avgRating}</span>
+              <span className="text-xs text-[#D0C5AF]/60">({reviews.length} review{reviews.length !== 1 ? 's' : ''})</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {reviews.length === 0 ? (
+        <p className="text-xs text-[#D0C5AF]/50 italic">No reviews yet. Be the first to review this product.</p>
+      ) : (
+        <div className="space-y-4">
+          {reviews.map((r) => (
+            <div key={r._id} className="p-4 rounded-sm bg-[#121C18] border border-[#30463B]/40 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="flex">{renderStars(r.rating)}</div>
+                  {r.title && <span className="text-xs font-semibold text-white">{r.title}</span>}
+                </div>
+                <span className="text-[10px] text-[#D0C5AF]/50">
+                  {new Date(r.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                </span>
+              </div>
+              {r.comment && <p className="text-xs text-[#D0C5AF]/80 leading-relaxed">{r.comment}</p>}
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-[#30463B] flex items-center justify-center text-[9px] text-[#FFE9B0] font-bold uppercase">
+                  {r.user?.name?.[0] || 'U'}
+                </div>
+                <span className="text-[10px] text-[#D0C5AF]/60">{r.user?.name || 'Customer'}</span>
+                {r.variantColor && (
+                  <span className="text-[10px] text-[#D0C5AF]/40">· {r.variantColor}</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 const ProductDetails = () => {
 const { id } = useParams();
 const navigate = useNavigate();
@@ -683,6 +765,8 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
             </div>
           </div>
         )}
+        {/* Reviews Section */}
+<ReviewsSection productId={id} />
     </div>
   );
 };
