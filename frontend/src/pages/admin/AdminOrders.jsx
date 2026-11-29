@@ -31,10 +31,10 @@ const STATUS_OPTIONS = [
 
 const getStatusBadge = (status) => {
   switch (status) {
-    case 'Pending':
-      return 'bg-red-950/60 text-red-300 border-red-500/40';
-    case 'Shipped':
+      case 'Pending':
       return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
+    case 'Shipped':
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
     case 'Out for Delivery':
       return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
     case 'Delivered':
