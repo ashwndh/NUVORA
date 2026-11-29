@@ -147,3 +147,13 @@ body {
     @apply bg-[#1C1B1B] border-b border-[#30463B]/60 text-[#D0C5AF] uppercase tracking-wider font-semibold;
   }
 }
+/* Make date input calendar icon visible on dark backgrounds */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(0.8);
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}

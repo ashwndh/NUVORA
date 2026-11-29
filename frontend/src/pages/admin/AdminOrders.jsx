@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
@@ -8,6 +8,8 @@ import {
   ChevronRight,
   RotateCcw,
   ShoppingBag,
+  SlidersHorizontal,
+  Calendar,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AdminLayout from './AdminLayout';
@@ -31,7 +33,7 @@ const STATUS_OPTIONS = [
 
 const getStatusBadge = (status) => {
   switch (status) {
-      case 'Pending':
+    case 'Pending':
       return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
     case 'Shipped':
       return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
@@ -81,9 +83,28 @@ const AdminOrders = () => {
   const [activeSearch, setActiveSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState('');
+  const [selectedYear, setSelectedYear] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalOrders, setTotalOrders] = useState(0);
+
+  // Filter panel toggle
+  const [showFilters, setShowFilters] = useState(false);
+  const filterRef = useRef(null);
+
+  // Close filter panel when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (filterRef.current && !filterRef.current.contains(e.target)) {
+        setShowFilters(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -92,6 +113,10 @@ const AdminOrders = () => {
         params: {
           page,
           limit: 10,
+          dateFrom,
+          dateTo,
+          month: selectedMonth,
+          year: selectedYear,
           search: activeSearch,
           status: statusFilter,
           sort: sortBy,
@@ -111,7 +136,7 @@ const AdminOrders = () => {
 
   useEffect(() => {
     fetchOrders();
-  }, [page, activeSearch, statusFilter, sortBy]);
+  }, [page, activeSearch, statusFilter, sortBy, dateFrom, dateTo, selectedMonth, selectedYear]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -119,12 +144,15 @@ const AdminOrders = () => {
     setActiveSearch(searchInput.trim());
   };
 
-
-    const handleClearFilters = () => {
+  const handleClearFilters = () => {
     setSearchInput('');
     setActiveSearch('');
     setStatusFilter('all');
     setSortBy('newest');
+    setDateFrom('');
+    setDateTo('');
+    setSelectedMonth('');
+    setSelectedYear('');
     setPage(1);
   };
 
@@ -147,11 +175,14 @@ const AdminOrders = () => {
     }
   };
 
-  
+  const hasActiveFilters =
+    activeSearch || statusFilter !== 'all' || sortBy !== 'newest' ||
+    dateFrom || dateTo || selectedMonth || selectedYear;
 
   return (
     <AdminLayout>
       <div className="space-y-6">
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#30463B]/60 pb-5">
           <div>
@@ -164,11 +195,12 @@ const AdminOrders = () => {
           </div>
         </div>
 
-        {/* Search, Filter & Sort Bar */}
-        <div className="luxury-panel p-4 flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1">
-            <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        {/* Search Bar + Filter Button */}
+                <div className="flex items-center justify-between gap-3">
+          {/* Search */}
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">          
+                          <div className="relative w-64">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 placeholder="Search by Order ID, customer name or email..."
@@ -179,60 +211,137 @@ const AdminOrders = () => {
               {searchInput && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearchInput('');
-                    setActiveSearch('');
-                    setPage(1);
-                  }}
+                  onClick={() => { setSearchInput(''); setActiveSearch(''); setPage(1); }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
                 >
-                  <X size={14} />
+                  <X size={13} />
                 </button>
               )}
             </div>
-            <button type="submit" className="luxury-btn-gold !py-2 !px-4 text-xs cursor-pointer">
+            <button type="submit" className="luxury-btn-gold !py-2 !px-5 text-xs cursor-pointer">
               Search
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="luxury-input-sm !py-2 text-xs"
+          {/* Filter Toggle Button */}
+          <div className="relative" ref={filterRef}>
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className={`flex items-center gap-2 px-3 py-2 rounded-sm border text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                hasActiveFilters
+                  ? 'bg-[#FFE9B0]/15 border-[#FFE9B0]/40 text-[#FFE9B0]'
+                  : 'bg-[#121C18] border-[#30463B]/60 text-[#D0C5AF]/70 hover:border-[#FFE9B0]/30 hover:text-[#FFE9B0]'
+              }`}
             >
-              {STATUS_OPTIONS.map((st) => (
-                <option key={st} value={st} className="bg-[#161616]">
-                  {st === 'all' ? 'All Statuses' : st}
-                </option>
-              ))}
-            </select>
+              <SlidersHorizontal size={13} />
+              Filters
+              {hasActiveFilters && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FFE9B0] ml-0.5" />
+              )}
+            </button>
 
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value);
-                setPage(1);
-              }}
-              className="luxury-input-sm !py-2 text-xs"
-            >
-              <option value="newest" className="bg-[#161616]">Newest First</option>
-              <option value="oldest" className="bg-[#161616]">Oldest First</option>
-              <option value="amount_high" className="bg-[#161616]">Amount: High to Low</option>
-              <option value="amount_low" className="bg-[#161616]">Amount: Low to High</option>
-            </select>
+            {/* Filter Dropdown Panel */}
+            {showFilters && (
+              <div className="absolute right-0 top-full mt-2 w-72 luxury-panel p-4 space-y-3 z-50 shadow-2xl">
+                <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">
+                  <span className="text-[10px] uppercase tracking-widest text-[#FFE9B0] font-semibold">Filter Orders</span>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className="text-[10px] text-[#D0C5AF]/60 hover:text-red-300 flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw size={10} /> Clear all
+                    </button>
+                  )}
+                </div>
 
-            {(activeSearch || statusFilter !== 'all' || sortBy !== 'newest') && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="luxury-btn-outline !py-2 !px-3 text-xs flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw size={13} /> Clear
-              </button>
+                {/* Status */}
+                <div className="space-y-1">
+                  <label className="text-[9px] uppercase tracking-widest text-[#D0C5AF]/50">Status</label>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+                    className="luxury-input-sm w-full text-[11px]"
+                  >
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st} className="bg-[#161616]">
+                        {st === 'all' ? 'All Statuses' : st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Sort */}
+                <div className="space-y-1">
+                  <label className="text-[9px] uppercase tracking-widest text-[#D0C5AF]/50">Sort By</label>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => { setSortBy(e.target.value); setPage(1); }}
+                    className="luxury-input-sm w-full text-[11px]"
+                  >
+                    <option value="newest" className="bg-[#161616]">Newest First</option>
+                    <option value="oldest" className="bg-[#161616]">Oldest First</option>
+                    <option value="amount_high" className="bg-[#161616]">Amount: High to Low</option>
+                    <option value="amount_low" className="bg-[#161616]">Amount: Low to High</option>
+                  </select>
+                </div>
+
+                {/* Month & Year */}
+                <div className="space-y-1">
+                  <label className="text-[9px] uppercase tracking-widest text-[#D0C5AF]/50">Month & Year</label>
+                  <div className="flex gap-2">
+                    <select
+                      value={selectedMonth}
+                      onChange={(e) => { setSelectedMonth(e.target.value); setPage(1); }}
+                      className="luxury-input-sm flex-1 text-[11px]"
+                    >
+                      <option value="" className="bg-[#161616]">Month</option>
+                      {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m, i) => (
+                        <option key={i} value={i + 1} className="bg-[#161616]">{m}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={selectedYear}
+                      onChange={(e) => { setSelectedYear(e.target.value); setPage(1); }}
+                      className="luxury-input-sm flex-1 text-[11px]"
+                    >
+                      <option value="" className="bg-[#161616]">Year</option>
+                      {[2024, 2025, 2026, 2027].map((y) => (
+                        <option key={y} value={y} className="bg-[#161616]">{y}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Date Range with calendar */}
+                <div className="space-y-1">
+                  <label className="text-[9px] uppercase tracking-widest text-[#D0C5AF]/50 flex items-center gap-1">
+                    <Calendar size={9} /> Date Range
+                  </label>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[9px] text-[#D0C5AF]/40 uppercase">From</span>
+                      <input
+                        type="date"
+                        value={dateFrom}
+                        onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+                        className="luxury-input-sm w-full text-[11px] !pl-10 cursor-pointer"
+                      />
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[9px] text-[#D0C5AF]/40 uppercase">To</span>
+                      <input
+                        type="date"
+                        value={dateTo}
+                        onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+                        className="luxury-input-sm w-full text-[11px] !pl-10 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -287,50 +396,35 @@ const AdminOrders = () => {
                       <td className="py-4 px-5 font-mono font-semibold text-white">
                         ₹{order.totalAmount?.toLocaleString('en-IN')}
                       </td>
-                     
-                                           <td className="py-4 px-5">
+                      <td className="py-4 px-5">
                         {ORDER_STATUSES.includes(order.orderStatus) ? (
                           <select
                             value={order.orderStatus}
                             disabled={updatingId === order._id}
                             onChange={(e) => handleQuickStatusChange(order._id, e.target.value)}
-                            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none w-[160px] ${getStatusBadge(                              order.orderStatus
-                            )}`}
+                            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none w-[160px] ${getStatusBadge(order.orderStatus)}`}
                           >
-                           
-                                                       {ORDER_STATUSES.map((st) => {
+                            {ORDER_STATUSES.map((st) => {
                               const isDisabled = isOrderStatusDisabled(order.orderStatus, st);
                               return (
                                 <option
                                   key={st}
                                   value={st}
                                   disabled={isDisabled}
-                                  title={
-                                    isDisabled
-                                      ? `Cannot revert from ${order.orderStatus} to ${st}`
-                                      : ''
-                                  }
-                                  className={
-                                    isDisabled
-                                      ? 'bg-[#161616] text-gray-600'
-                                      : 'bg-[#161616] text-white'
-                                  }
+                                  title={isDisabled ? `Cannot revert from ${order.orderStatus} to ${st}` : ''}
+                                  className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
                                 >
                                   {st} {isDisabled ? '(Locked)' : ''}
                                 </option>
                               );
                             })}
-                            
                           </select>
                         ) : (
-                                                  <span
-                            className={`inline-block text-[11px] uppercase tracking-wider font-semibold px-2.5 py-1 rounded-sm border w-[160px] ${getStatusBadge(                            )}`}
-                          >
+                          <span className={`inline-block text-[11px] uppercase tracking-wider font-semibold px-2.5 py-1 rounded-sm border w-[160px] ${getStatusBadge(order.orderStatus)}`}>
                             {order.orderStatus}
                           </span>
                         )}
                       </td>
-
                       <td className="py-4 px-5 text-right">
                         <Link
                           to={`/admin/orders/${order._id}`}
@@ -373,6 +467,7 @@ const AdminOrders = () => {
             </div>
           </div>
         )}
+
       </div>
     </AdminLayout>
   );

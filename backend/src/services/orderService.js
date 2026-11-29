@@ -378,6 +378,10 @@ export const getAdminOrdersService = async ({
   search = '',
   status = 'all',
   sort = 'newest',
+  dateFrom = '',
+  dateTo = '',
+  month = '',
+  year = '',
 }) => {
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, parseInt(limit, 10) || 10);
@@ -412,6 +416,25 @@ export const getAdminOrdersService = async ({
       { 'shippingAddress.fullName': regex },
       { user: { $in: userIds } },
     ];
+  }
+
+    // Date range filter
+  if (dateFrom || dateTo) {
+    query.createdAt = {};
+    if (dateFrom) query.createdAt.$gte = new Date(dateFrom);
+    if (dateTo) {
+      const end = new Date(dateTo);
+      end.setHours(23, 59, 59, 999);
+      query.createdAt.$lte = end;
+    }
+  } else if (month && year) {
+    const start = new Date(parseInt(year), parseInt(month) - 1, 1);
+    const end = new Date(parseInt(year), parseInt(month), 0, 23, 59, 59, 999);
+    query.createdAt = { $gte: start, $lte: end };
+  } else if (year && !month) {
+    const start = new Date(parseInt(year), 0, 1);
+    const end = new Date(parseInt(year), 11, 31, 23, 59, 59, 999);
+    query.createdAt = { $gte: start, $lte: end };
   }
 
   let sortObj = { createdAt: -1 };

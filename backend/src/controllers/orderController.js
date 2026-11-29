@@ -88,8 +88,8 @@ export const requestReturn = async (req, res, next) => {
 // 6. Admin: Get All Orders (Search, Filter, Sort, Pagination)
 export const getAllOrdersAdmin = async (req, res, next) => {
   try {
-    const { page, limit, search, status, sort } = req.query;
-    const data = await getAdminOrdersService({ page, limit, search, status, sort });
+    const { page, limit, search, status, sort, dateFrom, dateTo, month, year } = req.query;
+    const data = await getAdminOrdersService({ page, limit, search, status, sort, dateFrom, dateTo, month, year });
     res.status(200).json({ success: true, ...data });
   } catch (error) {
     next(error);
