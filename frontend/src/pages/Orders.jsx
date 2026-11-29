@@ -46,7 +46,7 @@ const getStatusBadgeClass = (status) => {
 };
 
 const Orders = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -55,8 +55,8 @@ const Orders = () => {
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [activeTab, setActiveTab] = useState('all');
-
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       navigate('/login', { state: { from: '/orders' } });
       return;

@@ -42,9 +42,9 @@ const getStatusBadge = (status) => {
     case 'Cancelled':
       return 'bg-red-950/80 text-red-400 border-red-600/60';
     case 'Return Requested':
-      return 'bg-red-950/60 text-red-300 border-red-500/40';
-    case 'Return Approved':
       return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
+    case 'Return Approved':
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
     case 'Return in Transit':
       return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
     case 'Returned':

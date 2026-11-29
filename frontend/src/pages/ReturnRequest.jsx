@@ -46,9 +46,17 @@ const ReturnRequest = () => {
     const fetchOrder = async () => {
       try {
         setLoading(true);
-        const res = await api.get(`/orders/${id}`);
+           const res = await api.get(`/orders/${id}`);
         if (res.data.success) {
           setOrder(res.data.order);
+          // If the order already has a return in progress, show success view
+          const returnStatuses = [
+            'Return Requested', 'Return Approved', 'Return in Transit',
+            'Returned', 'Refund Processing', 'Refunded'
+          ];
+          if (returnStatuses.includes(res.data.order.orderStatus)) {
+            setSubmitted(true);
+          }
         }
       } catch {
         toast.error('Order not found');
