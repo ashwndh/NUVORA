@@ -37,9 +37,30 @@ const isReturnStatusDisabled = (currentStatus, targetStatus) => {
   if (currentStatus === 'Return Rejected') return targetStatus !== 'Return Rejected';
   if (currentStatus !== 'Return Requested' && targetStatus === 'Return Rejected') return true;
   if (RETURN_FLOW.includes(currentStatus) && RETURN_FLOW.includes(targetStatus)) {
-    return RETURN_FLOW.indexOf(targetStatus) < RETURN_FLOW.indexOf(currentStatus);
+    return RETURN_FLOW.indexOf(targetStatus) !== RETURN_FLOW.indexOf(currentStatus) + 1;
   }
-  return false;
+    return false;
+};
+
+const getStatusBadgeStyle = (status) => {
+  switch (status) {
+    case 'Return Requested':
+      return 'bg-red-950/60 text-red-300 border-red-500/40';
+    case 'Return Approved':
+      return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
+    case 'Return Rejected':
+      return 'bg-red-950/80 text-red-400 border-red-600/60';
+    case 'Return in Transit':
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
+    case 'Returned':
+      return 'bg-lime-950/60 text-lime-300 border-lime-500/40';
+    case 'Refund Processing':
+      return 'bg-teal-950/60 text-teal-300 border-teal-500/40';
+    case 'Refunded':
+      return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
+    default:
+      return 'bg-white/10 text-gray-300 border-white/20';
+  }
 };
 
 const AdminReturnDetails = () => {
@@ -376,16 +397,29 @@ const AdminReturnDetails = () => {
               <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white pb-3 border-b border-[#30463B]/40 flex items-center gap-2">
                 <Clock size={15} className="text-[#FFE9B0]" /> Return Timeline
               </h2>
-              <div className="space-y-4">
+                        <div className="relative">
                 {order.statusHistory
                   ?.slice()
                   .reverse()
-                  .map((entry, idx) => (
-                    <div key={idx} className="flex items-start gap-3 text-xs">
-                      <div className="w-2.5 h-2.5 rounded-full bg-[#FFE9B0] mt-1 shrink-0" />
-                      <div>
-                        <p className="font-semibold text-white">{entry.status}</p>
-                        {entry.note && <p className="text-[#D0C5AF]/70 mt-0.5">{entry.note}</p>}
+                  .map((entry, idx, arr) => (
+                    <div key={idx} className="flex items-start gap-3 text-xs relative">
+                      {/* Vertical connecting line */}
+                      {idx < arr.length - 1 && (
+                        <div className="absolute left-[4px] top-4 bottom-0 w-px bg-[#30463B]" />
+                      )}
+                      {/* Dot — gold for latest, green for past */}
+                      <div className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 z-10 ring-2 ${
+                        idx === 0
+                          ? 'bg-[#FFE9B0] ring-[#FFE9B0]/30'
+                          : 'bg-[#30463B] ring-[#30463B]/30'
+                      }`} />
+                      <div className="pb-5">
+                        <p className={`font-semibold ${idx === 0 ? 'text-[#FFE9B0]' : 'text-white'}`}>
+                          {entry.status}
+                        </p>
+                        {entry.note && (
+                          <p className="text-[#D0C5AF]/70 mt-0.5">{entry.note}</p>
+                        )}
                         <p className="text-[10px] text-[#D0C5AF]/50 mt-0.5">
                           {new Date(entry.updatedAt).toLocaleString('en-IN')}
                         </p>

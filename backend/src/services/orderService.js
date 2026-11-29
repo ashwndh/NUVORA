@@ -476,10 +476,10 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
   if (
     ORDER_FLOW.includes(prevStatus) &&
     ORDER_FLOW.includes(newStatus) &&
-    ORDER_FLOW.indexOf(newStatus) < ORDER_FLOW.indexOf(prevStatus)
+    ORDER_FLOW.indexOf(newStatus) !== ORDER_FLOW.indexOf(prevStatus) + 1
   ) {
     throw Object.assign(
-      new Error(`Cannot revert order status from ${prevStatus} back to ${newStatus}`),
+      new Error(`Can only move to the next step. Current: ${prevStatus}`),
       { statusCode: 400 }
     );
   }
@@ -489,10 +489,10 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
   if (
     RETURN_FLOW.includes(prevStatus) &&
     RETURN_FLOW.includes(newStatus) &&
-    RETURN_FLOW.indexOf(newStatus) < RETURN_FLOW.indexOf(prevStatus)
+    RETURN_FLOW.indexOf(newStatus) !== RETURN_FLOW.indexOf(prevStatus) + 1
   ) {
     throw Object.assign(
-      new Error(`Cannot revert return status from ${prevStatus} back to ${newStatus}`),
+      new Error(`Can only move to the next step. Current: ${prevStatus}`),
       { statusCode: 400 }
     );
   }

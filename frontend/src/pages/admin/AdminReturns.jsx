@@ -28,7 +28,7 @@ const isReturnStatusDisabled = (currentStatus, targetStatus) => {
   if (currentStatus === 'Return Rejected') return targetStatus !== 'Return Rejected';
   if (currentStatus !== 'Return Requested' && targetStatus === 'Return Rejected') return true;
   if (RETURN_FLOW.includes(currentStatus) && RETURN_FLOW.includes(targetStatus)) {
-    return RETURN_FLOW.indexOf(targetStatus) < RETURN_FLOW.indexOf(currentStatus);
+    return RETURN_FLOW.indexOf(targetStatus) !== RETURN_FLOW.indexOf(currentStatus) + 1;
   }
   return false;
 };
@@ -36,19 +36,19 @@ const isReturnStatusDisabled = (currentStatus, targetStatus) => {
 const getStatusBadgeStyle = (status) => {
   switch (status) {
     case 'Return Requested':
-      return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+      return 'bg-red-950/60 text-red-300 border-red-500/40';
     case 'Return Approved':
-      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+      return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
     case 'Return Rejected':
-      return 'bg-red-500/15 text-red-300 border-red-500/40';
+      return 'bg-red-950/80 text-red-400 border-red-600/60';
     case 'Return in Transit':
-      return 'bg-blue-500/15 text-blue-300 border-blue-500/40';
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
     case 'Returned':
-      return 'bg-teal-500/15 text-teal-300 border-teal-500/40';
+      return 'bg-lime-950/60 text-lime-300 border-lime-500/40';
     case 'Refund Processing':
-      return 'bg-purple-500/15 text-purple-300 border-purple-500/40';
+      return 'bg-teal-950/60 text-teal-300 border-teal-500/40';
     case 'Refunded':
-      return 'bg-green-500/20 text-green-300 border-green-500/40';
+      return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
     default:
       return 'bg-white/10 text-gray-300 border-white/20';
   }
@@ -256,8 +256,7 @@ const AdminReturns = () => {
                           value={ret.orderStatus}
                           disabled={updatingId === ret._id}
                           onChange={(e) => handleQuickStatusChange(ret._id, e.target.value)}
-                          className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none ${getStatusBadgeStyle(
-                            ret.orderStatus
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none w-[180px] ${getStatusBadgeStyle(                            ret.orderStatus
                           )}`}
                         >
                           {RETURN_STATUS_FILTERS.map((st) => {

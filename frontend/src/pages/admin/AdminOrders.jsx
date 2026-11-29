@@ -32,16 +32,29 @@ const STATUS_OPTIONS = [
 const getStatusBadge = (status) => {
   switch (status) {
     case 'Pending':
-      return 'bg-amber-950/60 text-amber-300 border-amber-500/40';
+      return 'bg-red-950/60 text-red-300 border-red-500/40';
     case 'Shipped':
+      return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
     case 'Out for Delivery':
-      return 'bg-sky-950/60 text-sky-300 border-sky-500/40';
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
     case 'Delivered':
-    case 'Refunded':
       return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
     case 'Cancelled':
-    case 'Return Rejected':
+      return 'bg-red-950/80 text-red-400 border-red-600/60';
+    case 'Return Requested':
       return 'bg-red-950/60 text-red-300 border-red-500/40';
+    case 'Return Approved':
+      return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
+    case 'Return in Transit':
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
+    case 'Returned':
+      return 'bg-lime-950/60 text-lime-300 border-lime-500/40';
+    case 'Refund Processing':
+      return 'bg-teal-950/60 text-teal-300 border-teal-500/40';
+    case 'Refunded':
+      return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
+    case 'Return Rejected':
+      return 'bg-red-950/80 text-red-400 border-red-600/60';
     default:
       return 'bg-[#FFE9B0]/15 text-[#FFE9B0] border-[#FFE9B0]/40';
   }
@@ -54,7 +67,7 @@ const isOrderStatusDisabled = (currentStatus, targetStatus) => {
   if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';
   if (currentStatus === 'Delivered') return targetStatus !== 'Delivered';
   if (ORDER_FLOW.includes(currentStatus) && ORDER_FLOW.includes(targetStatus)) {
-    return ORDER_FLOW.indexOf(targetStatus) < ORDER_FLOW.indexOf(currentStatus);
+    return ORDER_FLOW.indexOf(targetStatus) !== ORDER_FLOW.indexOf(currentStatus) + 1;
   }
   return false;
 };
@@ -281,8 +294,7 @@ const AdminOrders = () => {
                             value={order.orderStatus}
                             disabled={updatingId === order._id}
                             onChange={(e) => handleQuickStatusChange(order._id, e.target.value)}
-                            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none ${getStatusBadge(
-                              order.orderStatus
+                            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none w-[160px] ${getStatusBadge(                              order.orderStatus
                             )}`}
                           >
                            
@@ -311,10 +323,8 @@ const AdminOrders = () => {
                             
                           </select>
                         ) : (
-                          <span
-                            className={`inline-block text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadge(
-                              order.orderStatus
-                            )}`}
+                                                  <span
+                            className={`inline-block text-[11px] uppercase tracking-wider font-semibold px-2.5 py-1 rounded-sm border w-[160px] ${getStatusBadge(                            )}`}
                           >
                             {order.orderStatus}
                           </span>

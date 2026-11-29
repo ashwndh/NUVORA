@@ -25,11 +25,41 @@ const RETURN_FLOW = [
   'Refunded',
 ];
 
-const isOrderStatusDisabled = (currentStatus, targetStatus) => {
-  if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';
+const getStatusBadge = (status) => {
+  switch (status) {
+    case 'Pending':
+      return 'bg-red-950/60 text-red-300 border-red-500/40';
+    case 'Shipped':
+      return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
+    case 'Out for Delivery':
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
+    case 'Delivered':
+      return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
+    case 'Cancelled':
+      return 'bg-red-950/80 text-red-400 border-red-600/60';
+    case 'Return Requested':
+      return 'bg-red-950/60 text-red-300 border-red-500/40';
+    case 'Return Approved':
+      return 'bg-orange-950/60 text-orange-300 border-orange-500/40';
+    case 'Return in Transit':
+      return 'bg-yellow-950/60 text-yellow-300 border-yellow-500/40';
+    case 'Returned':
+      return 'bg-lime-950/60 text-lime-300 border-lime-500/40';
+    case 'Refund Processing':
+      return 'bg-teal-950/60 text-teal-300 border-teal-500/40';
+    case 'Refunded':
+      return 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40';
+    case 'Return Rejected':
+      return 'bg-red-950/80 text-red-400 border-red-600/60';
+    default:
+      return 'bg-[#FFE9B0]/15 text-[#FFE9B0] border-[#FFE9B0]/40';
+  }
+};
+
+const isOrderStatusDisabled = (currentStatus, targetStatus) => {  if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';
   if (currentStatus === 'Delivered') return targetStatus !== 'Delivered';
   if (ORDER_FLOW.includes(currentStatus) && ORDER_FLOW.includes(targetStatus)) {
-    return ORDER_FLOW.indexOf(targetStatus) < ORDER_FLOW.indexOf(currentStatus);
+    return ORDER_FLOW.indexOf(targetStatus) !== ORDER_FLOW.indexOf(currentStatus) + 1;
   }
   return false;
 };
@@ -38,7 +68,7 @@ const isReturnStatusDisabled = (currentStatus, targetStatus) => {
   if (currentStatus === 'Return Rejected') return targetStatus !== 'Return Rejected';
   if (currentStatus !== 'Return Requested' && targetStatus === 'Return Rejected') return true;
   if (RETURN_FLOW.includes(currentStatus) && RETURN_FLOW.includes(targetStatus)) {
-    return RETURN_FLOW.indexOf(targetStatus) < RETURN_FLOW.indexOf(currentStatus);
+    return RETURN_FLOW.indexOf(targetStatus) !== RETURN_FLOW.indexOf(currentStatus) + 1;
   }
   return false;
 };
@@ -153,7 +183,7 @@ const AdminOrderDetails = () => {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-mono font-bold text-[#FFE9B0]">{order.orderId}</h1>
-              <span className="text-[10px] uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-[#FFE9B0]/15 text-[#FFE9B0] border border-[#FFE9B0]/40">
+                            <span className={`text-[10px] uppercase tracking-wider font-bold px-3 py-1 rounded-full border ${getStatusBadge(order.orderStatus)}`}>
                 {order.orderStatus}
               </span>
             </div>
@@ -314,17 +344,32 @@ const AdminOrderDetails = () => {
               </form>
 
             )}
-
             {/* Items */}
             <div className="luxury-panel p-6 space-y-4">
-              <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white pb-3 border-b border-[#30463B]/40">
-                Ordered Items ({order.items?.length})
-              </h2>
+              <div className="flex items-center justify-between pb-3 border-b border-[#30463B]/40">
+                <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white">
+                  Ordered Items ({order.items?.length})
+                </h2>
+                <div className="flex gap-2 text-[10px]">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 border border-emerald-500/30">
+                    Active: {order.items?.filter(i => i.itemStatus === 'Active').length}
+                  </span>
+                  {order.items?.some(i => i.itemStatus === 'Cancelled') && (
+                    <span className="px-2 py-0.5 rounded-full bg-red-900/40 text-red-300 border border-red-500/30">
+                      Cancelled: {order.items?.filter(i => i.itemStatus === 'Cancelled').length}
+                    </span>
+                  )}
+                </div>
+              </div>
               <div className="space-y-3">
                 {order.items?.map((item) => (
                   <div
                     key={item._id}
-                    className="flex items-center justify-between gap-4 p-3.5 rounded-sm bg-[#121212] border border-[#30463B]/40"
+                    className={`flex items-center justify-between gap-4 p-3.5 rounded-sm border ${
+                      item.itemStatus === 'Cancelled'
+                        ? 'bg-red-950/20 border-red-500/30 opacity-80'
+                        : 'bg-[#121212] border-[#30463B]/40'
+                    }`}
                   >
                     <div className="flex items-center gap-3.5">
                       <div className="w-14 h-14 rounded-sm bg-black overflow-hidden shrink-0">
@@ -343,10 +388,21 @@ const AdminOrderDetails = () => {
                           {item.color ? `${item.color} • ` : ''}Qty: {item.quantity} • ₹
                           {item.price?.toLocaleString('en-IN')}
                         </p>
-                        {item.itemStatus !== 'Active' && (
-                          <span className="inline-block mt-1 text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-500/40">
-                            {item.itemStatus}
-                          </span>
+                                             {item.itemStatus !== 'Active' && (
+                          <div className="mt-1 space-y-0.5">
+                            <span className={`inline-block text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
+                              item.itemStatus === 'Cancelled'
+                                ? 'bg-red-950/60 text-red-300 border-red-500/40'
+                                : 'bg-amber-950/60 text-amber-300 border-amber-500/40'
+                            }`}>
+                              {item.itemStatus}
+                            </span>
+                            {item.itemStatus === 'Cancelled' && item.cancelReason && (
+                              <p className="text-[10px] text-red-300/80 italic">
+                                Reason: {item.cancelReason}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
