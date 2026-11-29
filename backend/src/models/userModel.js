@@ -56,6 +56,20 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    walletBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    walletTransactions: [
+      {
+        amount: { type: Number, required: true },
+        type: { type: String, enum: ['credit', 'debit'], required: true },
+        description: { type: String, default: '' },
+        orderId: { type: String, default: '' },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     addresses: [addressSchema],
   },
   {

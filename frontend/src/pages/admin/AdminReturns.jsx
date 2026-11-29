@@ -15,6 +15,24 @@ const RETURN_STATUS_FILTERS = [
   'Refunded',
 ];
 
+const RETURN_FLOW = [
+  'Return Requested',
+  'Return Approved',
+  'Return in Transit',
+  'Returned',
+  'Refund Processing',
+  'Refunded',
+];
+
+const isReturnStatusDisabled = (currentStatus, targetStatus) => {
+  if (currentStatus === 'Return Rejected') return targetStatus !== 'Return Rejected';
+  if (currentStatus !== 'Return Requested' && targetStatus === 'Return Rejected') return true;
+  if (RETURN_FLOW.includes(currentStatus) && RETURN_FLOW.includes(targetStatus)) {
+    return RETURN_FLOW.indexOf(targetStatus) < RETURN_FLOW.indexOf(currentStatus);
+  }
+  return false;
+};
+
 const getStatusBadgeStyle = (status) => {
   switch (status) {
     case 'Return Requested':
@@ -42,8 +60,39 @@ const AdminReturns = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('returns_only');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+   const [totalPages, setTotalPages] = useState(1);
   const [totalReturns, setTotalReturns] = useState(0);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [rejectModal, setRejectModal] = useState({ open: false, id: null, reason: '' });
+
+  const updateStatusApi = async (returnId, newStatus, adminNote = '') => {
+    setUpdatingId(returnId);
+    try {
+      const res = await api.patch(`/admin/orders/${returnId}/status`, {
+        status: newStatus,
+        adminNote: adminNote.trim(),
+      });
+      if (res.data.success) {
+        toast.success(`Return status updated to ${newStatus}`);
+        setReturns((prev) =>
+          prev.map((r) => (r._id === returnId ? { ...r, orderStatus: newStatus } : r))
+        );
+        setRejectModal({ open: false, id: null, reason: '' });
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update status');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleQuickStatusChange = (returnId, newStatus) => {
+    if (newStatus === 'Return Rejected') {
+      setRejectModal({ open: true, id: returnId, reason: '' });
+      return;
+    }
+    updateStatusApi(returnId, newStatus);
+  };
 
   const fetchReturns = async () => {
     try {
@@ -202,14 +251,38 @@ const AdminReturns = () => {
                       <td className="py-3.5 px-4 font-semibold text-white whitespace-nowrap">
                         ₹{ret.totalAmount?.toLocaleString('en-IN')}
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`text-[10px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full border ${getStatusBadgeStyle(
+                                 <td className="py-3.5 px-4 whitespace-nowrap">
+                        <select
+                          value={ret.orderStatus}
+                          disabled={updatingId === ret._id}
+                          onChange={(e) => handleQuickStatusChange(ret._id, e.target.value)}
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none ${getStatusBadgeStyle(
                             ret.orderStatus
                           )}`}
                         >
-                          {ret.orderStatus}
-                        </span>
+                          {RETURN_STATUS_FILTERS.map((st) => {
+                            const isDisabled = isReturnStatusDisabled(ret.orderStatus, st);
+                            return (
+                              <option
+                                key={st}
+                                value={st}
+                                disabled={isDisabled}
+                                title={
+                                  isDisabled
+                                    ? `Cannot revert from ${ret.orderStatus} to ${st}`
+                                    : ''
+                                }
+                                className={
+                                  isDisabled
+                                    ? 'bg-[#161616] text-gray-600'
+                                    : 'bg-[#161616] text-white'
+                                }
+                              >
+                                {st} {isDisabled ? '(Locked)' : ''}
+                              </option>
+                            );
+                          })}
+                        </select>
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <Link
@@ -253,10 +326,51 @@ const AdminReturns = () => {
               </div>
             </div>
           )}
-        </div>
+              </div>
       </div>
+
+      {/* Rejection Reason Modal */}
+      {rejectModal.open && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-md w-full space-y-4">
+            <h3 className="luxury-modal-title">Reject Return Request</h3>
+            <p className="text-xs text-[#D0C5AF]/75">
+              Please provide a mandatory reason for rejecting this return (min 5 characters).
+            </p>
+            <textarea
+              rows={3}
+              value={rejectModal.reason}
+              onChange={(e) => setRejectModal((prev) => ({ ...prev, reason: e.target.value }))}
+              placeholder="Enter rejection reason..."
+              className="luxury-input-sm w-full resize-none"
+            />
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setRejectModal({ open: false, id: null, reason: '' })}
+                className="luxury-btn-outline cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === rejectModal.id}
+                onClick={() => {
+                  if (!rejectModal.reason.trim() || rejectModal.reason.trim().length < 5) {
+                    toast.error('Rejection reason must be at least 5 characters');
+                    return;
+                  }
+                  updateStatusApi(rejectModal.id, 'Return Rejected', rejectModal.reason);
+                }}
+                className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-sm bg-red-600/80 hover:bg-red-600 text-white border border-red-500/40 cursor-pointer"
+              >
+                {updatingId === rejectModal.id ? 'Saving...' : 'Confirm Reject'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 };
-
 export default AdminReturns;

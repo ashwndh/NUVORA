@@ -68,8 +68,17 @@ const calculateTotals = (items) => {
   return { subtotal, discount, tax, shippingCharge, totalAmount };
 };
 
+
+const AVAILABLE_COUPONS = [
+  { code: 'WELCOME10', type: 'percentage', value: 10, minOrder: 0, maxDiscount: 5000 },
+  { code: 'ELITE15', type: 'percentage', value: 15, minOrder: 25000, maxDiscount: 10000 },
+  { code: 'LUXURY20', type: 'percentage', value: 20, minOrder: 50000, maxDiscount: 15000 },
+  { code: 'NUVORA500', type: 'flat', value: 500, minOrder: 5000 },
+  { code: 'FLAT2000', type: 'flat', value: 2000, minOrder: 15000 },
+];
+
 // 1. Place Order (COD)
-export const placeOrderService = async (userId, addressId, paymentMethod = 'COD') => {
+export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '') => {
   const user = await User.findById(userId);
   if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
 
@@ -179,6 +188,33 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
   }
 
   const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems);
+
+  let appliedCouponCode = '';
+  let couponDiscount = 0;
+
+  if (couponCode && couponCode.trim() !== '') {
+    const found = AVAILABLE_COUPONS.find(
+      (c) => c.code === couponCode.trim().toUpperCase()
+    );
+    if (!found) {
+      throw Object.assign(new Error('Invalid coupon code'), { statusCode: 400 });
+    }
+    if (subtotal < found.minOrder) {
+      throw Object.assign(
+        new Error(`Minimum order of ₹${found.minOrder.toLocaleString('en-IN')} required for ${found.code}`),
+        { statusCode: 400 }
+      );
+    }
+    appliedCouponCode = found.code;
+    if (found.type === 'percentage') {
+      const raw = Math.round((subtotal * found.value) / 100);
+      couponDiscount = found.maxDiscount ? Math.min(raw, found.maxDiscount) : raw;
+    } else {
+      couponDiscount = Math.min(found.value, subtotal);
+    }
+  }
+
+  const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
   const orderId = await generateOrderId();
 
   const order = await Order.create({
@@ -197,9 +233,11 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     paymentStatus: 'Pending',
     subtotal,
     discount,
+    couponCode: appliedCouponCode,
+    couponDiscount,
     tax,
     shippingCharge,
-    totalAmount,
+    totalAmount: finalTotalAmount,
     orderStatus: 'Pending',
     statusHistory: [{ status: 'Pending', note: 'Order placed via Cash on Delivery' }],
   });
@@ -498,10 +536,22 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     order.deliveredAt = new Date();
     order.paymentStatus = 'Paid';
   }
-  if (newStatus === 'Refunded') {
+  if (newStatus === 'Refunded' && prevStatus !== 'Refunded') {
+    order.paymentStatus = 'Refunded';
+    const orderUser = await User.findById(order.user);
+    if (orderUser) {
+      orderUser.walletBalance = (orderUser.walletBalance || 0) + order.totalAmount;
+      orderUser.walletTransactions.push({
+        amount: order.totalAmount,
+        type: 'credit',
+        description: `Refund for returned Order #${order.orderId}`,
+        orderId: order.orderId,
+      });
+      await orderUser.save();
+    }
+  } else if (newStatus === 'Refunded') {
     order.paymentStatus = 'Refunded';
   }
-
   order.orderStatus = newStatus;
   order.statusHistory.push({
     status: newStatus,

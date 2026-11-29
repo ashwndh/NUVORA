@@ -13,12 +13,60 @@ import {
   Watch,
   Lock,
   Loader2,
+  Ticket,
+  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { useAuth } from '../context/AuthContext';
+
+const AVAILABLE_COUPONS = [
+  {
+    code: 'WELCOME10',
+    type: 'percentage',
+    value: 10,
+    minOrder: 0,
+    maxDiscount: 5000,
+    title: '10% OFF on your order',
+    subtitle: 'Up to ₹5,000 instant savings',
+  },
+  {
+    code: 'ELITE15',
+    type: 'percentage',
+    value: 15,
+    minOrder: 25000,
+    maxDiscount: 10000,
+    title: '15% OFF on orders above ₹25,000',
+    subtitle: 'Up to ₹10,000 savings on luxury timepieces',
+  },
+  {
+    code: 'LUXURY20',
+    type: 'percentage',
+    value: 20,
+    minOrder: 50000,
+    maxDiscount: 15000,
+    title: '20% OFF on orders above ₹50,000',
+    subtitle: 'Up to ₹15,000 savings on flagship pieces',
+  },
+  {
+    code: 'NUVORA500',
+    type: 'flat',
+    value: 500,
+    minOrder: 5000,
+    title: 'Flat ₹500 OFF',
+    subtitle: 'Minimum order ₹5,000 (Non-% Flat Discount)',
+  },
+  {
+    code: 'FLAT2000',
+    type: 'flat',
+    value: 2000,
+    minOrder: 15000,
+    title: 'Flat ₹2,000 OFF',
+    subtitle: 'Minimum order ₹15,000 (Non-% Flat Discount)',
+  },
+];
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -45,8 +93,13 @@ const Checkout = () => {
     pincode: '',
     isDefault: false,
   });
-  const [addressErrors, setAddressErrors] = useState({});
+   const [addressErrors, setAddressErrors] = useState({});
   const [verifiedPostal, setVerifiedPostal] = useState(null);
+
+  // Coupon States
+  const [showCouponModal, setShowCouponModal] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
   // Redirect if not logged in
   useEffect(() => {
     if (!user) {
@@ -87,7 +140,38 @@ const Checkout = () => {
 
   const taxAmount = Math.round(subtotal * 0.18);
   const shippingCharge = subtotal > 2999 ? 0 : 150;
-  const finalTotal = subtotal + taxAmount + shippingCharge;
+
+  const couponDiscount = appliedCoupon
+    ? appliedCoupon.type === 'percentage'
+      ? Math.min(
+          Math.round((subtotal * appliedCoupon.value) / 100),
+          appliedCoupon.maxDiscount || Infinity
+        )
+      : Math.min(appliedCoupon.value, subtotal)
+    : 0;
+
+  const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
+
+  const handleApplyCouponCode = (codeToApply) => {
+    const clean = (codeToApply || '').trim().toUpperCase();
+    if (!clean) {
+      toast.error('Please enter a coupon code');
+      return;
+    }
+    const found = AVAILABLE_COUPONS.find((c) => c.code === clean);
+    if (!found) {
+      toast.error('Invalid coupon code');
+      return;
+    }
+    if (subtotal < found.minOrder) {
+      toast.error(`Minimum order of ₹${found.minOrder.toLocaleString('en-IN')} required for ${found.code}`);
+      return;
+    }
+    setAppliedCoupon(found);
+    setCouponInput('');
+    setShowCouponModal(false);
+    toast.success(`Coupon ${found.code} applied!`);
+  };
 
   // Address Modal Handlers
   const handleOpenAddAddress = () => {
@@ -240,10 +324,10 @@ const Checkout = () => {
         navigate('/cart');
         return;
       }
-
       const res = await api.post('/orders', {
         addressId: selectedAddressId,
         paymentMethod: 'COD',
+        couponCode: appliedCoupon?.code || '',
       });
 
       if (res.data.success) {
@@ -504,10 +588,52 @@ const Checkout = () => {
                     <span className="text-white">₹{shippingCharge}</span>
                   )}
                 </div>
-                {shippingCharge > 0 && (
+                             {shippingCharge > 0 && (
                   <p className="text-[10px] text-[#D0C5AF]/60 italic">
                     Free insured shipping on orders above ₹2,999
                   </p>
+                )}
+
+                {appliedCoupon && couponDiscount > 0 && (
+                  <div className="flex justify-between items-center text-emerald-400 pt-1">
+                    <span className="flex items-center gap-1.5">
+                      <Ticket size={13} />
+                      <span>Coupon ({appliedCoupon.code})</span>
+                    </span>
+                    <span>- ₹{couponDiscount.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Add / Remove Coupon Trigger (Figma Style) */}
+              <div className="pt-2">
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between px-3 py-2 rounded-sm bg-emerald-950/30 border border-emerald-500/30 text-xs">
+                    <div className="flex items-center gap-2 text-emerald-300">
+                      <Ticket size={14} />
+                      <span className="font-mono font-semibold">{appliedCoupon.code}</span>
+                      <span className="text-[11px] text-emerald-400/80">Applied</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        toast.success('Coupon removed');
+                      }}
+                      className="text-red-400 hover:text-red-300 text-[11px] uppercase tracking-wider font-semibold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowCouponModal(true)}
+                    className="w-full py-2.5 px-4 rounded-sm border border-[#FFE9B0]/40 bg-[#141E19] hover:bg-[#1B2B24] text-[#FFE9B0] text-xs font-semibold uppercase tracking-widest flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Ticket size={14} />
+                    <span>Add Coupon</span>
+                  </button>
                 )}
               </div>
 
@@ -673,11 +799,109 @@ const Checkout = () => {
                 </button>
               </div>
             </form>
+                 </div>
+        </div>
+      )}
+
+      {/* APPLY COUPON MODAL (Figma Design: % & Non-% Flat Discounts) */}
+      {showCouponModal && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-md w-full space-y-5">
+            <div className="flex items-start justify-between border-b border-[#30463B]/50 pb-4">
+              <div>
+                <h3 className="text-lg font-heading font-semibold uppercase tracking-[0.15em] text-[#FFE9B0]">
+                  Apply Coupon
+                </h3>
+                <p className="text-[11px] text-[#D0C5AF]/70 mt-1">
+                  Enter a valid coupon code to receive your discount
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCouponModal(false)}
+                className="text-[#D0C5AF]/60 hover:text-white cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Manual Code Input */}
+            <div>
+              <label className="luxury-label-sm">Coupon Code</label>
+              <div className="flex gap-2 mt-1">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="ENTER CODE"
+                  className="luxury-input-sm flex-1 font-mono uppercase tracking-wider"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplyCouponCode(couponInput)}
+                  className="luxury-btn-gold !px-5 text-xs uppercase tracking-wider cursor-pointer"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+
+            {/* Available Offers (% and Flat Non-% Discounts) */}
+            <div className="space-y-3">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-[#D0C5AF]/60 font-semibold">
+                Available Offers
+              </p>
+
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {AVAILABLE_COUPONS.map((coupon) => {
+                  const eligible = subtotal >= coupon.minOrder;
+                  return (
+                    <div
+                      key={coupon.code}
+                      className={`p-3.5 rounded-sm border flex items-center justify-between gap-3 transition-colors ${
+                        eligible
+                          ? 'bg-[#121C18] border-[#30463B]/70 hover:border-[#FFE9B0]/40'
+                          : 'bg-[#101613] border-[#30463B]/30 opacity-60'
+                      }`}
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-[#FFE9B0] tracking-wider">
+                            {coupon.code}
+                          </span>
+                          <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#FFE9B0]/10 text-[#FFE9B0] border border-[#FFE9B0]/30">
+                            {coupon.type === 'percentage' ? '% Discount' : 'Flat ₹ Off'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-white font-medium">{coupon.title}</p>
+                        <p className="text-[10px] text-[#D0C5AF]/60">{coupon.subtitle}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!eligible}
+                        onClick={() => handleApplyCouponCode(coupon.code)}
+                        className={`px-3 py-1.5 rounded-sm text-[10px] font-semibold uppercase tracking-wider border transition-colors shrink-0 ${
+                          eligible
+                            ? 'border-[#FFE9B0]/50 text-[#FFE9B0] hover:bg-[#FFE9B0] hover:text-[#0B1713] cursor-pointer'
+                            : 'border-gray-700 text-gray-500 cursor-not-allowed'
+                        }`}
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="text-[10px] text-center text-[#D0C5AF]/50 pt-2 border-t border-[#30463B]/40">
+              Only one coupon can be applied per order
+            </p>
           </div>
         </div>
       )}
     </div>
   );
 };
-
 export default Checkout;

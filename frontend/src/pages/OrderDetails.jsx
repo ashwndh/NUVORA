@@ -230,13 +230,9 @@ const handleConfirmCancel = async (e) => {
             )}
 
             {order.orderStatus === 'Delivered' && (
-              <button
+                           <button
                 type="button"
-                onClick={() => {
-                  setReturnReason('');
-                  setReturnError('');
-                  setShowReturnModal(true);
-                }}
+                onClick={() => navigate(`/orders/${order._id}/return`)}
                 className="luxury-btn-gold !py-2.5 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw size={14} /> Request Return
@@ -663,8 +659,36 @@ const handleConfirmCancel = async (e) => {
             <p className="text-xs text-[#D0C5AF]/70 mb-4">
               Please state the reason for returning this order. Our concierge team will review your request.
             </p>
-            <form onSubmit={handleConfirmReturn} className="space-y-4">
+                      <form onSubmit={handleConfirmReturn} className="space-y-4">
               <div>
+                <label className="luxury-label-sm mb-2 block">Quick Select Reason</label>
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {[
+                    'Product Damaged',
+                    'Wrong Product Delivered',
+                    'Defective / Not Working',
+                    'Product Not as Expected',
+                    'Wrong Size / Fit',
+                    'Changed Mind',
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setReturnReason(preset);
+                        if (returnError) setReturnError('');
+                      }}
+                      className={`px-2.5 py-1 rounded-sm text-[11px] border transition-colors cursor-pointer ${
+                        returnReason === preset
+                          ? 'bg-[#FFE9B0]/15 text-[#FFE9B0] border-[#FFE9B0]'
+                          : 'bg-[#121C18] text-[#D0C5AF]/80 border-[#30463B]/60 hover:border-[#FFE9B0]/40'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
                 <label className="luxury-label-sm">Return Reason *</label>
                 <textarea
                   rows="3"
@@ -673,7 +697,7 @@ const handleConfirmCancel = async (e) => {
                     setReturnReason(e.target.value);
                     if (returnError) setReturnError('');
                   }}
-                  placeholder="Describe the issue (minimum 5 characters)..."
+                  placeholder="Select a reason above or describe the issue (min 5 chars)..."
                   className={`luxury-input-sm w-full ${returnError ? 'luxury-input-error' : ''}`}
                 />
                 {returnError && <p className="luxury-error-text mt-1">{returnError}</p>}
