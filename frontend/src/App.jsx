@@ -27,7 +27,8 @@ import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminOrderDetails from './pages/admin/AdminOrderDetails';
-
+import AdminReturns from './pages/admin/AdminReturns';
+import AdminReturnDetails from './pages/admin/AdminReturnDetails';
 
 function App() {
   return (
@@ -97,6 +98,8 @@ function App() {
             <Route path="/admin/products/edit/:id" element={<AdminRoute><EditProduct /></AdminRoute>} />
             <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
             <Route path="/admin/orders/:id" element={<AdminRoute><AdminOrderDetails /></AdminRoute>} />
+            <Route path="/admin/returns" element={<AdminRoute><AdminReturns /></AdminRoute>} />
+            <Route path="/admin/returns/:id" element={<AdminRoute><AdminReturnDetails /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>

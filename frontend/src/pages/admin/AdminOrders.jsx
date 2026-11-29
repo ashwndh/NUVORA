@@ -47,9 +47,22 @@ const getStatusBadge = (status) => {
   }
 };
 
+const ORDER_STATUSES = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const ORDER_FLOW = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered'];
+
+const isOrderStatusDisabled = (currentStatus, targetStatus) => {
+  if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';
+  if (currentStatus === 'Delivered') return targetStatus !== 'Delivered';
+  if (ORDER_FLOW.includes(currentStatus) && ORDER_FLOW.includes(targetStatus)) {
+    return ORDER_FLOW.indexOf(targetStatus) < ORDER_FLOW.indexOf(currentStatus);
+  }
+  return false;
+};
+
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
@@ -93,13 +106,35 @@ const AdminOrders = () => {
     setActiveSearch(searchInput.trim());
   };
 
-  const handleClearFilters = () => {
+
+    const handleClearFilters = () => {
     setSearchInput('');
     setActiveSearch('');
     setStatusFilter('all');
     setSortBy('newest');
     setPage(1);
   };
+
+  const handleQuickStatusChange = async (orderId, newStatus) => {
+    setUpdatingId(orderId);
+    try {
+      const res = await api.patch(`/admin/orders/${orderId}/status`, {
+        status: newStatus,
+      });
+      if (res.data.success) {
+        toast.success(`Status updated to ${newStatus}`);
+        setOrders((prev) =>
+          prev.map((o) => (o._id === orderId ? { ...o, orderStatus: newStatus } : o))
+        );
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update status');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  
 
   return (
     <AdminLayout>
@@ -239,15 +274,53 @@ const AdminOrders = () => {
                       <td className="py-4 px-5 font-mono font-semibold text-white">
                         ₹{order.totalAmount?.toLocaleString('en-IN')}
                       </td>
-                      <td className="py-4 px-5">
-                        <span
-                          className={`inline-block text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadge(
-                            order.orderStatus
-                          )}`}
-                        >
-                          {order.orderStatus}
-                        </span>
+                     
+                                           <td className="py-4 px-5">
+                        {ORDER_STATUSES.includes(order.orderStatus) ? (
+                          <select
+                            value={order.orderStatus}
+                            disabled={updatingId === order._id}
+                            onChange={(e) => handleQuickStatusChange(order._id, e.target.value)}
+                            className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm border bg-[#141C18] cursor-pointer focus:outline-none ${getStatusBadge(
+                              order.orderStatus
+                            )}`}
+                          >
+                           
+                                                       {ORDER_STATUSES.map((st) => {
+                              const isDisabled = isOrderStatusDisabled(order.orderStatus, st);
+                              return (
+                                <option
+                                  key={st}
+                                  value={st}
+                                  disabled={isDisabled}
+                                  title={
+                                    isDisabled
+                                      ? `Cannot revert from ${order.orderStatus} to ${st}`
+                                      : ''
+                                  }
+                                  className={
+                                    isDisabled
+                                      ? 'bg-[#161616] text-gray-600'
+                                      : 'bg-[#161616] text-white'
+                                  }
+                                >
+                                  {st} {isDisabled ? '(Locked)' : ''}
+                                </option>
+                              );
+                            })}
+                            
+                          </select>
+                        ) : (
+                          <span
+                            className={`inline-block text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadge(
+                              order.orderStatus
+                            )}`}
+                          >
+                            {order.orderStatus}
+                          </span>
+                        )}
                       </td>
+
                       <td className="py-4 px-5 text-right">
                         <Link
                           to={`/admin/orders/${order._id}`}

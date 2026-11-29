@@ -341,8 +341,19 @@ const Cart = () => {
                 <button
                   type="button"
                   disabled={hasOutOfStock || hasUnlisted || items.length === 0}
-                  onClick={() => navigate('/checkout')}
-                  className={`w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-md ${
+                  onClick={async () => {
+                    try {
+                      const latestCart = await dispatch(fetchCart()).unwrap();
+                      if (latestCart.hasOutOfStock || latestCart.hasUnlisted) {
+                        toast.error('Some items in your bag are out of stock or exceed available quantity.');
+                        return;
+                      }
+                      navigate('/checkout');
+                    } catch {
+                      toast.error('Unable to verify stock. Please try again.');
+                    }
+                  }}
+                   className={`w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-md ${
                     hasOutOfStock || hasUnlisted || items.length === 0
                       ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700 opacity-60'
                       : 'luxury-btn-primary cursor-pointer'

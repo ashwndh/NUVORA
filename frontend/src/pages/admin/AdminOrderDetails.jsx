@@ -5,12 +5,9 @@ import toast from 'react-hot-toast';
 import AdminLayout from './AdminLayout';
 import api from '../../api/axios';
 
-const ALL_STATUSES = [
-  'Pending',
-  'Shipped',
-  'Out for Delivery',
-  'Delivered',
-  'Cancelled',
+const ORDER_STATUSES = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
+const ORDER_FLOW = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered'];
+const RETURN_STATUSES = [
   'Return Requested',
   'Return Approved',
   'Return Rejected',
@@ -19,6 +16,32 @@ const ALL_STATUSES = [
   'Refund Processing',
   'Refunded',
 ];
+const RETURN_FLOW = [
+  'Return Requested',
+  'Return Approved',
+  'Return in Transit',
+  'Returned',
+  'Refund Processing',
+  'Refunded',
+];
+
+const isOrderStatusDisabled = (currentStatus, targetStatus) => {
+  if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';
+  if (currentStatus === 'Delivered') return targetStatus !== 'Delivered';
+  if (ORDER_FLOW.includes(currentStatus) && ORDER_FLOW.includes(targetStatus)) {
+    return ORDER_FLOW.indexOf(targetStatus) < ORDER_FLOW.indexOf(currentStatus);
+  }
+  return false;
+};
+
+const isReturnStatusDisabled = (currentStatus, targetStatus) => {
+  if (currentStatus === 'Return Rejected') return targetStatus !== 'Return Rejected';
+  if (currentStatus !== 'Return Requested' && targetStatus === 'Return Rejected') return true;
+  if (RETURN_FLOW.includes(currentStatus) && RETURN_FLOW.includes(targetStatus)) {
+    return RETURN_FLOW.indexOf(targetStatus) < RETURN_FLOW.indexOf(currentStatus);
+  }
+  return false;
+};
 
 const AdminOrderDetails = () => {
   const { id } = useParams();
@@ -26,8 +49,10 @@ const AdminOrderDetails = () => {
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [selectedStatus, setSelectedStatus] = useState('');
+  const [selectedOrderStatus, setSelectedOrderStatus] = useState('Pending');
+  const [selectedReturnStatus, setSelectedReturnStatus] = useState('Return Requested');
   const [adminNote, setAdminNote] = useState('');
+  const [returnNote, setReturnNote] = useState('');
   const [updating, setUpdating] = useState(false);
 
   const fetchOrder = async () => {
@@ -35,8 +60,16 @@ const AdminOrderDetails = () => {
       setLoading(true);
       const res = await api.get(`/admin/orders/${id}`);
       if (res.data.success) {
-        setOrder(res.data.order);
-        setSelectedStatus(res.data.order.orderStatus);
+        const fetched = res.data.order;
+        setOrder(fetched);
+        if (ORDER_STATUSES.includes(fetched.orderStatus)) {
+          setSelectedOrderStatus(fetched.orderStatus);
+        } else {
+          setSelectedOrderStatus('Delivered');
+        }
+        if (RETURN_STATUSES.includes(fetched.orderStatus)) {
+          setSelectedReturnStatus(fetched.orderStatus);
+        }
       }
     } catch {
       toast.error('Order not found');
@@ -50,17 +83,12 @@ const AdminOrderDetails = () => {
     fetchOrder();
   }, [id]);
 
-  const handleUpdateStatus = async (e) => {
+  const handleUpdateOrderStatus = async (e) => {
     e.preventDefault();
-    if (selectedStatus === 'Return Rejected' && (!adminNote.trim() || adminNote.trim().length < 5)) {
-      toast.error('A mandatory reason note (min 5 chars) is required when rejecting a return');
-      return;
-    }
-
     setUpdating(true);
     try {
       const res = await api.patch(`/admin/orders/${id}/status`, {
-        status: selectedStatus,
+        status: selectedOrderStatus,
         adminNote: adminNote.trim(),
       });
       if (res.data.success) {
@@ -69,7 +97,32 @@ const AdminOrderDetails = () => {
         setAdminNote('');
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update status');
+      toast.error(error.response?.data?.message || 'Failed to update order status');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleUpdateReturnStatus = async (e) => {
+    e.preventDefault();
+    if (selectedReturnStatus === 'Return Rejected' && (!returnNote.trim() || returnNote.trim().length < 5)) {
+      toast.error('A mandatory reason note (min 5 chars) is required when rejecting a return');
+      return;
+    }
+
+    setUpdating(true);
+    try {
+      const res = await api.patch(`/admin/orders/${id}/status`, {
+        status: selectedReturnStatus,
+        adminNote: returnNote.trim(),
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setOrder(res.data.order);
+        setReturnNote('');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update return status');
     } finally {
       setUpdating(false);
     }
@@ -131,25 +184,41 @@ const AdminOrderDetails = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT: Status Update + Ordered Items */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Change Order Status Form */}
-            <form onSubmit={handleUpdateStatus} className="luxury-panel p-6 space-y-4">
+
+
+                       {/* 1. Order Status Form (Normal Order Lifecycle Only) */}
+            <form onSubmit={handleUpdateOrderStatus} className="luxury-panel p-6 space-y-4">
               <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-[#FFE9B0] pb-3 border-b border-[#30463B]/40">
-                Update Order / Return Status
+                Update Order Status
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="luxury-label-sm">Order Status</label>
                   <select
-                    value={selectedStatus}
-                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    value={selectedOrderStatus}
+                    onChange={(e) => setSelectedOrderStatus(e.target.value)}
                     className="luxury-input-sm w-full"
                   >
-                    {ALL_STATUSES.map((st) => (
-                      <option key={st} value={st} className="bg-[#161616]">
-                        {st}
-                      </option>
-                    ))}
+                   
+                                       {ORDER_STATUSES.map((st) => {
+                      const isDisabled = isOrderStatusDisabled(order.orderStatus, st);
+                      return (
+                        <option
+                          key={st}
+                          value={st}
+                          disabled={isDisabled}
+                          title={
+                            isDisabled
+                              ? `Cannot revert from ${order.orderStatus} to ${st}`
+                              : ''
+                          }
+                          className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
+                        >
+                          {st} {isDisabled ? '(Locked)' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -160,34 +229,91 @@ const AdminOrderDetails = () => {
                     className="luxury-btn-gold w-full py-2.5 text-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 size={14} />
-                    <span>{updating ? 'Updating...' : 'Save Status'}</span>
+                    <span>{updating ? 'Updating...' : 'Save Order Status'}</span>
                   </button>
                 </div>
               </div>
 
-              <div>
-                <label className="luxury-label-sm">
-                  {selectedStatus === 'Return Rejected'
-                    ? 'Rejection Reason Note (Mandatory) *'
-                    : 'Status Note (Optional)'}
-                </label>
-                <input
-                  type="text"
-                  value={adminNote}
-                  onChange={(e) => setAdminNote(e.target.value)}
-                  placeholder={
-                    selectedStatus === 'Return Rejected'
-                      ? 'Enter mandatory reason for rejecting this return...'
-                      : 'Optional note for status history...'
-                  }
-                  className={`luxury-input-sm w-full ${
-                    selectedStatus === 'Return Rejected' && !adminNote.trim()
-                      ? 'border-amber-500/60'
-                      : ''
-                  }`}
-                />
-              </div>
+           
             </form>
+
+            {/* 2. Return Status Form (ONLY shown when user has requested a return) */}
+            {(Boolean(order.returnReason) || RETURN_STATUSES.includes(order.orderStatus)) && (
+              <form onSubmit={handleUpdateReturnStatus} className="luxury-panel p-6 space-y-4 border-amber-500/30">
+                <div className="flex items-center justify-between pb-3 border-b border-[#30463B]/40">
+                  <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-amber-300">
+                    Update Return Status
+                  </h2>
+                  <Link
+                    to={`/admin/returns/${order._id}`}
+                    className="text-[11px] uppercase tracking-wider text-[#FFE9B0] hover:underline"
+                  >
+                    Open Return Details →
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="luxury-label-sm">Return Status</label>
+                    <select
+                      value={selectedReturnStatus}
+                      onChange={(e) => setSelectedReturnStatus(e.target.value)}
+                      className="luxury-input-sm w-full"
+                    >
+                    
+                                          {RETURN_STATUSES.map((st) => {
+                        const isDisabled = isReturnStatusDisabled(order.orderStatus, st);
+                        return (
+                          <option
+                            key={st}
+                            value={st}
+                            disabled={isDisabled}
+                            title={
+                              isDisabled
+                                ? `Cannot revert from ${order.orderStatus} to ${st}`
+                                : ''
+                            }
+                            className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
+                          >
+                            {st} {isDisabled ? '(Locked)' : ''}
+                          </option>
+                        );
+                      })}
+                      
+                    </select>
+                  </div>
+
+                  <div className="flex items-end">
+                    <button
+                      type="submit"
+                      disabled={updating}
+                      className="luxury-btn-gold w-full py-2.5 text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>{updating ? 'Updating...' : 'Save Return Status'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                                {selectedReturnStatus === 'Return Rejected' && (
+                  <div>
+                    <label className="luxury-label-sm">
+                      Rejection Reason Note (Mandatory) *
+                    </label>
+                    <input
+                      type="text"
+                      value={returnNote}
+                      onChange={(e) => setReturnNote(e.target.value)}
+                      placeholder="Enter mandatory reason for rejecting this return..."
+                      className={`luxury-input-sm w-full ${
+                        !returnNote.trim() ? 'border-amber-500/60' : ''
+                      }`}
+                    />
+                  </div>
+                )}
+              </form>
+
+            )}
 
             {/* Items */}
             <div className="luxury-panel p-6 space-y-4">
@@ -264,7 +390,7 @@ const AdminOrderDetails = () => {
             </div>
 
             <div className="luxury-panel p-5 space-y-3">
-              <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
+                <div className="flex items-center gap-2 text-[#FFE9B0] pb-2 border-b border-[#30463B]/40">
                 <Banknote size={16} />
                 <h3 className="text-xs font-semibold uppercase tracking-wider">Payment Summary</h3>
               </div>

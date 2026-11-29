@@ -230,14 +230,17 @@ const Checkout = () => {
       toast.error('Please select or add a delivery address');
       return;
     }
-    if (hasOutOfStock || hasUnlisted) {
-      toast.error('Please resolve stock conflicts in your bag before ordering');
-      navigate('/cart');
-      return;
-    }
 
     setPlacingOrder(true);
     try {
+      // Place Order click ചെയ്യുമ്പോൾ live stock വീണ്ടും check ചെയ്യുന്നു
+      const latestCart = await dispatch(fetchCart()).unwrap();
+      if (latestCart.hasOutOfStock || latestCart.hasUnlisted) {
+        toast.error('Some items in your bag are now out of stock. Please review your bag.');
+        navigate('/cart');
+        return;
+      }
+
       const res = await api.post('/orders', {
         addressId: selectedAddressId,
         paymentMethod: 'COD',
@@ -251,6 +254,7 @@ const Checkout = () => {
         });
       }
     } catch (error) {
+      await dispatch(fetchCart());
       toast.error(error.response?.data?.message || 'Failed to place order');
     } finally {
       setPlacingOrder(false);

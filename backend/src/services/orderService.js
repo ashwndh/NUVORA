@@ -134,9 +134,48 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     });
   }
 
-  // Deduct stock for each item
-  for (const item of orderItems) {
-    await adjustProductStock(item.product, item.color, -item.quantity);
+  // Atomically deduct stock for each item (prevents race condition overselling)
+  const deductedItems = [];
+  try {
+    for (const item of orderItems) {
+      let updated = null;
+      if (item.color) {
+        updated = await Product.findOneAndUpdate(
+          {
+            _id: item.product,
+            variants: {
+              $elemMatch: {
+                color: { $regex: new RegExp(`^${item.color}$`, 'i') },
+                stock: { $gte: item.quantity },
+              },
+            },
+          },
+          { $inc: { 'variants.$.stock': -item.quantity, stock: -item.quantity } },
+          { new: true }
+        );
+      } else {
+        updated = await Product.findOneAndUpdate(
+          { _id: item.product, stock: { $gte: item.quantity } },
+          { $inc: { stock: -item.quantity } },
+          { new: true }
+        );
+      }
+
+      if (!updated) {
+        throw Object.assign(
+          new Error(
+            `Insufficient stock for ${item.name}${item.color ? ` (${item.color})` : ''}. Another customer just purchased it.`
+          ),
+          { statusCode: 400 }
+        );
+      }
+      deductedItems.push(item);
+    }
+  } catch (err) {
+    for (const prev of deductedItems) {
+      await adjustProductStock(prev.product, prev.color, prev.quantity);
+    }
+    throw err;
   }
 
   const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems);
@@ -306,8 +345,20 @@ export const getAdminOrdersService = async ({
   const limitNum = Math.max(1, parseInt(limit, 10) || 10);
   const skip = (pageNum - 1) * limitNum;
 
-  const query = {};
-  if (status && status !== 'all') {
+    const query = {};
+  if (status === 'returns_only') {
+    query.orderStatus = {
+      $in: [
+        'Return Requested',
+        'Return Approved',
+        'Return Rejected',
+        'Return in Transit',
+        'Returned',
+        'Refund Processing',
+        'Refunded',
+      ],
+    };
+  } else if (status && status !== 'all') {
     query.orderStatus = status;
   }
 
@@ -359,7 +410,7 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
   const order = await Order.findById(orderId);
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
 
-  if (newStatus === 'Return Rejected' && (!adminNote || adminNote.trim().length < 5)) {
+    if (newStatus === 'Return Rejected' && (!adminNote || adminNote.trim().length < 5)) {
     throw Object.assign(
       new Error('A mandatory reason note is required when rejecting a return'),
       { statusCode: 400 }
@@ -367,6 +418,46 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
   }
 
   const prevStatus = order.orderStatus;
+
+  const ORDER_FLOW = ['Pending', 'Shipped', 'Out for Delivery', 'Delivered'];
+  const RETURN_FLOW = [
+    'Return Requested',
+    'Return Approved',
+    'Return in Transit',
+    'Returned',
+    'Refund Processing',
+    'Refunded',
+  ];
+
+  if (prevStatus === 'Cancelled' && newStatus !== 'Cancelled') {
+    throw Object.assign(new Error('Cancelled orders cannot be reverted'), { statusCode: 400 });
+  }
+  if (prevStatus === 'Delivered' && newStatus === 'Cancelled') {
+    throw Object.assign(new Error('Delivered orders cannot be cancelled'), { statusCode: 400 });
+  }
+  if (
+    ORDER_FLOW.includes(prevStatus) &&
+    ORDER_FLOW.includes(newStatus) &&
+    ORDER_FLOW.indexOf(newStatus) < ORDER_FLOW.indexOf(prevStatus)
+  ) {
+    throw Object.assign(
+      new Error(`Cannot revert order status from ${prevStatus} back to ${newStatus}`),
+      { statusCode: 400 }
+    );
+  }
+  if (prevStatus === 'Return Rejected' && newStatus !== 'Return Rejected') {
+    throw Object.assign(new Error('Rejected return cannot be changed'), { statusCode: 400 });
+  }
+  if (
+    RETURN_FLOW.includes(prevStatus) &&
+    RETURN_FLOW.includes(newStatus) &&
+    RETURN_FLOW.indexOf(newStatus) < RETURN_FLOW.indexOf(prevStatus)
+  ) {
+    throw Object.assign(
+      new Error(`Cannot revert return status from ${prevStatus} back to ${newStatus}`),
+      { statusCode: 400 }
+    );
+  }
 
   // Restore stock if admin cancels an uncancelled order, or marks a return as Returned (arrived at warehouse)
   if (newStatus === 'Cancelled' && prevStatus !== 'Cancelled') {
