@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Star, Watch,Heart,Package } from 'lucide-react';
-import { useSelector, useDispatch } from 'react-redux';
+import { Search, ShoppingBag, User, Star, Watch, Heart, Package, LogOut, AlertCircle } from 'lucide-react';import { useSelector, useDispatch } from 'react-redux';
+import toast from 'react-hot-toast';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { fetchWishlist } from '../redux/slices/wishlistSlice'; 
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 
 const Home = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -16,8 +16,29 @@ const Home = () => {
   const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [trendingProducts, setTrendingProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+    const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const accountMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+        setShowAccountMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+    const handleLogout = async () => {
+    await logout();
+    setShowLogoutModal(false);
+    setShowAccountMenu(false);
+    toast.success('Signed out successfully');
+    navigate('/login', { replace: true });
+  };
 
   // Prevent browser back button loop after login
   useEffect(() => {
@@ -149,19 +170,69 @@ const Home = () => {
           </Link>
           
 
-          {/* User Profile / Sign In */}
-          <Link
-            to={user ? '/profile' : '/login'}
-            title={user ? user.name : 'Sign In'}
-            className="hover:text-[#D4AF37] transition-colors flex items-center gap-1.5"
-          >
-            <User size={19} />
-            {user && (
-              <span className="hidden lg:inline text-xs text-[#D4AF37] font-medium tracking-wider">
-                {user.name.split(' ')[0]}
-              </span>
-            )}
-          </Link>
+               {/* User Profile Dropdown / Sign In */}
+          {user ? (
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowAccountMenu((prev) => !prev)}
+                title={user.name}
+                className="hover:text-[#D4AF37] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <User size={19} />
+                <span className="hidden lg:inline text-xs text-[#D4AF37] font-medium tracking-wider">
+                  {user.name.split(' ')[0]}
+                </span>
+              </button>
+
+              {showAccountMenu && (
+                <div className="absolute right-0 mt-3 w-52 rounded-sm bg-[#0E1A15] border border-[#30463B] shadow-2xl py-2 z-50">
+                  <div className="px-4 py-2 border-b border-[#30463B]/50">
+                    <p className="text-xs font-semibold text-[#FFE9B0] truncate">{user.name}</p>
+                    <p className="text-[10px] text-[#D0C5AF]/60 truncate">{user.email}</p>
+                  </div>
+                  <Link
+                    to="/profile"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
+                  >
+                    <User size={14} />
+                    <span>My Profile</span>
+                  </Link>
+                  <Link
+                    to="/orders"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
+                  >
+                    <Package size={14} />
+                    <span>My Orders</span>
+                  </Link>
+                            <div className="border-t border-[#30463B]/50 mt-1 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        setShowLogoutModal(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer text-left"
+                    >
+                      <LogOut size={14} />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              title="Sign In"
+              className="hover:text-[#D4AF37] transition-colors flex items-center gap-1.5"
+            >
+              <User size={19} />
+            </Link>
+          )}
+
         </div>
       </header>
 
@@ -437,7 +508,37 @@ const Home = () => {
         <div className="max-w-7xl mx-auto pt-6 text-center text-xs text-gray-600">
           © 2026 NUVORA. All rights reserved.
         </div>
-      </footer>
+          </footer>
+
+      {showLogoutModal && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-sm text-center">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 mx-auto mb-4">
+              <AlertCircle size={24} />
+            </div>
+            <h3 className="luxury-modal-title !mb-2">CONFIRM LOGOUT</h3>
+            <p className="text-xs text-[#D0C5AF]/80 mb-6">
+              Are you sure you want to sign out of your NUVORA account?
+            </p>
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowLogoutModal(false)}
+                className="luxury-btn-outline !py-2 !px-4"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="bg-red-500/80 hover:bg-red-600 text-white px-5 py-2 rounded-sm text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
