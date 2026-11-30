@@ -120,6 +120,13 @@ export const addToCartService = async (userId, productId, quantity = 1, color = 
     cart = new Cart({ user: userId, items: [] });
   }
 
+  const currentTotalQty = cart.items.reduce((sum, i) => sum + i.quantity, 0);
+  if (currentTotalQty + reqQty > 10) {
+    const error = new Error('Cart limit exceeded: Maximum 10 items allowed per order.');
+    error.statusCode = 400;
+    throw error;
+  }
+
   // Match existing item by BOTH productId AND color
   const existingItemIndex = cart.items.findIndex(
     (item) => item.product.toString() === productId && (item.color || null) === (color || null)
@@ -199,12 +206,21 @@ export const updateCartQuantityService = async (userId, productId, quantity, col
   const item = cart.items.find(
     (i) => i._id.toString() === productId || (i.product.toString() === productId && (!color || i.color === color))
   );
-
   if (!item) {
     const error = new Error('Item not found in cart.');
     error.statusCode = 404;
     throw error;
   }
+
+  const otherItemsQty = cart.items
+    .filter((i) => i._id.toString() !== item._id.toString())
+    .reduce((sum, i) => sum + i.quantity, 0);
+  if (otherItemsQty + newQty > 10) {
+    const error = new Error('Cart limit exceeded: Maximum 10 items allowed per order.');
+    error.statusCode = 400;
+    throw error;
+  }
+
 
   // Look up product using item.product
   const product = await Product.findById(item.product);

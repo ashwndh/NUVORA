@@ -42,10 +42,15 @@ const Cart = () => {
     }
   }, [dispatch, user]);
 
-  const handleUpdateQuantity = async (itemId, newQty, availableStock, color) => {
+    const handleUpdateQuantity = async (itemId, newQty, availableStock, color) => {
     if (newQty < 1) return;
     if (newQty > 5) {
       toast.error('Client limit exceeded: Maximum 5 units allowed per timepiece.');
+      return;
+    }
+    const currentItem = items.find((i) => i._id === itemId);
+    if (currentItem && newQty > currentItem.quantity && totalItems + (newQty - currentItem.quantity) > 10) {
+      toast.error('Cart limit exceeded: Maximum 10 items allowed per order.');
       return;
     }
     if (newQty > availableStock) {
