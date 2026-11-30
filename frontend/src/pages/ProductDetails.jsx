@@ -387,7 +387,7 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
           </Link>
           <ChevronRight size={12} className="text-gray-500" />
           <Link to="/shop" className="hover:text-[#FFE9B0] transition-colors">
-            Collections
+            Shop
           </Link>
                  {product.category?.name && (
             <>
