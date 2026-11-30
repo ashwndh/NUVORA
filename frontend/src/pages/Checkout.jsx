@@ -571,12 +571,7 @@ const Checkout = () => {
                   <span className="text-white font-medium">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
 
-                                {totalSavings > 0 && (
-                  <div className="flex justify-between">
-                    <span>Edition Savings</span>
-                    <span className="text-red-400 font-medium">- ₹{totalSavings.toLocaleString('en-IN')}</span>
-                  </div>
-                )}
+               
                 <div className="flex justify-between">
                   <span>Estimated GST (18%)</span>
                   <span className="text-emerald-400 font-medium">+ ₹{taxAmount.toLocaleString('en-IN')}</span>
