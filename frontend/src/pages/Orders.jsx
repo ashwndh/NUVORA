@@ -376,7 +376,7 @@ const Orders = () => {
                               onClick={() => generateInvoicePDF(order)}
                               className="luxury-btn-outline !py-2 !px-4 text-[11px] uppercase tracking-wider cursor-pointer"
                             >
-                              VIEW INVOICE
+                               DOWNLOAD INVOICE
                             </button>
                           )}
                         </div>
