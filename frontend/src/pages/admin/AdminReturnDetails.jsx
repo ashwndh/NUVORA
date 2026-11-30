@@ -127,7 +127,17 @@ const AdminReturnDetails = () => {
     );
   }
 
-  if (!order) return null;
+    if (!order) return null;
+
+  const returnedItems = order.items?.filter((i) => i.itemStatus !== 'Active' && i.itemStatus !== 'Cancelled') || [];
+  const nonCancelledSubtotal = (order.items || [])
+    .filter((i) => i.itemStatus !== 'Cancelled')
+    .reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const returnedSubtotal = returnedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const returnRefundAmount = nonCancelledSubtotal > 0
+    ? Math.round((returnedSubtotal / nonCancelledSubtotal) * order.totalAmount)
+    : order.totalAmount;
+  const returnGstAmount = Math.max(0, returnRefundAmount - returnedSubtotal);
 
   return (
     <AdminLayout>
@@ -178,7 +188,7 @@ const AdminReturnDetails = () => {
           <div className="md:text-right">
             <p className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60">Refund Amount</p>
             <p className="text-2xl font-bold text-[#FFE9B0]">
-              ₹{order.totalAmount?.toLocaleString('en-IN')}
+              ₹{returnRefundAmount?.toLocaleString('en-IN')}
             </p>
           </div>
         </div>
@@ -194,9 +204,7 @@ const AdminReturnDetails = () => {
               </h2>
 
               <div className="space-y-3">
-                {order.items
-                  ?.filter((i) => i.itemStatus !== 'Cancelled')
-                  .map((item) => (
+                                {returnedItems.map((item) => (
                     <div
                       key={item._id}
                       className="flex items-center justify-between gap-4 p-3.5 rounded-sm bg-[#121C18] border border-[#30463B]/40"
@@ -226,11 +234,25 @@ const AdminReturnDetails = () => {
                   ))}
               </div>
 
-              <div className="pt-3 border-t border-[#30463B]/40 flex justify-between items-center text-xs">
-                <span className="text-[#D0C5AF]/70 uppercase tracking-wider">Total Return Amount</span>
-                <span className="text-base font-bold text-[#FFE9B0]">
-                  ₹{order.totalAmount?.toLocaleString('en-IN')}
-                </span>
+                         <div className="pt-3 border-t border-[#30463B]/40 space-y-2 text-xs">
+                <div className="flex justify-between items-center text-[#D0C5AF]/70">
+                  <span>Items Subtotal</span>
+                  <span className="text-white font-mono">
+                    ₹{returnedSubtotal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-[#D0C5AF]/70">
+                  <span>GST (18%)</span>
+                  <span className="text-white font-mono">
+                    ₹{returnGstAmount.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="pt-2 border-t border-[#30463B]/40 flex justify-between items-center">
+                  <span className="text-[#D0C5AF]/70 uppercase tracking-wider">Total Return Amount</span>
+                  <span className="text-base font-bold text-[#FFE9B0]">
+                    ₹{returnRefundAmount?.toLocaleString('en-IN')}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -335,7 +357,7 @@ const AdminReturnDetails = () => {
                         }
                         className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
                       >
-                        {st} {isDisabled ? '(Locked)' : ''}
+                        {st} 
                       </option>
                     );
                   })}
@@ -379,7 +401,7 @@ const AdminReturnDetails = () => {
               <div className="flex justify-between">
                 <span className="text-[#D0C5AF]/70">Refund Amount</span>
                 <span className="font-bold text-[#FFE9B0]">
-                  ₹{order.totalAmount?.toLocaleString('en-IN')}
+                  ₹{returnRefundAmount?.toLocaleString('en-IN')}
                 </span>
               </div>
               <div className="flex justify-between">

@@ -37,8 +37,7 @@ const ReturnRequest = () => {
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [selectedReason, setSelectedReason] = useState('Product damaged');
-  const [additionalDetails, setAdditionalDetails] = useState('');
+  const [itemSelections, setItemSelections] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -46,15 +45,26 @@ const ReturnRequest = () => {
     const fetchOrder = async () => {
       try {
         setLoading(true);
-           const res = await api.get(`/orders/${id}`);
+        const res = await api.get(`/orders/${id}`);
         if (res.data.success) {
           setOrder(res.data.order);
-          // If the order already has a return in progress, show success view
+          const actives = (res.data.order.items || []).filter((i) => i.itemStatus === 'Active');
+          const initial = {};
+          actives.forEach((item) => {
+                       initial[item._id] = {
+              checked: actives.length === 1,
+              quantity: item.quantity,
+              reason: 'Product damaged',
+              details: '',
+            };
+          });
+          setItemSelections(initial);
+
           const returnStatuses = [
             'Return Requested', 'Return Approved', 'Return in Transit',
             'Returned', 'Refund Processing', 'Refunded'
           ];
-          if (returnStatuses.includes(res.data.order.orderStatus)) {
+          if (returnStatuses.includes(res.data.order.orderStatus) && actives.length === 0) {
             setSubmitted(true);
           }
         }
@@ -68,23 +78,49 @@ const ReturnRequest = () => {
     fetchOrder();
   }, [id, navigate]);
 
+  const toggleItemSelect = (itemId) => {
+    setItemSelections((prev) => ({
+      ...prev,
+      [itemId]: { ...prev[itemId], checked: !prev[itemId]?.checked },
+    }));
+  };
+
+  const updateItemField = (itemId, field, value) => {
+    setItemSelections((prev) => ({
+      ...prev,
+      [itemId]: { ...prev[itemId], [field]: value },
+    }));
+  };
+
   const handleSubmitReturn = async (e) => {
     e.preventDefault();
+    const actives = (order?.items || []).filter((i) => i.itemStatus === 'Active');
+    const chosen = actives.filter((i) => itemSelections[i._id]?.checked);
 
-    if (selectedReason === 'Other' && additionalDetails.trim().length < 5) {
-      toast.error('Please describe your reason in Additional Details (min 5 characters)');
+    if (chosen.length === 0) {
+      toast.error('Please select at least one product to return');
       return;
     }
 
-    const finalReason = additionalDetails.trim()
-      ? `${selectedReason} — ${additionalDetails.trim()}`
-      : selectedReason;
+    const payloadItems = [];
+    for (const item of chosen) {
+      const sel = itemSelections[item._id] || {};
+      if (sel.reason === 'Other' && (!sel.details || sel.details.trim().length < 5)) {
+        toast.error(`Please describe your reason for "${item.name}" (min 5 characters)`);
+        return;
+      }
+      const finalReason = sel.details?.trim()
+        ? `${sel.reason} — ${sel.details.trim()}`
+        : sel.reason;
+      payloadItems.push({
+        itemId: item._id,
+        reason: finalReason,
+        quantity: sel.quantity || item.quantity,
+      });    }
 
     setSubmitting(true);
     try {
-      const res = await api.patch(`/orders/${id}/return`, {
-        reason: finalReason,
-      });
+      const res = await api.patch(`/orders/${id}/return`, { items: payloadItems });
       if (res.data.success) {
         setOrder(res.data.order);
         setSubmitted(true);
@@ -110,10 +146,19 @@ const ReturnRequest = () => {
 
   if (!order) return null;
 
-  const activeItems = order.items?.filter((i) => i.itemStatus !== 'Cancelled') || [];
+  const activeItems = order.items?.filter((i) => i.itemStatus === 'Active') || [];
+  const selectedReturnItems = activeItems.filter((i) => itemSelections[i._id]?.checked);
+  const selectedSubtotal = selectedReturnItems.reduce(
+    (sum, i) => sum + i.price * (itemSelections[i._id]?.quantity || i.quantity),
+    0
+  );  const orderItemsSubtotal = (order.items || []).filter((i) => i.itemStatus !== 'Cancelled').reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const estimatedRefund = selectedReturnItems.length === 0
+    ? 0
+    : orderItemsSubtotal > 0
+    ? Math.round((selectedSubtotal / orderItemsSubtotal) * order.totalAmount)
+    : 0;
   const deliveredDate = order.deliveredAt ? new Date(order.deliveredAt) : new Date(order.createdAt);
-  const lastReturnDate = new Date(deliveredDate);
-  lastReturnDate.setDate(lastReturnDate.getDate() + 7);
+  const lastReturnDate = new Date(deliveredDate.getTime() + 24 * 60 * 60 * 1000);
 
   // ================= VIEW 2: RETURN REQUEST SUBMITTED (FIGMA DESIGN) =================
   if (submitted) {
@@ -256,78 +301,110 @@ const ReturnRequest = () => {
         </div>
 
         <form onSubmit={handleSubmitReturn} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN: Items + Reason */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Items */}
-            <div className="luxury-panel p-5 space-y-3">
-              {activeItems.map((item) => (
-                <div
-                  key={item._id}
-                  className="flex items-center justify-between gap-4 p-3 rounded-sm bg-[#121C18] border border-[#30463B]/40"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-sm bg-black overflow-hidden shrink-0 border border-[#30463B]/50">
-                      {item.image ? (
-                        <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <Watch size={22} className="m-auto mt-5 text-gray-600" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-white">{item.name}</p>
-                      <p className="text-[11px] text-[#D0C5AF]/70">
-                        {item.color ? `${item.color} • ` : ''}Qty: {item.quantity}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-sm font-bold text-[#FFE9B0]">
-                    ₹{(item.price * item.quantity).toLocaleString('en-IN')}
-                  </span>
-                </div>
-              ))}
-            </div>
+            {/* LEFT COLUMN: Select Items + Individual Reasons */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="luxury-panel p-5 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">
+                <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white">
+                  Select Products to Return
+                </h2>
+                <span className="text-[11px] text-[#FFE9B0]">
+                  {selectedReturnItems.length} of {activeItems.length} selected
+                </span>
+              </div>
 
-            {/* Reason for Return (Radio Options like Figma) */}
-            <div className="luxury-panel p-6 space-y-5">
-              <h2 className="text-lg font-heading font-medium text-white">
-                Reason for Return
-              </h2>
-
-              <div className="space-y-3">
-                {RETURN_REASONS.map((reason) => (
-                  <label
-                    key={reason}
-                    className={`flex items-center gap-3 p-3 rounded-sm border cursor-pointer transition-colors ${
-                      selectedReason === reason
-                        ? 'bg-[#172620] border-[#FFE9B0]/60 text-white'
-                        : 'bg-[#121C18]/60 border-[#30463B]/40 text-[#D0C5AF]/80 hover:border-[#30463B]'
+              {activeItems.map((item) => {
+                const sel = itemSelections[item._id] || { checked: false, reason: 'Product damaged', details: '' };
+                return (
+                  <div
+                    key={item._id}
+                    className={`rounded-sm border transition-colors ${
+                      sel.checked
+                        ? 'bg-[#172620] border-[#FFE9B0]/60'
+                        : 'bg-[#121C18] border-[#30463B]/40'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="returnReason"
-                      value={reason}
-                      checked={selectedReason === reason}
-                      onChange={(e) => setSelectedReason(e.target.value)}
-                      className="accent-[#FFE9B0]"
-                    />
-                    <span className="text-xs">{reason}</span>
-                  </label>
-                ))}
-              </div>
+                    <label className="flex items-center justify-between gap-4 p-3.5 cursor-pointer">
+                      <div className="flex items-center gap-3.5">
+                        <input
+                          type="checkbox"
+                          checked={!!sel.checked}
+                          onChange={() => toggleItemSelect(item._id)}
+                          className="w-4 h-4 accent-[#FFE9B0] cursor-pointer shrink-0"
+                        />
+                        <div className="w-14 h-14 rounded-sm bg-black overflow-hidden shrink-0 border border-[#30463B]/50">
+                          {item.image ? (
+                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <Watch size={20} className="m-auto mt-4 text-gray-600" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-white">{item.name}</p>
+                          <p className="text-[11px] text-[#D0C5AF]/70">
+                            {item.color ? `${item.color} • ` : ''}Qty: {item.quantity}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-sm font-bold text-[#FFE9B0] shrink-0">
+                        ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                      </span>
+                    </label>
+                    {/* Individual Return Reason for this product */}
+                    {sel.checked && (
+                      <div className="px-4 pb-4 pt-2 border-t border-[#30463B]/40 space-y-3">
+                        {item.quantity > 1 && (
+                          <div>
+                            <label className="luxury-label-sm block mb-1.5">
+                              Return Quantity (Max {item.quantity}) *
+                            </label>
+                            <select
+                              value={sel.quantity || item.quantity}
+                              onChange={(e) => updateItemField(item._id, 'quantity', Number(e.target.value))}
+                              className="luxury-input-sm w-32"
+                            >
+                              {Array.from({ length: item.quantity }, (_, idx) => idx + 1).map((q) => (
+                                <option key={q} value={q} className="bg-[#0B1713]">
+                                  {q}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        <div>
+                          <label className="luxury-label-sm block mb-1.5">
+                            Reason for returning {item.name} *
+                          </label>
 
-              <div>
-                <label className="luxury-label-sm">
-                  Additional Details {selectedReason === 'Other' ? '(Mandatory) *' : '(Optional)'}
-                </label>
-                <textarea
-                  rows={4}
-                  value={additionalDetails}
-                  onChange={(e) => setAdditionalDetails(e.target.value)}
-                  placeholder="Provide any further context that might help process your request faster..."
-                  className="luxury-input-sm w-full mt-1 resize-none"
-                />
-              </div>
+                          <select
+                            value={sel.reason}
+                            onChange={(e) => updateItemField(item._id, 'reason', e.target.value)}
+                            className="luxury-input-sm w-full"
+                          >
+                            {RETURN_REASONS.map((r) => (
+                              <option key={r} value={r} className="bg-[#0B1713]">
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="luxury-label-sm block mb-1">
+                            Additional Details {sel.reason === 'Other' ? '(Mandatory) *' : '(Optional)'}
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={sel.details}
+                            onChange={(e) => updateItemField(item._id, 'details', e.target.value)}
+                            placeholder={`Describe the issue with ${item.name}...`}
+                            className="luxury-input-sm w-full resize-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -340,10 +417,11 @@ const ReturnRequest = () => {
               </h2>
               <div className="space-y-2.5 text-xs">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#D0C5AF]/70">Product</span>
+                  <span className="text-[#D0C5AF]/70">Selected Products</span>
                   <span className="text-white font-medium text-right">
-                    {activeItems[0]?.name}
-                    {activeItems.length > 1 ? ` (+${activeItems.length - 1})` : ''}
+                    {selectedReturnItems.length === 0
+                      ? 'None selected'
+                      : `${selectedReturnItems[0].name}${selectedReturnItems.length > 1 ? ` (+${selectedReturnItems.length - 1})` : ''}`}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -351,12 +429,12 @@ const ReturnRequest = () => {
                   <span className="font-mono text-white">{order.orderId}</span>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-[#30463B]/40">
-                  <span className="text-[#D0C5AF]/70">Refund Amount</span>
+                  <span className="text-[#D0C5AF]/70">Estimated Refund</span>
                   <span className="text-base font-bold text-[#FFE9B0]">
-                    ₹{order.totalAmount?.toLocaleString('en-IN')}
+                    ₹{estimatedRefund.toLocaleString('en-IN')}
                   </span>
                 </div>
-                            <div className="flex justify-between">
+                <div className="flex justify-between">
                   <span className="text-[#D0C5AF]/70">Refund Method</span>
                   <span className="text-[#FFE9B0] font-semibold uppercase text-[11px]">
                     NUVORA WALLET
@@ -371,21 +449,20 @@ const ReturnRequest = () => {
                 <div className="flex items-center gap-2 text-[#FFE9B0] font-semibold uppercase tracking-wider text-[11px]">
                   <Clock size={14} /> Return Window
                 </div>
-                <p className="text-[#D0C5AF]/75 leading-relaxed">
+                             <p className="text-[#D0C5AF]/75 leading-relaxed">
                   Delivered on{' '}
-                  {deliveredDate.toLocaleDateString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
+                  {deliveredDate.toLocaleString('en-IN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
                   })}
-                  . Return window: 7 days from delivery (until{' '}
-                  {lastReturnDate.toLocaleDateString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
+                  . Return window: 24 hours from delivery (until{' '}
+                  {lastReturnDate.toLocaleString('en-IN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
                   })}
                   ).
                 </p>
+                
               </div>
 
                           <div className="space-y-1 pt-4 border-t border-[#30463B]/40">

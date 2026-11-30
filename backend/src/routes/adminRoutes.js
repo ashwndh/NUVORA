@@ -29,6 +29,7 @@ import {
   getAllOrdersAdmin,
   getOrderByIdAdmin,
   updateOrderStatusAdmin,
+  cancelOrderItemAdmin,
 } from '../controllers/orderController.js';
 
 const router = express.Router();
@@ -86,5 +87,5 @@ router.patch('/brands/:id/toggle-status', toggleBrandStatus);
 router.get('/orders', getAllOrdersAdmin);
 router.get('/orders/:id', getOrderByIdAdmin);
 router.patch('/orders/:id/status', updateOrderStatusAdmin);
-
+router.patch('/orders/:id/items/:itemId/cancel', cancelOrderItemAdmin);
 export default router;

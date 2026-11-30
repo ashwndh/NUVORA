@@ -22,6 +22,8 @@ const ReviewsSection = ({ productId }) => {
   const [reviews, setReviews] = useState([]);
   const [avgRating, setAvgRating] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 5;
 
   useEffect(() => {
     const fetchReviews = async () => {
@@ -40,66 +42,140 @@ const ReviewsSection = ({ productId }) => {
     if (productId) fetchReviews();
   }, [productId]);
 
-  const renderStars = (rating) =>
+  const renderStars = (count, size = 14) =>
     [1, 2, 3, 4, 5].map((s) => (
       <Star
         key={s}
-        size={12}
-        className={s <= rating ? 'text-[#FFE9B0] fill-[#FFE9B0]' : 'text-[#30463B]'}
+        size={size}
+        className={s <= count ? 'text-[#FFE9B0] fill-[#FFE9B0]' : 'text-[#30463B] fill-[#30463B]'}
       />
     ));
+
+  const ratingCounts = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: reviews.filter((r) => Math.round(r.rating) === star).length,
+  }));
+
+  const totalPages = Math.ceil(reviews.length / PER_PAGE);
+  const paginated = reviews.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const timeAgo = (dateStr) => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const days = Math.floor(diff / 86400000);
+    if (days === 0) return 'Today';
+    if (days === 1) return '1 day ago';
+    if (days < 7) return `${days} days ago`;
+    if (days < 30) return `${Math.floor(days / 7)} week${Math.floor(days / 7) > 1 ? 's' : ''} ago`;
+    return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? 's' : ''} ago`;
+  };
 
   if (loading) return null;
 
   return (
-    <div className="mt-16 border-t border-[#30463B]/40 pt-10 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-white">
-            Customer Reviews
-          </h2>
-          {reviews.length > 0 && (
-            <div className="flex items-center gap-2 mt-1">
-              <div className="flex">{renderStars(Math.round(avgRating))}</div>
-              <span className="text-xs text-[#FFE9B0] font-semibold">{avgRating}</span>
-              <span className="text-xs text-[#D0C5AF]/60">({reviews.length} review{reviews.length !== 1 ? 's' : ''})</span>
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="mt-16 border-t border-[#30463B]/40 pt-12">
+      {/* Heading */}
+      <h2 className="text-center text-lg font-heading font-semibold uppercase tracking-[0.25em] text-white mb-10">
+        Customer Reviews
+      </h2>
 
       {reviews.length === 0 ? (
-        <p className="text-xs text-[#D0C5AF]/50 italic">No reviews yet. Be the first to review this product.</p>
+        <p className="text-center text-xs text-[#D0C5AF]/50 italic">No reviews yet. Be the first to review this product.</p>
       ) : (
-        <div className="space-y-4">
-          {reviews.map((r) => (
-            <div key={r._id} className="p-4 rounded-sm bg-[#121C18] border border-[#30463B]/40 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex">{renderStars(r.rating)}</div>
-                  {r.title && <span className="text-xs font-semibold text-white">{r.title}</span>}
-                </div>
-                <span className="text-[10px] text-[#D0C5AF]/50">
-                  {new Date(r.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                </span>
-              </div>
-              {r.comment && <p className="text-xs text-[#D0C5AF]/80 leading-relaxed">{r.comment}</p>}
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-[#30463B] flex items-center justify-center text-[9px] text-[#FFE9B0] font-bold uppercase">
-                  {r.user?.name?.[0] || 'U'}
-                </div>
-                <span className="text-[10px] text-[#D0C5AF]/60">{r.user?.name || 'Customer'}</span>
-                {r.variantColor && (
-                  <span className="text-[10px] text-[#D0C5AF]/40">· {r.variantColor}</span>
-                )}
-              </div>
+        <div className="flex flex-col lg:flex-row gap-10">
+
+          {/* LEFT — Rating Summary */}
+          <div className="lg:w-64 shrink-0 space-y-5">
+            <div className="text-center">
+              <div className="text-5xl font-bold text-[#FFE9B0] font-mono">{avgRating}</div>
+              <div className="flex justify-center mt-2">{renderStars(Math.round(avgRating), 16)}</div>
+              <p className="text-[11px] text-[#D0C5AF]/50 mt-2 uppercase tracking-wider">
+                Based on {reviews.length} review{reviews.length !== 1 ? 's' : ''}
+              </p>
             </div>
-          ))}
+            {/* Star bars */}
+            <div className="space-y-2">
+              {ratingCounts.map(({ star, count }) => (
+                <div key={star} className="flex items-center gap-2">
+                  <span className="text-[11px] text-[#D0C5AF]/60 w-6 text-right shrink-0">{star}</span>
+                  <Star size={10} className="text-[#FFE9B0] fill-[#FFE9B0] shrink-0" />
+                  <div className="flex-1 h-1.5 bg-[#1E2E28] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#FFE9B0] rounded-full transition-all"
+                      style={{ width: reviews.length > 0 ? `${(count / reviews.length) * 100}%` : '0%' }}
+                    />
+                  </div>
+                  <span className="text-[11px] text-[#D0C5AF]/40 w-5 shrink-0">{count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* RIGHT — Review List */}
+          <div className="flex-1 space-y-5">
+            {paginated.map((r) => (
+              <div key={r._id} className="p-5 rounded-sm bg-[#121C18] border border-[#30463B]/40 space-y-3">
+                {/* Top row: stars + date */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex">{renderStars(r.rating, 13)}</div>
+                  <span className="text-[10px] text-[#D0C5AF]/40 shrink-0">{timeAgo(r.createdAt)}</span>
+                </div>
+                {/* Title */}
+                {r.title && (
+                  <p className="text-sm font-semibold text-white">{r.title}</p>
+                )}
+                {/* Comment */}
+                {r.comment && (
+                  <p className="text-xs text-[#D0C5AF]/75 leading-relaxed">{r.comment}</p>
+                )}
+                {/* Images */}
+                {r.images?.length > 0 && (
+                  <div className="flex gap-2 flex-wrap">
+                    {r.images.map((img, i) => (
+                      <img key={i} src={img} alt="review" className="w-16 h-16 rounded-sm object-cover border border-[#30463B]/40" />
+                    ))}
+                  </div>
+                )}
+                {/* User row */}
+                <div className="flex items-center gap-2 pt-1 border-t border-[#30463B]/30">
+                  <div className="w-6 h-6 rounded-full bg-[#30463B] flex items-center justify-center text-[10px] text-[#FFE9B0] font-bold uppercase shrink-0">
+                    {r.user?.name?.[0] || 'U'}
+                  </div>
+                  <span className="text-[11px] text-[#D0C5AF]/60 font-medium">{r.user?.name || 'Customer'}</span>
+                  {r.variantColor && (
+                    <span className="text-[10px] text-[#D0C5AF]/40">· {r.variantColor}</span>
+                  )}
+                  <span className="ml-auto text-[9px] uppercase tracking-widest text-[#D4AF37] font-semibold border border-[#D4AF37]/30 px-2 py-0.5 rounded-sm">
+                    Verified Purchase
+                  </span>
+                </div>
+              </div>
+            ))}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 pt-4">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setPage(p)}
+                    className={`w-7 h-7 rounded-sm text-xs font-semibold cursor-pointer transition-all ${
+                      p === page
+                        ? 'bg-[#FFE9B0] text-[#0B1713]'
+                        : 'bg-[#1E2E28] text-[#D0C5AF]/60 hover:bg-[#30463B]'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
   );
 };
+
 const ProductDetails = () => {
 const { id } = useParams();
 const navigate = useNavigate();

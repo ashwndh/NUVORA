@@ -4,8 +4,9 @@ import {
   Trash2,
   Plus,
   Minus,
-  ShoppingBag,
+    ShoppingBag,
   ArrowRight,
+  ArrowLeft,
   ShieldCheck,
   Truck,
   RotateCcw,
@@ -27,9 +28,13 @@ const Cart = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const { items, subtotal, totalItems, hasOutOfStock, hasUnlisted, loading, actionLoading } =
+   const { items, subtotal, totalItems, hasOutOfStock, hasUnlisted, loading, actionLoading } =
     useSelector((state) => state.cart);
   const [itemToDelete, setItemToDelete] = useState(null);
+
+  const gstAmount = Math.round(subtotal * 0.18);
+  const shippingCharge = subtotal > 2999 || subtotal === 0 ? 0 : 150;
+  const estimatedTotal = subtotal + gstAmount + shippingCharge;
 
   useEffect(() => {
     if (user) {
@@ -103,13 +108,32 @@ const Cart = () => {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
-        <h1 className="text-2xl sm:text-3xl font-heading font-medium text-white tracking-wide uppercase mb-2">
-          Your Horological Bag
-        </h1>
-        <p className="text-xs text-[#D0C5AF]/70 tracking-wider mb-8">
-          {totalItems} {totalItems === 1 ? 'TIMEPIECE' : 'TIMEPIECES'} CURATED FOR YOU
-        </p>
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-1.5 text-xs text-[#D0C5AF]/70 hover:text-[#FFE9B0] uppercase tracking-wider mb-4 cursor-pointer transition-colors"
+        >
+          <ArrowLeft size={14} />
+          <span>Back</span>
+        </button>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-heading font-medium text-white tracking-wide uppercase mb-2">
+              Your Horological Bag
+            </h1>
+            <p className="text-xs text-[#D0C5AF]/70 tracking-wider">
+              {totalItems} {totalItems === 1 ? 'TIMEPIECE' : 'TIMEPIECES'} CURATED FOR YOU
+            </p>
+          </div>
+                   <Link
+            to="/shop"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#FFE9B0]/15 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#0B1713] border border-[#FFE9B0]/50 text-xs font-semibold uppercase tracking-wider transition-all self-start sm:self-auto"
+          >
+            <ArrowLeft size={14} />
+            <span>Continue Shopping</span>
+          </Link>
+        </div>
 
         {/* Warning Banner: If any timepiece is out of stock or unlisted */}
         {(hasOutOfStock || hasUnlisted) && (
@@ -315,16 +339,18 @@ const Cart = () => {
                     </span>
                   </div>
 
-                  <div className="flex justify-between">
+                              <div className="flex justify-between">
                     <span>Armored Courier Delivery</span>
-                    <span className="text-emerald-400 font-medium uppercase text-[11px] tracking-wider">
-                      Complimentary
+                                       <span className={shippingCharge === 0 ? 'text-emerald-400 font-medium uppercase text-[11px] tracking-wider' : 'font-semibold text-emerald-400'}>
+                      {shippingCharge === 0 ? 'Complimentary' : `+ ₹${shippingCharge}`}
                     </span>
                   </div>
 
                   <div className="flex justify-between">
-                    <span>Luxury Goods Tax (GST)</span>
-                    <span className="text-gray-400">Included</span>
+                    <span>Luxury Goods Tax (GST 18%)</span>
+                    <span className="font-semibold text-emerald-400">
+                      + ₹{gstAmount.toLocaleString('en-IN')}
+                    </span>
                   </div>
                 </div>
 
@@ -333,7 +359,7 @@ const Cart = () => {
                     Estimated Total
                   </span>
                   <span className="text-2xl font-bold text-[#FFE9B0]">
-                    ₹{subtotal.toLocaleString('en-IN')}
+                    ₹{estimatedTotal.toLocaleString('en-IN')}
                   </span>
                 </div>
 

@@ -1,8 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { Heart, Trash2, ShoppingBag, Watch } from 'lucide-react';
-import toast from 'react-hot-toast';
-import Navbar from '../components/Navbar';
+import { Heart, Trash2, ShoppingBag, Watch, ArrowLeft } from 'lucide-react';
+import toast from 'react-hot-toast';import Navbar from '../components/Navbar';
 import { removeFromWishlist } from '../redux/slices/wishlistSlice';
 import { addToCart } from '../redux/slices/cartSlice';
 import { useAuth } from '../context/AuthContext';
@@ -57,7 +56,15 @@ const resultAction = await dispatch(
 
       <main className="max-w-7xl mx-auto px-4 sm:px-8 py-12 flex-1 w-full">
         {/* Breadcrumbs & Header */}
-        <div className="mb-8 border-b border-[#30463B]/50 pb-6">
+            <div className="mb-8 border-b border-[#30463B]/50 pb-6">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 text-xs text-[#D0C5AF]/70 hover:text-[#FFE9B0] uppercase tracking-wider mb-4 cursor-pointer transition-colors"
+          >
+            <ArrowLeft size={14} />
+            <span>Back</span>
+          </button>
           <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
             <Link to="/" className="hover:text-[#FFE9B0] transition-colors">Home</Link>
             <span>/</span>
@@ -72,9 +79,18 @@ const resultAction = await dispatch(
                 Curated Wishlist
               </h1>
             </div>
-            <p className="text-xs text-[#D0C5AF]/70">
-              {items.length} {items.length === 1 ? 'timepiece' : 'timepieces'} saved in your private vault
-            </p>
+                   <div className="flex items-center gap-4">
+              <p className="text-xs text-[#D0C5AF]/70">
+                {items.length} {items.length === 1 ? 'timepiece' : 'timepieces'} saved in your private vault
+              </p>
+                         <Link
+                to="/shop"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#FFE9B0]/15 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#0B1713] border border-[#FFE9B0]/50 text-xs font-semibold uppercase tracking-wider transition-all"
+              >
+                <ArrowLeft size={14} />
+                <span>Continue Shopping</span>
+              </Link>
+            </div>
           </div>
         </div>
 

@@ -1,5 +1,7 @@
 import Review from '../models/reviewModel.js';
 import Order from '../models/orderModel.js';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
+import s3Client from '../config/s3.js';
 
 // POST /api/reviews — Submit a review
 export const submitReview = async (req, res, next) => {
@@ -20,10 +22,30 @@ export const submitReview = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Product not found in this order' });
     }
 
-    // Upsert — update if already reviewed
+       // Upload review images to S3 (max 3)
+    let imageUrls = [];
+    if (req.files && req.files.length > 0) {
+      const uploadPromises = req.files.slice(0, 3).map(async (file) => {
+        const ext = file.originalname?.split('.').pop() || 'jpg';
+        const key = `reviews/${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
+        await s3Client.send(new PutObjectCommand({
+          Bucket: process.env.AWS_BUCKET_NAME,
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype || 'image/jpeg',
+        }));
+        return `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`;
+      });
+      imageUrls = await Promise.all(uploadPromises);
+    }
+    const keptImages = req.body.existingImages
+      ? (Array.isArray(req.body.existingImages) ? req.body.existingImages : [req.body.existingImages])
+      : [];
+
+      // Upsert — update if already reviewed
     const review = await Review.findOneAndUpdate(
-      { product: productId, user: userId, order: orderId },
-      { variantColor, rating, title, comment },
+      { product: productId, user: userId, order: orderId, variantColor: variantColor || '' },
+      { variantColor: variantColor || '', rating, title, comment, images: [...keptImages, ...imageUrls] },
       { upsert: true, new: true, runValidators: true }
     );
 
@@ -57,11 +79,12 @@ export const getProductReviews = async (req, res, next) => {
 // GET /api/reviews/check?productId=&orderId= — Check if user already reviewed
 export const checkUserReview = async (req, res, next) => {
   try {
-    const { productId, orderId } = req.query;
+    const { productId, orderId, variantColor = '' } = req.query;
     const existing = await Review.findOne({
       product: productId,
       user: req.user._id,
       order: orderId,
+      variantColor,
     });
     res.json({ success: true, reviewed: !!existing, review: existing });
   } catch (error) {

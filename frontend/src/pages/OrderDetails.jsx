@@ -53,22 +53,39 @@ const OrderDetails = () => {
   const [loading, setLoading] = useState(true);
 
   // Figma Cancel Modal State (Select entire order or specific piece + Reason)
-  const [showCancelModal, setShowCancelModal] = useState(false);
+   const [showCancelModal, setShowCancelModal] = useState(false);
   const [selectedCancelIds, setSelectedCancelIds] = useState([]);
   const [cancelReason, setCancelReason] = useState('');
+  const [itemCancelReasons, setItemCancelReasons] = useState({});
   const [submittingAction, setSubmittingAction] = useState(false);
 
   // Return Modal State (Mandatory Reason)
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [returnReason, setReturnReason] = useState('');
   const [returnError, setReturnError] = useState('');
+    // Track reviewed items
+  const [reviewedItems, setReviewedItems] = useState({});
 
   const fetchOrder = async () => {
     try {
       setLoading(true);
       const res = await api.get(`/orders/${id}`);
-      if (res.data.success) {
+            if (res.data.success) {
         setOrder(res.data.order);
+        if (res.data.order.orderStatus === 'Delivered') {
+                 const checks = await Promise.all(
+            res.data.order.items.map((item) => {
+              const key = `${item.product}_${item.color || ''}`;
+              return api
+                .get(`/reviews/check?productId=${item.product}&orderId=${res.data.order._id}&variantColor=${encodeURIComponent(item.color || '')}`)
+                .then((r) => ({ key, reviewed: r.data.reviewed }))
+                .catch(() => ({ key, reviewed: false }));
+            })
+          );
+          const map = {};
+          checks.forEach(({ key, reviewed }) => { map[key] = reviewed; });
+          setReviewedItems(map);
+        }
       }
     } catch {
       toast.error('Order not found');
@@ -85,22 +102,27 @@ const OrderDetails = () => {
 const handleConfirmCancel = async (e) => {
   e.preventDefault();
   if (selectedCancelIds.length === 0) {
-    toast.error('Please select at least one timepiece to withdraw');
-    return;
+    toast.error('Please select at least one product to cancel');    return;
   }
   setSubmittingAction(true);
   try {
-    const res = await api.patch(`/orders/${id}/cancel`, {
+     const res = await api.patch(`/orders/${id}/cancel`, {
       reason: cancelReason.trim(),
       itemIds: selectedCancelIds,
+      items: selectedCancelIds.map((itemId) => ({
+        itemId,
+        reason: (itemCancelReasons[itemId] || cancelReason || '').trim(),
+      })),
     });
     if (res.data.success) {
       toast.success(res.data.message);
       setOrder(res.data.order);
       setShowCancelModal(false);
       setCancelReason('');
+      setItemCancelReasons({});
       setSelectedCancelIds([]);
     }
+
   } catch (error) {
     toast.error(error.response?.data?.message || 'Failed to cancel');
   } finally {
@@ -149,6 +171,8 @@ const handleConfirmCancel = async (e) => {
 
   const isReturnFlow = RETURN_STEPS.includes(order.orderStatus);
   const activeItems = (order.items || []).filter((i) => i.itemStatus === 'Active');
+  const deliveredTime = new Date(order.deliveredAt || order.createdAt).getTime();
+  const isWithinReturnWindow = Date.now() - deliveredTime <= 24 * 60 * 60 * 1000;
 
   const getShippingStepIndex = (status) => {
     if (status === 'Pending') return 1; // Placed & Processing active
@@ -230,8 +254,8 @@ const handleConfirmCancel = async (e) => {
             )}
 
              
-            {order.orderStatus === 'Delivered' && (
-                           <button
+                      {(order.orderStatus === 'Delivered' || isReturnFlow) && activeItems.length > 0 && isWithinReturnWindow && (
+              <button
                 type="button"
                 onClick={() => navigate(`/orders/${order._id}/return`)}
                 className="luxury-btn-gold !py-2.5 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
@@ -396,16 +420,17 @@ const handleConfirmCancel = async (e) => {
                     </div>
 
                     <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2">
-                      <span className="text-sm font-bold text-[#FFE9B0] font-mono">
+                               <span className="text-sm font-bold text-[#FFE9B0] font-mono">
                         ₹{(item.price * item.quantity).toLocaleString('en-IN')}
                       </span>
 
-                         {order.orderStatus === 'Pending' && item.itemStatus === 'Active' && (
+                      {order.orderStatus === 'Pending' && item.itemStatus === 'Active' && (
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedCancelIds([item._id]);
                             setCancelReason('');
+                            setItemCancelReasons({});
                             setShowCancelModal(true);
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-red-950/50 hover:bg-red-900/70 text-red-300 hover:text-white border border-red-500/40 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
@@ -413,17 +438,30 @@ const handleConfirmCancel = async (e) => {
                           <XCircle size={12} />
                           <span>Cancel Item</span>
                         </button>
-                                      )}
-                      {order.orderStatus === 'Delivered' && item.itemStatus === 'Active' && (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/review/${item.product}?orderId=${order._id}`)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#FFE9B0]/10 hover:bg-[#FFE9B0]/20 text-[#FFE9B0] border border-[#FFE9B0]/30 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
-                        >
-                          <Star size={12} />
-                          <span>Review</span>
-                        </button>
                       )}
+
+                      {order.orderStatus === 'Delivered' && item.itemStatus === 'Active' && (
+                        reviewedItems[`${item.product}_${item.color || ''}`] ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/review/${item.product}?orderId=${order._id}&color=${encodeURIComponent(item.color || '')}`)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
+                          >
+                            <Star size={12} className="fill-emerald-400" />
+                            <span>Reviewed ✓</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/review/${item.product}?orderId=${order._id}&color=${encodeURIComponent(item.color || '')}`)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#FFE9B0]/10 hover:bg-[#FFE9B0]/20 text-[#FFE9B0] border border-[#FFE9B0]/30 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
+                          >
+                            <Star size={12} />
+                            <span>Review</span>
+                          </button>
+                        )
+                      )}
+                   
                     </div>
                   </div>
                 ))}
@@ -515,7 +553,7 @@ const handleConfirmCancel = async (e) => {
                   CLIENT CONCIERGE SERVICES
                 </span>
                 <h3 className="text-lg font-heading font-medium text-white tracking-wider uppercase mt-0.5">
-                  Withdraw Acquisition
+                     Cancel Order
                 </h3>
               </div>
               <span className="text-[11px] font-mono text-[#FFE9B0] bg-[#141414] px-2.5 py-1 border border-[#30463B]/60 rounded-sm">
@@ -528,8 +566,7 @@ const handleConfirmCancel = async (e) => {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="luxury-label-sm !mb-0">
-                    Select Timepieces to Withdraw ({selectedCancelIds.length}/{activeItems.length})
-                  </label>
+                    Select Products to Cancel ({selectedCancelIds.length}/{activeItems.length})                  </label>
                   <button
                     type="button"
                     onClick={() =>
@@ -549,47 +586,65 @@ const handleConfirmCancel = async (e) => {
                   {activeItems.map((item) => {
                     const isChecked = selectedCancelIds.includes(item._id);
                     return (
-                      <div
+                                    <div
                         key={item._id}
-                        onClick={() =>
-                          setSelectedCancelIds((prev) =>
-                            isChecked ? prev.filter((idVal) => idVal !== item._id) : [...prev, item._id]
-                          )
-                        }
-                        className={`flex items-center justify-between gap-3 p-3 rounded-sm border cursor-pointer transition-all ${
+                        className={`rounded-sm border transition-all ${
                           isChecked
                             ? 'border-[#FFE9B0] bg-[#172A21]/70 ring-1 ring-[#FFE9B0]/30'
                             : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40'
                         }`}
                       >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 transition-colors ${
-                              isChecked
-                                ? 'bg-[#FFE9B0] border-[#FFE9B0] text-[#131313]'
-                                : 'border-gray-500 bg-transparent'
-                            }`}
-                          >
-                            {isChecked && <CheckCircle2 size={12} strokeWidth={3} />}
+                        <div
+                          onClick={() =>
+                            setSelectedCancelIds((prev) =>
+                              isChecked ? prev.filter((idVal) => idVal !== item._id) : [...prev, item._id]
+                            )
+                          }
+                          className="flex items-center justify-between gap-3 p-3 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 transition-colors ${
+                                isChecked
+                                  ? 'bg-[#FFE9B0] border-[#FFE9B0] text-[#131313]'
+                                  : 'border-gray-500 bg-transparent'
+                              }`}
+                            >
+                              {isChecked && <CheckCircle2 size={12} strokeWidth={3} />}
+                            </span>
+                            <div className="w-12 h-12 rounded-sm bg-black border border-[#30463B]/50 overflow-hidden shrink-0">
+                              {item.image && (
+                                <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-[10px] uppercase tracking-widest text-[#D4AF37]">
+                                {item.brand}
+                              </p>
+                              <p className="text-xs font-medium text-white">{item.name}</p>
+                              <p className="text-[10px] text-[#D0C5AF]/70">
+                                {item.color ? `${item.color} • ` : ''}Qty: {item.quantity}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-xs font-mono font-bold text-[#FFE9B0]">
+                            ₹{(item.price * item.quantity).toLocaleString('en-IN')}
                           </span>
-                          <div className="w-12 h-12 rounded-sm bg-black border border-[#30463B]/50 overflow-hidden shrink-0">
-                            {item.image && (
-                              <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="text-[10px] uppercase tracking-widest text-[#D4AF37]">
-                              {item.brand}
-                            </p>
-                            <p className="text-xs font-medium text-white">{item.name}</p>
-                            <p className="text-[10px] text-[#D0C5AF]/70">
-                              {item.color ? `${item.color} • ` : ''}Qty: {item.quantity}
-                            </p>
-                          </div>
                         </div>
-                        <span className="text-xs font-mono font-bold text-[#FFE9B0]">
-                          ₹{(item.price * item.quantity).toLocaleString('en-IN')}
-                        </span>
+                        {isChecked && (
+                          <div className="px-3 pb-3 pt-1">
+                            <input
+                              type="text"
+                              value={itemCancelReasons[item._id] || ''}
+                              onChange={(e) =>
+                                setItemCancelReasons((prev) => ({ ...prev, [item._id]: e.target.value }))
+                              }
+                              onClick={(e) => e.stopPropagation()}
+                              placeholder={`Reason for cancelling ${item.name} (optional)...`}
+                              className="luxury-input-sm w-full text-[11px]"
+                            />
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -598,8 +653,7 @@ const handleConfirmCancel = async (e) => {
 
               {/* Reason for Withdrawal */}
               <div className="space-y-2">
-                <label className="luxury-label-sm">Reason for Withdrawal (Optional)</label>
-                <div className="flex flex-wrap gap-1.5">
+                <label className="luxury-label-sm">Reason for Cancellation (Optional)</label>                <div className="flex flex-wrap gap-1.5">
                   {QUICK_CANCEL_REASONS.map((r) => (
                     <button
                       key={r}
@@ -650,10 +704,10 @@ const handleConfirmCancel = async (e) => {
                     className="luxury-btn-gold cursor-pointer disabled:opacity-40"
                   >
                     {submittingAction
-                      ? 'Withdrawing...'
+                      ? 'Cancelling...'
                       : selectedCancelIds.length === activeItems.length
                       ? 'Cancel Entire Order'
-                      : `Withdraw (${selectedCancelIds.length})`}
+                      : `Cancel Items (${selectedCancelIds.length})`}
                   </button>
                 </div>
               </div>

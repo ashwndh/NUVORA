@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Star, ArrowLeft, CheckCircle } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { Star, ArrowLeft, CheckCircle, X } from 'lucide-react';import toast from 'react-hot-toast';
 import api from '../api/axios';
 
 const WriteReview = () => {
   const { productId } = useParams();
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get('orderId');
+  const variantColor = searchParams.get('color') || '';
   const navigate = useNavigate();
 
   const [product, setProduct] = useState(null);
@@ -15,23 +15,24 @@ const WriteReview = () => {
   const [hovered, setHovered] = useState(0);
   const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
-  const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [existingReview, setExistingReview] = useState(null);
-
+  const [selectedImages, setSelectedImages] = useState([]);    // new File objects
+  const [imagePreviews, setImagePreviews] = useState([]);      // previews for new files
+  const [existingImages, setExistingImages] = useState([]);    // already saved S3 URLs
   useEffect(() => {
     const fetchData = async () => {
       try {
         const [prodRes, checkRes] = await Promise.all([
           api.get(`/products/${productId}`),
-          api.get(`/reviews/check?productId=${productId}&orderId=${orderId}`),
-        ]);
+          api.get(`/reviews/check?productId=${productId}&orderId=${orderId}&variantColor=${encodeURIComponent(variantColor)}`),        ]);
         if (prodRes.data.success) setProduct(prodRes.data.product);
-        if (checkRes.data.reviewed) {
+            if (checkRes.data.reviewed) {
           setExistingReview(checkRes.data.review);
           setRating(checkRes.data.review.rating);
           setTitle(checkRes.data.review.title || '');
           setComment(checkRes.data.review.comment || '');
+          setExistingImages(checkRes.data.review.images || []);
         }
       } catch {
         toast.error('Failed to load product');
@@ -39,23 +40,26 @@ const WriteReview = () => {
       }
     };
     if (productId && orderId) fetchData();
-  }, [productId, orderId]);
+   }, [productId, orderId, variantColor]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (rating === 0) return toast.error('Please select a star rating');
-    setLoading(true);
+      setLoading(true);
     try {
-      await api.post('/reviews', {
-        productId,
-        orderId,
-        variantColor: product?.variants?.[0]?.color || '',
-        rating,
-        title,
-        comment,
+      const formData = new FormData();
+      formData.append('productId', productId);
+      formData.append('orderId', orderId);
+      formData.append('variantColor', variantColor || product?.variants?.[0]?.color || '');      formData.append('rating', rating);
+      formData.append('title', title);
+      formData.append('comment', comment);
+      selectedImages.forEach((img) => formData.append('reviewImages', img));
+      existingImages.forEach((url) => formData.append('existingImages', url));
+      await api.post('/reviews', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setSubmitted(true);
-      toast.success('Review submitted!');
+      toast.success(existingReview ? 'Review updated!' : 'Review submitted!');
+      navigate(`/orders/${orderId}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to submit review');
     } finally {
@@ -63,25 +67,6 @@ const WriteReview = () => {
     }
   };
 
-  if (submitted) {
-    return (
-      <div className="min-h-screen bg-[#0B1713] flex items-center justify-center px-4">
-        <div className="text-center space-y-4">
-          <CheckCircle size={56} className="mx-auto text-emerald-400" />
-          <h2 className="text-xl font-heading text-[#FFE9B0] uppercase tracking-wider">
-            Review Submitted
-          </h2>
-          <p className="text-sm text-[#D0C5AF]/70">Thank you for your feedback!</p>
-          <button
-            onClick={() => navigate('/orders')}
-            className="luxury-btn-gold !py-2.5 !px-6 text-xs cursor-pointer mt-2"
-          >
-            Back to Orders
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#0B1713] px-4 py-10">
@@ -188,6 +173,60 @@ const WriteReview = () => {
               className="luxury-input-sm w-full resize-none"
             />
             <p className="text-[10px] text-[#D0C5AF]/40 text-right">{comment.length}/1000</p>
+          </div>
+
+                   {/* Optional Images */}
+                  <div className="space-y-2">
+            <label className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60 flex items-center gap-1.5">
+              Add Photos <span className="text-[#D0C5AF]/40 normal-case">(optional, max 3)</span>
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              {/* Existing saved images */}
+              {existingImages.map((src, i) => (
+                <div key={`existing-${i}`} className="relative w-20 h-20 rounded-sm overflow-hidden border border-[#FFE9B0]/30">
+                  <img src={src} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setExistingImages((p) => p.filter((_, j) => j !== i))}
+                    className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5 text-white cursor-pointer"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+              {/* New images */}
+              {imagePreviews.map((src, i) => (
+                <div key={`new-${i}`} className="relative w-20 h-20 rounded-sm overflow-hidden border border-[#30463B]/60">
+                  <img src={src} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedImages((p) => p.filter((_, j) => j !== i));
+                      setImagePreviews((p) => p.filter((_, j) => j !== i));
+                    }}
+                    className="absolute top-0.5 right-0.5 bg-black/70 rounded-full p-0.5 text-white cursor-pointer"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+              {(existingImages.length + selectedImages.length) < 3 && (
+                <label className="w-20 h-20 rounded-sm border border-dashed border-[#30463B] flex flex-col items-center justify-center cursor-pointer hover:border-[#FFE9B0]/40 transition-colors">
+                  <span className="text-[#D0C5AF]/40 text-[10px] text-center leading-tight">+ Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (!file) return;
+                      setSelectedImages((p) => [...p, file]);
+                      setImagePreviews((p) => [...p, URL.createObjectURL(file)]);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           </div>
 
           <div className="flex gap-3 pt-2">

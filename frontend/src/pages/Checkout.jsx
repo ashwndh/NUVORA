@@ -570,32 +570,33 @@ const Checkout = () => {
                   <span>Subtotal</span>
                   <span className="text-white font-medium">₹{subtotal.toLocaleString('en-IN')}</span>
                 </div>
-                {totalSavings > 0 && (
-                  <div className="flex justify-between text-emerald-400">
+
+                                {totalSavings > 0 && (
+                  <div className="flex justify-between">
                     <span>Edition Savings</span>
-                    <span>- ₹{totalSavings.toLocaleString('en-IN')}</span>
+                    <span className="text-red-400 font-medium">- ₹{totalSavings.toLocaleString('en-IN')}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <span>Estimated GST (18%)</span>
-                  <span className="text-white">₹{taxAmount.toLocaleString('en-IN')}</span>
+                  <span className="text-emerald-400 font-medium">+ ₹{taxAmount.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Armored Insured Shipping</span>
                   {shippingCharge === 0 ? (
                     <span className="text-emerald-400 font-medium">Complimentary (Free)</span>
                   ) : (
-                    <span className="text-white">₹{shippingCharge}</span>
+                    <span className="text-emerald-400 font-medium">+ ₹{shippingCharge}</span>
                   )}
                 </div>
-                             {shippingCharge > 0 && (
+                {shippingCharge > 0 && (
                   <p className="text-[10px] text-[#D0C5AF]/60 italic">
                     Free insured shipping on orders above ₹2,999
                   </p>
                 )}
 
                 {appliedCoupon && couponDiscount > 0 && (
-                  <div className="flex justify-between items-center text-emerald-400 pt-1">
+                  <div className="flex justify-between items-center text-red-400 pt-1">
                     <span className="flex items-center gap-1.5">
                       <Ticket size={13} />
                       <span>Coupon ({appliedCoupon.code})</span>
@@ -603,6 +604,7 @@ const Checkout = () => {
                     <span>- ₹{couponDiscount.toLocaleString('en-IN')}</span>
                   </div>
                 )}
+
               </div>
 
               {/* Add / Remove Coupon Trigger (Figma Style) */}

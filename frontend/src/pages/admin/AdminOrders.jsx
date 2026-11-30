@@ -414,8 +414,8 @@ const AdminOrders = () => {
                                   title={isDisabled ? `Cannot revert from ${order.orderStatus} to ${st}` : ''}
                                   className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
                                 >
-                                  {st} {isDisabled ? '(Locked)' : ''}
-                                </option>
+                                {st}                        
+                              </option>
                               );
                             })}
                           </select>

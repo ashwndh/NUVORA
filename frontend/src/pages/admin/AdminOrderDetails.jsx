@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, User, Banknote, Watch, CheckCircle2, AlertTriangle } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { ArrowLeft, MapPin, User, Banknote, Watch, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';import toast from 'react-hot-toast';
 import AdminLayout from './AdminLayout';
 import api from '../../api/axios';
 
@@ -84,6 +83,8 @@ const AdminOrderDetails = () => {
   const [adminNote, setAdminNote] = useState('');
   const [returnNote, setReturnNote] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [cancellingItem, setCancellingItem] = useState(null);
+  const [itemCancelReason, setItemCancelReason] = useState('');
 
   const fetchOrder = async () => {
     try {
@@ -113,8 +114,33 @@ const AdminOrderDetails = () => {
     fetchOrder();
   }, [id]);
 
-  const handleUpdateOrderStatus = async (e) => {
+ 
+
+  const handleCancelItemAdmin = async (e) => {
     e.preventDefault();
+    if (!cancellingItem) return;
+    setUpdating(true);
+    try {
+      const res = await api.patch(`/admin/orders/${id}/items/${cancellingItem._id}/cancel`, {
+        reason: itemCancelReason.trim(),
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setOrder(res.data.order);
+        if (ORDER_STATUSES.includes(res.data.order.orderStatus)) {
+          setSelectedOrderStatus(res.data.order.orderStatus);
+        }
+        setCancellingItem(null);
+        setItemCancelReason('');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to cancel item');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleUpdateOrderStatus = async (e) => {    e.preventDefault();
     setUpdating(true);
     try {
       const res = await api.patch(`/admin/orders/${id}/status`, {
@@ -245,7 +271,7 @@ const AdminOrderDetails = () => {
                           }
                           className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
                         >
-                          {st} {isDisabled ? '(Locked)' : ''}
+                          {st}
                         </option>
                       );
                     })}
@@ -305,8 +331,8 @@ const AdminOrderDetails = () => {
                             }
                             className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
                           >
-                            {st} {isDisabled ? '(Locked)' : ''}
-                          </option>
+                         {st}
+                    </option>
                         );
                       })}
                       
@@ -397,18 +423,38 @@ const AdminOrderDetails = () => {
                             }`}>
                               {item.itemStatus}
                             </span>
-                            {item.itemStatus === 'Cancelled' && item.cancelReason && (
+                                                    {item.itemStatus === 'Cancelled' && item.cancelReason && (
                               <p className="text-[10px] text-red-300/80 italic">
                                 Reason: {item.cancelReason}
+                              </p>
+                            )}
+                            {item.itemStatus !== 'Active' && item.itemStatus !== 'Cancelled' && item.returnReason && (
+                              <p className="text-[10px] text-amber-300/80 italic">
+                                Return Reason: {item.returnReason}
                               </p>
                             )}
                           </div>
                         )}
                       </div>
                     </div>
-                    <span className="text-sm font-bold text-[#FFE9B0]">
-                      ₹{(item.price * item.quantity).toLocaleString('en-IN')}
-                    </span>
+                                        <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span className="text-sm font-bold text-[#FFE9B0]">
+                        ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                      </span>
+                      {['Pending', 'Shipped', 'Out for Delivery'].includes(order.orderStatus) && item.itemStatus === 'Active' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCancellingItem(item);
+                            setItemCancelReason('');
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-red-950/50 hover:bg-red-900/70 text-red-300 hover:text-white border border-red-500/40 text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                          <XCircle size={11} />
+                          <span>Cancel Item</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -474,8 +520,48 @@ const AdminOrderDetails = () => {
               </div>
             </div>
           </div>
-        </div>
+               </div>
       </div>
+
+      {cancellingItem && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-md">
+            <h3 className="luxury-modal-title">Cancel Item</h3>
+            <p className="text-xs text-[#D0C5AF]/80 mb-4">
+              Cancel <strong className="text-white">{cancellingItem.name}</strong>
+              {cancellingItem.color ? ` (${cancellingItem.color})` : ''}? Stock will be restored and order total will be recalculated.
+            </p>
+            <form onSubmit={handleCancelItemAdmin} className="space-y-4">
+              <div>
+                <label className="luxury-label-sm">Cancellation Reason (Optional)</label>
+                <textarea
+                  rows={3}
+                  value={itemCancelReason}
+                  onChange={(e) => setItemCancelReason(e.target.value)}
+                  placeholder="e.g., Out of stock, Damaged before dispatch, Customer requested..."
+                  className="luxury-input-sm w-full resize-none"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCancellingItem(null)}
+                  className="luxury-btn-outline"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={updating}
+                  className="luxury-btn-gold cursor-pointer"
+                >
+                  {updating ? 'Cancelling...' : 'Confirm Cancel'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 };

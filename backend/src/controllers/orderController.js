@@ -7,6 +7,7 @@ import {
   getAdminOrdersService,
   getAdminOrderByIdService,
   updateAdminOrderStatusService,
+  cancelOrderItemAdminService,
 } from '../services/orderService.js';
 
 // ================= USER CONTROLLERS =================
@@ -55,9 +56,9 @@ export const getMyOrderById = async (req, res, next) => {
 // 4. Cancel Order or Specific Item
 export const cancelOrder = async (req, res, next) => {
   try {
-    const { reason, itemId, itemIds } = req.body;
+    const { reason, itemId, itemIds, items } = req.body;
     const targets = itemIds && itemIds.length > 0 ? itemIds : itemId || null;
-    const order = await cancelOrderService(req.user._id, req.params.id, reason, targets);
+    const order = await cancelOrderService(req.user._id, req.params.id, reason, targets, items);
     res.status(200).json({
       success: true,
       message: targets ? 'Selected timepiece(s) cancelled and stock restored' : 'Order cancelled and stock restored',
@@ -71,8 +72,8 @@ export const cancelOrder = async (req, res, next) => {
 // 5. Request Return (Delivered Orders)
 export const requestReturn = async (req, res, next) => {
   try {
-    const { reason } = req.body;
-    const order = await requestReturnService(req.user._id, req.params.id, reason);
+    const { reason, itemIds, items } = req.body;
+    const order = await requestReturnService(req.user._id, req.params.id, reason, itemIds, items);
     res.status(200).json({
       success: true,
       message: 'Return request submitted successfully',
@@ -114,6 +115,21 @@ export const updateOrderStatusAdmin = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: `Order status updated to ${status}`,
+      order,
+    });
+   } catch (error) {
+    next(error);
+  }
+};
+
+// 9. Admin: Cancel Individual Order Item
+export const cancelOrderItemAdmin = async (req, res, next) => {
+  try {
+    const { reason } = req.body;
+    const order = await cancelOrderItemAdminService(req.params.id, req.params.itemId, reason);
+    res.status(200).json({
+      success: true,
+      message: 'Item cancelled and stock restored',
       order,
     });
   } catch (error) {

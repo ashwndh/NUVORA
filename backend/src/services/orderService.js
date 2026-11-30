@@ -268,7 +268,7 @@ export const getUserOrderByIdService = async (userId, orderId) => {
 };
 
 // 4. Cancel Entire Order or Specific Items (Only while Pending)
-export const cancelOrderService = async (userId, orderId, reason = '', itemIds = null) => {
+export const cancelOrderService = async (userId, orderId, reason = '', itemIds = null, itemReasons = null) => {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
 
@@ -285,13 +285,21 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     ? [itemIds]
     : [];
 
+  const reasonMap = {};
+  if (Array.isArray(itemReasons)) {
+    itemReasons.forEach((entry) => {
+      if (entry.itemId) reasonMap[entry.itemId.toString()] = entry.reason || '';
+    });
+  }
+
   if (targetIds.length > 0) {
     let cancelledNames = [];
     for (const id of targetIds) {
       const targetItem = order.items.id(id);
       if (targetItem && targetItem.itemStatus === 'Active') {
+        const itemReason = reasonMap[id.toString()] ?? reason;
         targetItem.itemStatus = 'Cancelled';
-        targetItem.cancelReason = reason?.trim() || 'Cancelled by customer';
+        targetItem.cancelReason = itemReason?.trim() || 'Cancelled by customer';
         await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
         cancelledNames.push(targetItem.name);
       }
@@ -316,8 +324,7 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     } else {
       order.statusHistory.push({
         status: 'Pending',
-        note: `Withdrawn: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,
-      });
+        note: `Cancelled: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,      });
     }
   } else {
     for (const item of order.items) {
@@ -337,33 +344,107 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
 };
 
 // 5. Request Return (Only when Delivered, Mandatory Reason)
-export const requestReturnService = async (userId, orderId, reason) => {
-  if (!reason || reason.trim().length < 5) {
-    throw Object.assign(
-      new Error('Please provide a valid return reason (minimum 5 characters)'),
-      { statusCode: 400 }
-    );
-  }
-
+export const requestReturnService = async (userId, orderId, reason, itemIds = null, itemReasons = null) => {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
 
-  if (order.orderStatus !== 'Delivered') {
+  const RETURNABLE_STATUSES = [
+    'Delivered',
+    'Return Requested',
+    'Return Approved',
+    'Return in Transit',
+    'Returned',
+    'Refund Processing',
+    'Refunded',
+  ];
+  if (!RETURNABLE_STATUSES.includes(order.orderStatus)) {
     throw Object.assign(
       new Error('Return can only be requested for delivered orders'),
       { statusCode: 400 }
     );
   }
 
-  order.orderStatus = 'Return Requested';
-  order.returnReason = reason.trim();
-  order.items.forEach((item) => {
-    if (item.itemStatus === 'Active') {
-      item.itemStatus = 'Return Requested';
-      item.returnReason = reason.trim();
+  const deliveredTime = new Date(order.deliveredAt || order.createdAt).getTime();
+  if (Date.now() - deliveredTime > 24 * 60 * 60 * 1000) {
+    throw Object.assign(
+      new Error('Return window expired. Returns are only allowed within 24 hours of delivery.'),
+      { statusCode: 400 }
+    );
+  }
+
+  let returnedNames = [];
+  let summaryNotes = [];
+
+  if (Array.isArray(itemReasons) && itemReasons.length > 0) {
+    for (const entry of itemReasons) {
+      if (!entry.reason || entry.reason.trim().length < 5) {
+        throw Object.assign(
+          new Error('Please provide a valid return reason (minimum 5 characters) for each selected item'),
+          { statusCode: 400 }
+        );
+      }
+      const targetItem = order.items.id(entry.itemId);
+      if (targetItem && targetItem.itemStatus === 'Active') {
+        const returnQty = Math.min(Math.max(1, Number(entry.quantity) || targetItem.quantity), targetItem.quantity);
+        if (returnQty < targetItem.quantity) {
+          targetItem.quantity -= returnQty;
+          const itemObj = targetItem.toObject();
+          delete itemObj._id;
+          order.items.push({
+            ...itemObj,
+            quantity: returnQty,
+            itemStatus: 'Return Requested',
+            returnReason: entry.reason.trim(),
+          });
+        } else {
+          targetItem.itemStatus = 'Return Requested';
+          targetItem.returnReason = entry.reason.trim();
+        }
+        returnedNames.push(`${targetItem.name} (x${returnQty})`);
+        summaryNotes.push(`${targetItem.name} (x${returnQty}): ${entry.reason.trim()}`);
+      }
     }
+    if (returnedNames.length === 0) {
+      throw Object.assign(new Error('No active items selected to return'), { statusCode: 400 });
+    }
+  } else {
+    if (!reason || reason.trim().length < 5) {
+      throw Object.assign(
+        new Error('Please provide a valid return reason (minimum 5 characters)'),
+        { statusCode: 400 }
+      );
+    }
+    const targetIds = Array.isArray(itemIds) ? itemIds : itemIds ? [itemIds] : [];
+    if (targetIds.length > 0) {
+      for (const id of targetIds) {
+        const targetItem = order.items.id(id);
+        if (targetItem && targetItem.itemStatus === 'Active') {
+          targetItem.itemStatus = 'Return Requested';
+          targetItem.returnReason = reason.trim();
+          returnedNames.push(targetItem.name);
+        }
+      }
+      if (returnedNames.length === 0) {
+        throw Object.assign(new Error('No active items selected to return'), { statusCode: 400 });
+      }
+    } else {
+      order.items.forEach((item) => {
+        if (item.itemStatus === 'Active') {
+          item.itemStatus = 'Return Requested';
+          item.returnReason = reason.trim();
+          returnedNames.push(item.name);
+        }
+      });
+    }
+    summaryNotes.push(`${returnedNames.join(', ')}: ${reason.trim()}`);
+  }
+
+  order.orderStatus = 'Return Requested';
+  order.returnReason = summaryNotes.join(' | ');
+  order.statusHistory.push({
+    status: 'Return Requested',
+    note: `Return requested (${summaryNotes.join(' | ')})`,
   });
-  order.statusHistory.push({ status: 'Return Requested', note: reason.trim() });
 
   await order.save();
   return order;
@@ -530,23 +611,31 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     }
   }
 
+  const RETURN_FLOW_STATUSES = [
+    'Return Requested',
+    'Return Approved',
+    'Return in Transit',
+    'Returned',
+    'Refund Processing',
+  ];
+
   if (newStatus === 'Returned' && prevStatus !== 'Returned') {
     for (const item of order.items) {
-      if (item.itemStatus !== 'Cancelled' && item.itemStatus !== 'Returned') {
+      if (['Return Requested', 'Return Approved', 'Return in Transit'].includes(item.itemStatus)) {
         item.itemStatus = 'Returned';
         await adjustProductStock(item.product, item.color, item.quantity);
       }
     }
   }
 
-  // Sync item statuses for return lifecycle
+  // Sync item statuses only for items in return lifecycle (keep Active/Cancelled untouched)
   if (
     ['Return Approved', 'Return Rejected', 'Return in Transit', 'Refund Processing', 'Refunded'].includes(
       newStatus
     )
   ) {
     order.items.forEach((item) => {
-      if (item.itemStatus !== 'Cancelled') {
+      if (RETURN_FLOW_STATUSES.includes(item.itemStatus)) {
         item.itemStatus = newStatus;
       }
     });
@@ -561,13 +650,15 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
   }
   if (newStatus === 'Refunded' && prevStatus !== 'Refunded') {
     order.paymentStatus = 'Refunded';
+    const activeTotals = calculateTotals(order.items.filter((i) => i.itemStatus === 'Active'));
+    const refundAmount = Math.max(0, order.totalAmount - activeTotals.totalAmount);
     const orderUser = await User.findById(order.user);
-    if (orderUser) {
-      orderUser.walletBalance = (orderUser.walletBalance || 0) + order.totalAmount;
+    if (orderUser && refundAmount > 0) {
+      orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
       orderUser.walletTransactions.push({
-        amount: order.totalAmount,
+        amount: refundAmount,
         type: 'credit',
-        description: `Refund for returned Order #${order.orderId}`,
+        description: `Refund for returned item(s) in Order #${order.orderId}`,
         orderId: order.orderId,
       });
       await orderUser.save();
@@ -580,6 +671,50 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     status: newStatus,
     note: adminNote?.trim() || `Status updated to ${newStatus} by Admin`,
   });
+
+  await order.save();
+  return order;
+};
+
+// 9. Admin: Cancel Individual Item
+export const cancelOrderItemAdminService = async (orderId, itemId, reason = '') => {
+  const order = await Order.findById(orderId);
+  if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+
+  if (!['Pending', 'Shipped', 'Out for Delivery'].includes(order.orderStatus)) {
+    throw Object.assign(
+      new Error(`Cannot cancel item when order is ${order.orderStatus}`),
+      { statusCode: 400 }
+    );
+  }
+
+  const targetItem = order.items.id(itemId);
+  if (!targetItem || targetItem.itemStatus !== 'Active') {
+    throw Object.assign(new Error('Active item not found in order'), { statusCode: 400 });
+  }
+
+  targetItem.itemStatus = 'Cancelled';
+  targetItem.cancelReason = reason?.trim() || 'Cancelled by Admin';
+  await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
+
+  const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
+  const totals = calculateTotals(order.items);
+  order.subtotal = totals.subtotal;
+  order.discount = totals.discount;
+  order.tax = totals.tax;
+  order.shippingCharge = totals.shippingCharge;
+  order.totalAmount = totals.totalAmount;
+
+  if (!remainingActive) {
+    order.orderStatus = 'Cancelled';
+    order.cancelReason = targetItem.cancelReason;
+    order.statusHistory.push({ status: 'Cancelled', note: `All items cancelled by Admin (${targetItem.cancelReason})` });
+  } else {
+    order.statusHistory.push({
+      status: order.orderStatus,
+      note: `Admin cancelled ${targetItem.name}${reason?.trim() ? ` (${reason.trim()})` : ''}`,
+    });
+  }
 
   await order.save();
   return order;

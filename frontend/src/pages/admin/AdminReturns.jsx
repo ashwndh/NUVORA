@@ -382,7 +382,7 @@ const AdminReturns = () => {
                                 title={isDisabled ? `Cannot revert from ${ret.orderStatus} to ${st}` : ''}
                                 className={isDisabled ? 'bg-[#161616] text-gray-600' : 'bg-[#161616] text-white'}
                               >
-                                {st} {isDisabled ? '(Locked)' : ''}
+                                {st}
                               </option>
                             );
                           })}

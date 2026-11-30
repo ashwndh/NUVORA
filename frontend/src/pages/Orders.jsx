@@ -11,6 +11,7 @@ import {
   X,
   ChevronRight,
   Watch,
+  ArrowLeft,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
@@ -144,9 +145,18 @@ const Orders = () => {
               View and manage your NUVORA purchases.
             </p>
           </div>
-          <span className="text-[11px] font-semibold uppercase tracking-widest px-3.5 py-1.5 rounded-sm bg-[#141414] border border-[#30463B]/60 text-[#FFE9B0]">
-            {filteredOrders.length} {filteredOrders.length === 1 ? 'ORDER' : 'ORDERS'}
-          </span>
+                    <div className="flex items-center gap-3">
+            <span className="text-[11px] font-semibold uppercase tracking-widest px-3.5 py-1.5 rounded-sm bg-[#141414] border border-[#30463B]/60 text-[#FFE9B0]">
+              {filteredOrders.length} {filteredOrders.length === 1 ? 'ORDER' : 'ORDERS'}
+            </span>
+                        <Link
+              to="/shop"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-[#FFE9B0]/15 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#0B1713] border border-[#FFE9B0]/50 text-[11px] font-semibold uppercase tracking-wider transition-all"
+            >
+             <ArrowLeft size={13} />
+              <span>Continue Shopping</span>
+            </Link>
+          </div>
         </div>
 
         {/* 2-Column Layout: Left Account Sidebar + Right Orders List */}
