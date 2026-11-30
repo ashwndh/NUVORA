@@ -42,9 +42,8 @@ const QUICK_CANCEL_REASONS = [
   'Selected wrong color edition',
   'Delivery timeline is too long',
   'Need to update shipping address',
-  'Other personal reason',
+  'Other',
 ];
-
 const OrderDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -55,8 +54,10 @@ const OrderDetails = () => {
   // Figma Cancel Modal State (Select entire order or specific piece + Reason)
    const [showCancelModal, setShowCancelModal] = useState(false);
   const [selectedCancelIds, setSelectedCancelIds] = useState([]);
+  const [selectedCancelReason, setSelectedCancelReason] = useState(QUICK_CANCEL_REASONS[0]);
   const [cancelReason, setCancelReason] = useState('');
   const [itemCancelReasons, setItemCancelReasons] = useState({});
+  const [itemCustomReasons, setItemCustomReasons] = useState({});
   const [submittingAction, setSubmittingAction] = useState(false);
 
   // Return Modal State (Mandatory Reason)
@@ -102,24 +103,39 @@ const OrderDetails = () => {
 const handleConfirmCancel = async (e) => {
   e.preventDefault();
   if (selectedCancelIds.length === 0) {
-    toast.error('Please select at least one product to cancel');    return;
+    toast.error('Please select at least one product to cancel');
+    return;
   }
+
+  const payloadItems = [];
+  for (const itemId of selectedCancelIds) {
+    const sel = itemCancelReasons[itemId] || QUICK_CANCEL_REASONS[0];
+    const custom = (itemCustomReasons[itemId] || '').trim();
+    if (sel === 'Other' && custom.length < 5) {
+      toast.error('Please write a cancellation reason (minimum 5 characters) for "Other"');
+      return;
+    }
+    payloadItems.push({
+      itemId,
+      reason: sel === 'Other' ? custom : sel,
+    });
+  }
+
   setSubmittingAction(true);
   try {
-     const res = await api.patch(`/orders/${id}/cancel`, {
-      reason: cancelReason.trim(),
+    const res = await api.patch(`/orders/${id}/cancel`, {
+      reason: payloadItems[0]?.reason || '',
       itemIds: selectedCancelIds,
-      items: selectedCancelIds.map((itemId) => ({
-        itemId,
-        reason: (itemCancelReasons[itemId] || cancelReason || '').trim(),
-      })),
+      items: payloadItems,
     });
     if (res.data.success) {
       toast.success(res.data.message);
       setOrder(res.data.order);
       setShowCancelModal(false);
+      setSelectedCancelReason(QUICK_CANCEL_REASONS[0]);
       setCancelReason('');
       setItemCancelReasons({});
+      setItemCustomReasons({});
       setSelectedCancelIds([]);
     }
 
@@ -546,8 +562,8 @@ const handleConfirmCancel = async (e) => {
        {/* ROLEX-STYLE MULTI-SELECT CANCEL MODAL */}
       {showCancelModal && (
         <div className="luxury-modal-backdrop">
-          <div className="luxury-modal-box max-w-xl border border-[#D4AF37]/40 bg-[#0B1713]">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#30463B]/60">
+          <div className="luxury-modal-box max-w-2xl border border-[#D4AF37]/40 bg-[#0B1713]">           
+           <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#30463B]/60">
               <div>
                 <span className="text-[10px] uppercase tracking-[0.25em] text-[#D4AF37] font-semibold block">
                   CLIENT CONCIERGE SERVICES
@@ -566,7 +582,8 @@ const handleConfirmCancel = async (e) => {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="luxury-label-sm !mb-0">
-                    Select Products to Cancel ({selectedCancelIds.length}/{activeItems.length})                  </label>
+                    Select Products to Cancel ({selectedCancelIds.length}/{activeItems.length})              
+                        </label>
                   <button
                     type="button"
                     onClick={() =>
@@ -582,8 +599,8 @@ const handleConfirmCancel = async (e) => {
                   </button>
                 </div>
 
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {activeItems.map((item) => {
+                <div className="space-y-3 max-h-96 overflow-y-auto pr-1">        
+                            {activeItems.map((item) => {
                     const isChecked = selectedCancelIds.includes(item._id);
                     return (
                                     <div
@@ -631,18 +648,43 @@ const handleConfirmCancel = async (e) => {
                             ₹{(item.price * item.quantity).toLocaleString('en-IN')}
                           </span>
                         </div>
-                        {isChecked && (
-                          <div className="px-3 pb-3 pt-1">
-                            <input
-                              type="text"
-                              value={itemCancelReasons[item._id] || ''}
-                              onChange={(e) =>
-                                setItemCancelReasons((prev) => ({ ...prev, [item._id]: e.target.value }))
-                              }
-                              onClick={(e) => e.stopPropagation()}
-                              placeholder={`Reason for cancelling ${item.name} (optional)...`}
-                              className="luxury-input-sm w-full text-[11px]"
-                            />
+                                           {isChecked && (
+                          <div
+                            className="px-3 pb-3 pt-2 border-t border-[#30463B]/40 space-y-2"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <label className="luxury-label-sm block text-[10px]">
+                              Reason for cancelling {item.name}
+                            </label>
+                            <select
+                              value={itemCancelReasons[item._id] || QUICK_CANCEL_REASONS[0]}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setItemCancelReasons((prev) => ({ ...prev, [item._id]: val }));
+                                if (val !== 'Other') {
+                                  setItemCustomReasons((prev) => ({ ...prev, [item._id]: '' }));
+                                }
+                              }}
+                              className="luxury-input-sm w-full text-xs"
+                            >
+                              {QUICK_CANCEL_REASONS.map((r) => (
+                                <option key={r} value={r} className="bg-[#0B1713]">
+                                  {r}
+                                </option>
+                              ))}
+                            </select>
+                            {(itemCancelReasons[item._id] || QUICK_CANCEL_REASONS[0]) === 'Other' && (
+                              <textarea
+                                rows="2"
+                                value={itemCustomReasons[item._id] || ''}
+                                onChange={(e) =>
+                                  setItemCustomReasons((prev) => ({ ...prev, [item._id]: e.target.value }))
+                                }
+                                placeholder={`Write reason for cancelling ${item.name} (min 5 characters) *`}
+                                className="luxury-input-sm w-full text-xs resize-none"
+                                required
+                              />
+                            )}
                           </div>
                         )}
                       </div>
@@ -651,32 +693,7 @@ const handleConfirmCancel = async (e) => {
                 </div>
               </div>
 
-              {/* Reason for Withdrawal */}
-              <div className="space-y-2">
-                <label className="luxury-label-sm">Reason for Cancellation (Optional)</label>                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_CANCEL_REASONS.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setCancelReason(r)}
-                      className={`text-[10px] px-2.5 py-1 rounded-sm border transition-colors cursor-pointer ${
-                        cancelReason === r
-                          ? 'bg-[#FFE9B0]/20 border-[#FFE9B0] text-[#FFE9B0]'
-                          : 'bg-[#121212] border-[#30463B]/50 text-[#D0C5AF]/70 hover:text-white'
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  rows="2"
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Optional note for our horological concierge..."
-                  className="luxury-input-sm w-full"
-                />
-              </div>
+           
 
               <div className="flex items-center justify-between pt-3 border-t border-[#30463B]/50">
                 <span className="text-xs text-[#D0C5AF]/70">
