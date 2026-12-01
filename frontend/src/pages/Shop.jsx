@@ -106,6 +106,19 @@ const Shop = () => {
     fetchMetadata();
   }, []);
 
+   // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchInput.trim();
+      if (trimmed !== activeSearch) {
+        setActiveSearch(trimmed);
+        setCurrentPage(1);
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   // 2. Fetch Public Products based on search, sort, filter & page
   useEffect(() => {
     const timer = setTimeout(() => {
