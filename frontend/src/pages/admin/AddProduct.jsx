@@ -303,17 +303,24 @@ const AddProduct = () => {
       errors.description = 'Description must contain actual text (cannot be only symbols or spaces)';
     }
 
-    const regPrice = Number(formData.regularPrice);
-    if (!formData.regularPrice || isNaN(regPrice) || regPrice <= 0) {
-      errors.regularPrice = 'Valid regular price is required';
-    }
-
-    if (formData.salePrice !== '') {
-      const slPrice = Number(formData.salePrice);
-      if (isNaN(slPrice) || slPrice < 0) {
-        errors.salePrice = 'Sale price cannot be negative';
-      } else if (slPrice >= regPrice) {
-        errors.salePrice = 'Sale price must be strictly less than regular price';
+    if (variants.length === 0) {
+      errors.images = 'Please add at least one color edition with price and stock';
+    } else {
+      const invalidPriceVariant = variants.find(
+        (v) => !v.regularPrice || isNaN(Number(v.regularPrice)) || Number(v.regularPrice) <= 0
+      );
+      if (invalidPriceVariant) {
+        errors.images = `Valid regular price is required for "${invalidPriceVariant.color}"`;
+      } else {
+        const invalidSaleVariant = variants.find((v) => {
+          if (v.salePrice === '' || v.salePrice === null || v.salePrice === undefined) return false;
+          const sl = Number(v.salePrice);
+          const rg = Number(v.regularPrice);
+          return isNaN(sl) || sl < 0 || sl >= rg;
+        });
+        if (invalidSaleVariant) {
+          errors.images = `Sale price must be less than regular price for "${invalidSaleVariant.color}"`;
+        }
       }
     }
 
@@ -384,13 +391,14 @@ const AddProduct = () => {
       // Step B: Save Product with S3 URLs
       toast.loading('Publishing product to catalog...', { id: toastId });
 
+      const primaryVariant = finalVariants.find((v) => v.isDefault) || finalVariants[0];
       const productPayload = {
         name: formData.name.trim(),
         brand: formData.brand.trim(),
         category: formData.category,
         description: formData.description.trim(),
-        regularPrice: Number(formData.regularPrice),
-        salePrice: formData.salePrice !== '' ? Number(formData.salePrice) : null,
+        regularPrice: Number(primaryVariant?.regularPrice) || 0,
+        salePrice: primaryVariant?.salePrice !== '' && primaryVariant?.salePrice != null ? Number(primaryVariant.salePrice) : null,
         stock: Number(formData.stock),
         variants: finalVariants, 
         images: s3ImageUrls,
@@ -561,56 +569,7 @@ const AddProduct = () => {
                   Pricing & Inventory
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Regular Price */}
-                  <div>
-                    <label className="luxury-label-sm mb-1">Regular Price (₹) *</label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={formData.regularPrice}
-                      onChange={(e) => {
-                        setFormData({ ...formData, regularPrice: e.target.value });
-                        if (formErrors.regularPrice)
-                          setFormErrors((p) => ({ ...p, regularPrice: '' }));
-                      }}
-                      placeholder="e.g. 850000"
-                      className={`luxury-input-sm font-mono ${
-                        formErrors.regularPrice ? 'border-red-500 focus:border-red-500' : ''
-                      }`}
-                    />
-                    {formErrors.regularPrice && (
-                      <p className="text-red-400 text-[11px] mt-1 font-medium">
-                        {formErrors.regularPrice}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Sale Price */}
-                  <div>
-                    <label className="luxury-label-sm mb-1">Sale Price (₹) (Optional)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={formData.salePrice}
-                      onChange={(e) => {
-                        setFormData({ ...formData, salePrice: e.target.value });
-                        if (formErrors.salePrice) setFormErrors((p) => ({ ...p, salePrice: '' }));
-                      }}
-                      placeholder="e.g. 799000"
-                      className={`luxury-input-sm font-mono ${
-                        formErrors.salePrice ? 'border-red-500 focus:border-red-500' : ''
-                      }`}
-                    />
-                    {formErrors.salePrice && (
-                      <p className="text-red-400 text-[11px] mt-1 font-medium">
-                        {formErrors.salePrice}
-                      </p>
-                    )}
-                  </div>
-                </div>
+         
 
                 {/* ================= COLOR EDITIONS & VARIANT STOCK ================= */}
                 <div className="pt-4 border-t border-[#30463B]/40 space-y-4">

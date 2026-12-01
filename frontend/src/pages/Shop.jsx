@@ -521,10 +521,13 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                   const discountPercent = hasDiscount
                     ? Math.round(((product.regularPrice - product.salePrice) / product.regularPrice) * 100)
                     : 0;
-                  const defaultVariant =
+                                    const defaultVariant =
                     product.variants && product.variants.length > 0
-                      ? product.variants.find((v) => v.stock > 0) || product.variants[0]
+                      ? product.variants.find((v) => v.isDefault) ||
+                        product.variants.find((v) => v.stock > 0) ||
+                        product.variants[0]
                       : null;
+                  const cardImage = defaultVariant?.images?.[0] || product.images?.[0];
                   const targetKey = defaultVariant
                     ? `${product._id}-${defaultVariant.color}`
                     : `${product._id}-default`;
@@ -572,9 +575,9 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
 
                       {/* Product Image */}
                       <div className="w-full aspect-square bg-[#0C0C0C] rounded-sm overflow-hidden mb-4 flex items-center justify-center relative">
-                        {product.images && product.images.length > 0 ? (
+                                          {cardImage ? (
                           <img
-                            src={product.images[0]}
+                            src={cardImage}
                             alt={product.name}
                             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                           />
