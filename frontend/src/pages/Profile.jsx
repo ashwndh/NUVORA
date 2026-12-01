@@ -427,7 +427,14 @@ const Profile = () => {
             </p>
           </div>
 
-               <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#FFE9B0]/15 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#0B1713] border border-[#FFE9B0]/50 text-xs font-semibold uppercase tracking-wider transition-all"
+            >
+              <ArrowLeft size={14} />
+              <span>Continue Shopping</span>
+            </Link>
             {profileData?.hasPassword && (
               <button
                 onClick={() => setShowPasswordModal(true)}
