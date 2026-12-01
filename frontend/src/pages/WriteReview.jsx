@@ -213,15 +213,22 @@ const WriteReview = () => {
               {(existingImages.length + selectedImages.length) < 3 && (
                 <label className="w-20 h-20 rounded-sm border border-dashed border-[#30463B] flex flex-col items-center justify-center cursor-pointer hover:border-[#FFE9B0]/40 transition-colors">
                   <span className="text-[#D0C5AF]/40 text-[10px] text-center leading-tight">+ Photo</span>
-                  <input
+                                  <input
                     type="file"
-                    accept="image/*"
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files[0];
                       if (!file) return;
+                      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+                      if (!allowedTypes.includes(file.type)) {
+                        toast.error('Please upload an image file (jpg, jpeg, png, webp)');
+                        e.target.value = '';
+                        return;
+                      }
                       setSelectedImages((p) => [...p, file]);
                       setImagePreviews((p) => [...p, URL.createObjectURL(file)]);
+                      e.target.value = '';
                     }}
                   />
                 </label>
