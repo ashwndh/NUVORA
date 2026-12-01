@@ -91,3 +91,50 @@ export const checkUserReview = async (req, res, next) => {
     next(error);
   }
 };
+
+// GET /api/admin/reviews — Admin: View all reviews (Read-only)
+export const getAllReviewsAdmin = async (req, res, next) => {
+  try {
+    const { search = '', rating = 'all', page = 1, limit = 10 } = req.query;
+
+    const query = {};
+    if (rating !== 'all' && !isNaN(Number(rating))) {
+      query.rating = Number(rating);
+    }
+
+    const allReviews = await Review.find(query)
+      .populate('product', 'name brand images variants')
+      .populate('user', 'name email')
+      .populate('order', 'orderId')
+      .sort({ createdAt: -1 });
+
+    const term = search.trim().toLowerCase();
+    const filtered = term
+      ? allReviews.filter(
+          (r) =>
+            r.product?.name?.toLowerCase().includes(term) ||
+            r.user?.name?.toLowerCase().includes(term) ||
+            r.title?.toLowerCase().includes(term) ||
+            r.comment?.toLowerCase().includes(term) ||
+            r.variantColor?.toLowerCase().includes(term) ||
+            r.order?.orderId?.toLowerCase().includes(term)
+        )
+      : allReviews;
+
+    const currentPage = Math.max(1, parseInt(page, 10) || 1);
+    const perPage = Math.max(1, parseInt(limit, 10) || 10);
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / perPage) || 1;
+    const paginated = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+    res.json({
+      success: true,
+      reviews: paginated,
+      total,
+      page: currentPage,
+      totalPages,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

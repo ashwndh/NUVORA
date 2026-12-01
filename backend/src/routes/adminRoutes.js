@@ -31,6 +31,7 @@ import {
   updateOrderStatusAdmin,
   cancelOrderItemAdmin,
 } from '../controllers/orderController.js';
+import { getAllReviewsAdmin } from '../controllers/reviewController.js';
 
 const router = express.Router();
 
@@ -88,4 +89,8 @@ router.get('/orders', getAllOrdersAdmin);
 router.get('/orders/:id', getOrderByIdAdmin);
 router.patch('/orders/:id/status', updateOrderStatusAdmin);
 router.patch('/orders/:id/items/:itemId/cancel', cancelOrderItemAdmin);
+
+// Review Management (Read-only)
+router.get('/reviews', getAllReviewsAdmin);
+
 export default router;
