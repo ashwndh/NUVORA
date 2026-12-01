@@ -26,6 +26,7 @@ const Profile = () => {
     isDefault: false,
   });
   const [addressErrors, setAddressErrors] = useState({});
+  const [cityOptions, setCityOptions] = useState([]);
 
   // Change Password Modal States
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -140,21 +141,31 @@ const Profile = () => {
       try {
         const res = await fetch(`https://api.postalpincode.in/pincode/${rawVal}`);
         const data = await res.json();
-        if (data && data[0]?.Status === 'Success' && data[0].PostOffice?.length > 0) {
+            if (data && data[0]?.Status === 'Success' && data[0].PostOffice?.length > 0) {
           const postOffice = data[0].PostOffice[0];
+          const options = [...new Set(
+            data[0].PostOffice.flatMap((po) => [po.Name, po.Block, po.District])
+              .filter(Boolean)
+              .map((s) => s.trim())
+          )];
+          setCityOptions(options);
           setAddressForm((prev) => ({
             ...prev,
-            city: postOffice.District || postOffice.Name || prev.city,
+            city: options[0] || postOffice.District || postOffice.Name || prev.city,
             state: postOffice.State || prev.state,
           }));
           setAddressErrors((prev) => ({ ...prev, pincode: '', city: '', state: '' }));
-          toast.success(`Location detected: ${postOffice.District || postOffice.Name}, ${postOffice.State}`);
+          toast.success(`Location detected: ${options[0] || postOffice.District}, ${postOffice.State}`);
         } else {
+          setCityOptions([]);
           setAddressErrors((prev) => ({ ...prev, pincode: 'Invalid Pincode: location not found' }));
         }
       } catch (err) {
+        setCityOptions([]);
         console.error('Pincode fetch error:', err);
       }
+    } else {
+      setCityOptions([]);
     }
   };
 
@@ -662,17 +673,32 @@ const Profile = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* City */}
-                <div>
+                          <div>
                   <label className="luxury-label-sm">City *</label>
-                  <input
-                    type="text"
-                    name="city"
-                    maxLength={30}
-                    value={addressForm.city}
-                    onChange={handleAddressInputChange}
-                    placeholder="City / District"
-                    className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
-                  />
+                  {cityOptions.length > 0 ? (
+                    <select
+                      name="city"
+                      value={addressForm.city}
+                      onChange={handleAddressInputChange}
+                      className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
+                    >
+                      {cityOptions.map((c) => (
+                        <option key={c} value={c} className="bg-[#0B1713]">
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      name="city"
+                      maxLength={30}
+                      value={addressForm.city}
+                      onChange={handleAddressInputChange}
+                      placeholder="City / District"
+                      className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
+                    />
+                  )}
                   {addressErrors.city && (
                     <p className="luxury-error-text mt-1">{addressErrors.city}</p>
                   )}

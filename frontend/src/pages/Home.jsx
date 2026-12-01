@@ -18,7 +18,11 @@ const Home = () => {
   const [categories, setCategories] = useState([]);
     const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const searchRef = useRef(null);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const accountMenuRef = useRef(null);
 
@@ -27,10 +31,40 @@ const Home = () => {
       if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
         setShowAccountMenu(false);
       }
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowSearchDropdown(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Debounced live search on Home
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSearchResults([]);
+      setShowSearchDropdown(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await api.get('/products', { params: { search: trimmed, limit: 5 } });
+        if (res.data.success) {
+          setSearchResults(res.data.products || []);
+          setShowSearchDropdown(true);
+        }
+      } catch {
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
     const handleLogout = async () => {
     await logout();
@@ -129,15 +163,18 @@ const Home = () => {
 
         {/* Center Pill Search Bar (Functional) */}
                {/* Center Pill Search Bar (Clickable Search Icon & Enter) */}
-        <form
+              <form
+          ref={searchRef}
           onSubmit={handleSearchSubmit}
           className="hidden md:flex items-center w-full max-w-md mx-8 relative"
         >
           <input
             type="text"
             value={searchQuery}
+            onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search men's luxury timepieces..."            className="w-full bg-[#181818]/80 text-xs text-gray-200 placeholder:text-gray-400 pl-5 pr-11 py-2.5 rounded-full border border-gray-700/60 focus:outline-none focus:border-[#D4AF37] transition-colors backdrop-blur-sm"
+            placeholder="Search men's luxury timepieces..."
+            className="w-full bg-[#181818]/80 text-xs text-gray-200 placeholder:text-gray-400 pl-5 pr-11 py-2.5 rounded-full border border-gray-700/60 focus:outline-none focus:border-[#D4AF37] transition-colors backdrop-blur-sm"
           />
           <button
             type="submit"
@@ -146,6 +183,50 @@ const Home = () => {
           >
             <Search size={16} />
           </button>
+
+          {showSearchDropdown && searchQuery.trim() && (
+            <div className="absolute left-0 right-0 top-full mt-2 rounded-sm bg-[#0E1A15] border border-[#30463B] shadow-2xl overflow-hidden z-50">
+              {searching ? (
+                <p className="px-4 py-3 text-xs text-[#D0C5AF]/60">Searching...</p>
+              ) : searchResults.length === 0 ? (
+                <p className="px-4 py-3 text-xs text-[#D0C5AF]/60">No timepieces found</p>
+              ) : (
+                <>
+                  {searchResults.map((p) => {
+                    const img = p.variants?.[0]?.images?.[0] || p.images?.[0];
+                    const price = p.variants?.[0]?.salePrice || p.variants?.[0]?.regularPrice || p.salePrice || p.regularPrice || 0;
+                    return (
+                      <Link
+                        key={p._id}
+                        to={`/product/${p._id}`}
+                        onClick={() => setShowSearchDropdown(false)}
+                        className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#172A21] transition-colors border-b border-[#30463B]/30 last:border-b-0"
+                      >
+                        <div className="w-10 h-10 rounded-sm bg-black border border-[#30463B]/50 overflow-hidden shrink-0">
+                          {img && <img src={img} alt={p.name} className="w-full h-full object-cover" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-white truncate">{p.name}</p>
+                          <p className="text-[10px] text-[#D4AF37] uppercase tracking-wider truncate">
+                            {p.brand?.name || p.brand || 'NUVORA'}
+                          </p>
+                        </div>
+                        <span className="text-xs font-mono font-bold text-[#FFE9B0] shrink-0">
+                          ₹{Number(price).toLocaleString('en-IN')}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 text-[11px] uppercase tracking-wider text-[#FFE9B0] bg-[#14221B] hover:bg-[#1A2D24] border-t border-[#30463B]/50 font-semibold cursor-pointer"
+                  >
+                    View all results for "{searchQuery.trim()}"
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </form>
 
         {/* Right Icon Actions */}

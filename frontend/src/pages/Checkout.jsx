@@ -93,8 +93,9 @@ const Checkout = () => {
     pincode: '',
     isDefault: false,
   });
-   const [addressErrors, setAddressErrors] = useState({});
+  const [addressErrors, setAddressErrors] = useState({});
   const [verifiedPostal, setVerifiedPostal] = useState(null);
+  const [cityOptions, setCityOptions] = useState([]);
 
   // Coupon States
   const [showCouponModal, setShowCouponModal] = useState(false);
@@ -227,11 +228,18 @@ const Checkout = () => {
         const data = await res.json();
         if (data?.[0]?.Status === 'Success' && data[0].PostOffice?.length > 0) {
           const po = data[0].PostOffice[0];
-          const detectedCity = po.District || po.Name || '';
+          const options = [...new Set(
+            data[0].PostOffice.flatMap((item) => [item.Name, item.Block, item.District])
+              .filter(Boolean)
+              .map((s) => s.trim())
+          )];
+          const detectedCity = options[0] || po.District || po.Name || '';
           const detectedState = po.State || '';
+          setCityOptions(options);
           setVerifiedPostal({
             pincode: rawVal,
             city: detectedCity,
+            cities: options,
             state: detectedState,
           });
           setAddressForm((prev) => ({
@@ -241,10 +249,12 @@ const Checkout = () => {
           }));
           setAddressErrors((prev) => ({ ...prev, pincode: '', city: '', state: '' }));
         } else {
+          setCityOptions([]);
           setVerifiedPostal(null);
           setAddressErrors((prev) => ({ ...prev, pincode: 'Invalid pincode — no location found' }));
         }
       } catch {
+        setCityOptions([]);
         setVerifiedPostal(null);
       }
     } else {
@@ -262,9 +272,9 @@ const Checkout = () => {
     if (!addressForm.state.trim()) errs.state = 'State is required';
     if (!/^[1-9][0-9]{5}$/.test(addressForm.pincode)) errs.pincode = 'Enter valid 6-digit pincode';
         if (verifiedPostal && verifiedPostal.pincode === addressForm.pincode) {
-      if (
-        verifiedPostal.city &&
-        addressForm.city.trim().toLowerCase() !== verifiedPostal.city.toLowerCase()
+         if (
+        verifiedPostal.cities?.length > 0 &&
+        !verifiedPostal.cities.some((c) => c.toLowerCase() === addressForm.city.trim().toLowerCase())
       ) {
         errs.city = `City does not match pincode (${verifiedPostal.city})`;
       }
@@ -731,15 +741,30 @@ const Checkout = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
+                       <div>
                   <label className="luxury-label-sm">City *</label>
-                  <input
-                    type="text"
-                    name="city"
-                    value={addressForm.city}
-                    onChange={handleAddressInputChange}
-                    className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
-                  />
+                  {cityOptions.length > 0 ? (
+                    <select
+                      name="city"
+                      value={addressForm.city}
+                      onChange={handleAddressInputChange}
+                      className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
+                    >
+                      {cityOptions.map((c) => (
+                        <option key={c} value={c} className="bg-[#0B1713]">
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      name="city"
+                      value={addressForm.city}
+                      onChange={handleAddressInputChange}
+                      className={`luxury-input-sm ${addressErrors.city ? 'luxury-input-error' : ''}`}
+                    />
+                  )}
                   {addressErrors.city && (
                     <p className="luxury-error-text mt-1">{addressErrors.city}</p>
                   )}
