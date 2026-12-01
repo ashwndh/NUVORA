@@ -136,8 +136,7 @@ const Orders = () => {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-8 py-10 flex-1 w-full">
         {/* Page Title Row (Matching Figma) */}
-        <div className="flex items-end justify-between gap-4 mb-8 pb-6 border-b border-[#30463B]/40">
-          <div>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 pb-6 border-b border-[#30463B]/50">          <div>
             <h1 className="text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide uppercase">
               MY ORDERS
             </h1>
@@ -151,9 +150,9 @@ const Orders = () => {
             </span>
                         <Link
               to="/shop"
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-[#FFE9B0]/15 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#0B1713] border border-[#FFE9B0]/50 text-[11px] font-semibold uppercase tracking-wider transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#FFE9B0]/15 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#0B1713] border border-[#FFE9B0]/50 text-xs font-semibold uppercase tracking-wider transition-all"
             >
-             <ArrowLeft size={13} />
+              <ArrowLeft size={14} />
               <span>Continue Shopping</span>
             </Link>
           </div>

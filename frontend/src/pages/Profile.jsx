@@ -418,12 +418,14 @@ const Profile = () => {
 
         {/* Page Title */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b border-[#30463B]/50 pb-6">
-          <div>
+              <div>
             <h1 className="text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide uppercase">
-              MY ACCOUNT
+              {activeTab === 'addresses' ? 'SAVED ADDRESSES' : 'MY ACCOUNT'}
             </h1>
             <p className="text-xs text-[#D0C5AF]/70 mt-1">
-              Manage your personal information, security, and addresses.
+              {activeTab === 'addresses'
+                ? 'Manage your delivery addresses.'
+                : 'Manage your personal information, security, and addresses.'}
             </p>
           </div>
 
@@ -435,18 +437,22 @@ const Profile = () => {
               <ArrowLeft size={14} />
               <span>Continue Shopping</span>
             </Link>
-            {profileData?.hasPassword && (
-              <button
-                onClick={() => setShowPasswordModal(true)}
-                className="luxury-btn-outline"
-              >
-                <Key size={14} /> Change Password
-              </button>
-            )}
+                       {activeTab === 'profile' && (
+              <>
+                {profileData?.hasPassword && (
+                  <button
+                    onClick={() => setShowPasswordModal(true)}
+                    className="luxury-btn-outline"
+                  >
+                    <Key size={14} /> Change Password
+                  </button>
+                )}
 
-            <Link to="/profile/edit" className="luxury-btn-gold">
-              <Edit2 size={14} /> Edit Profile
-            </Link>
+                <Link to="/profile/edit" className="luxury-btn-gold">
+                  <Edit2 size={14} /> Edit Profile
+                </Link>
+              </>
+            )}
           </div>
 
         </div>
