@@ -28,13 +28,32 @@ const Cart = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-   const { items, subtotal, totalItems, hasOutOfStock, hasUnlisted, loading, actionLoading } =
+    const { items, totalItems, hasOutOfStock, hasUnlisted, loading, actionLoading } =
     useSelector((state) => state.cart);
   const [itemToDelete, setItemToDelete] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
 
-  const gstAmount = Math.round(subtotal * 0.18);
-  const shippingCharge = subtotal > 2999 || subtotal === 0 ? 0 : 150;
-  const estimatedTotal = subtotal + gstAmount + shippingCharge;
+  // Auto-select all available items when cart loads
+  useEffect(() => {
+    const validIds = items
+      .filter((i) => !i.isProductUnlisted && !i.isOutOfStock && i.product)
+      .map((i) => i._id);
+    setSelectedIds(validIds);
+  }, [items]);
+
+  const toggleSelectItem = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const selectedItems = items.filter(
+    (i) => selectedIds.includes(i._id) && !i.isProductUnlisted && !i.isOutOfStock && i.product
+  );
+  const selectedSubtotal = selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const gstAmount = Math.round(selectedSubtotal * 0.18);
+  const shippingCharge = selectedSubtotal > 2999 || selectedSubtotal === 0 ? 0 : 150;
+  const estimatedTotal = selectedSubtotal + gstAmount + shippingCharge;
 
   useEffect(() => {
     if (user) {
@@ -193,9 +212,16 @@ const Cart = () => {
                       isUnavailable || isSoldOut ? 'border-red-500/40 bg-red-950/10' : ''
                     }`}
                   >
-                    {/* Image & Title */}
+                    {/* Checkbox + Image & Title */}
                     <div className="flex items-center gap-4 flex-1">
-                                        <div className="w-20 h-20 bg-[#0C0C0C] border border-[#30463B]/60 rounded-sm overflow-hidden shrink-0 flex items-center justify-center">
+                      <input
+                        type="checkbox"
+                        disabled={isUnavailable || isSoldOut}
+                        checked={!isUnavailable && !isSoldOut && selectedIds.includes(item._id)}
+                        onChange={() => toggleSelectItem(item._id)}
+                        className="w-4 h-4 accent-[#FFE9B0] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                      />
+                      <div className="w-20 h-20 bg-[#0C0C0C] border border-[#30463B]/60 rounded-sm overflow-hidden shrink-0 flex items-center justify-center">
                         {item.image || (prod?.images && prod.images.length > 0) ? (
                           <img
                             src={item.image || prod.images[0]}
@@ -339,8 +365,8 @@ const Cart = () => {
                 <div className="space-y-3 text-xs text-[#D0C5AF]/80">
                   <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span className="font-semibold text-white">
-                      ₹{subtotal.toLocaleString('en-IN')}
+                                     <span className="font-semibold text-white">
+                      ₹{selectedSubtotal.toLocaleString('en-IN')}
                     </span>
                   </div>
 
@@ -369,31 +395,38 @@ const Cart = () => {
                 </div>
 
                 {/* Requirement: Disable out of stock products and restrict checkout */}
-                <button
+                          <button
                   type="button"
-                  disabled={hasOutOfStock || hasUnlisted || items.length === 0}
+                  disabled={selectedItems.length === 0}
                   onClick={async () => {
                     try {
                       const latestCart = await dispatch(fetchCart()).unwrap();
-                      if (latestCart.hasOutOfStock || latestCart.hasUnlisted) {
-                        toast.error('Some items in your bag are out of stock or exceed available quantity.');
+                      const chosenLatest = (latestCart.items || []).filter((i) =>
+                        selectedIds.includes(i._id)
+                      );
+                      if (
+                        chosenLatest.length === 0 ||
+                        chosenLatest.some((i) => i.isOutOfStock || i.isProductUnlisted)
+                      ) {
+                        toast.error('One or more selected items are unavailable or out of stock.');
                         return;
                       }
-                      navigate('/checkout');
+                      sessionStorage.setItem('checkoutItemIds', JSON.stringify(selectedIds));
+                      navigate('/checkout', { state: { selectedCartItemIds: selectedIds } });
                     } catch {
                       toast.error('Unable to verify stock. Please try again.');
                     }
                   }}
-                   className={`w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-md ${
-                    hasOutOfStock || hasUnlisted || items.length === 0
+                  className={`w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-md ${
+                    selectedItems.length === 0
                       ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700 opacity-60'
                       : 'luxury-btn-primary cursor-pointer'
                   }`}
                 >
                   <span>
-                    {hasOutOfStock || hasUnlisted
-                      ? 'Resolve Stock Conflicts'
-                      : 'Proceed to Checkout'}
+                    {selectedItems.length === 0
+                      ? 'Select Items to Checkout'
+                      : `Proceed to Checkout (${selectedItems.length})`}
                   </span>
                   <ArrowRight size={14} />
                 </button>

@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import { Link, useNavigate, useLocation } from 'react-router-dom';import { useDispatch, useSelector } from 'react-redux';
 import {
   MapPin,
   Plus,
@@ -69,13 +68,32 @@ const AVAILABLE_COUPONS = [
 ];
 
 const Checkout = () => {
-  const navigate = useNavigate();
+   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
   const { user } = useAuth();
-  const { items, subtotal, hasOutOfStock, hasUnlisted, loading: cartLoading } = useSelector(
+  const { items: rawCartItems, loading: cartLoading } = useSelector(
     (state) => state.cart
   );
 
+  const storedIds = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('checkoutItemIds') || '[]');
+    } catch {
+      return [];
+    }
+  })();
+  const selectedCartItemIds =
+    location.state?.selectedCartItemIds?.length > 0
+      ? location.state.selectedCartItemIds
+      : storedIds;
+
+  const items =
+    selectedCartItemIds.length > 0
+      ? rawCartItems.filter((i) => selectedCartItemIds.includes(i._id))
+      : rawCartItems.filter((i) => !i.isProductUnlisted && !i.isOutOfStock);
+
+  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [loadingAddresses, setLoadingAddresses] = useState(true);
@@ -327,10 +345,14 @@ const Checkout = () => {
 
     setPlacingOrder(true);
     try {
-      // Place Order click ചെയ്യുമ്പോൾ live stock വീണ്ടും check ചെയ്യുന്നു
-      const latestCart = await dispatch(fetchCart()).unwrap();
-      if (latestCart.hasOutOfStock || latestCart.hasUnlisted) {
-        toast.error('Some items in your bag are now out of stock. Please review your bag.');
+         const latestCart = await dispatch(fetchCart()).unwrap();
+      const targetIds = items.map((i) => i._id);
+      const latestChosen = (latestCart.items || []).filter((i) => targetIds.includes(i._id));
+      if (
+        latestChosen.length === 0 ||
+        latestChosen.some((i) => i.isOutOfStock || i.isProductUnlisted)
+      ) {
+        toast.error('Some selected items are now unavailable or out of stock. Please review your bag.');
         navigate('/cart');
         return;
       }
@@ -338,9 +360,11 @@ const Checkout = () => {
         addressId: selectedAddressId,
         paymentMethod: 'COD',
         couponCode: appliedCoupon?.code || '',
+        cartItemIds: targetIds,
       });
 
       if (res.data.success) {
+        sessionStorage.removeItem('checkoutItemIds');
         await dispatch(fetchCart());
         navigate(`/order-success/${res.data.order._id}`, {
           state: { order: res.data.order },

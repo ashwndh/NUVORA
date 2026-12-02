@@ -78,7 +78,7 @@ const AVAILABLE_COUPONS = [
 ];
 
 // 1. Place Order (COD)
-export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '') => {
+export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null) => {
   const user = await User.findById(userId);
   if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
 
@@ -96,9 +96,18 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     throw Object.assign(new Error('Your bag is empty'), { statusCode: 400 });
   }
 
+  const targetIds = Array.isArray(cartItemIds) && cartItemIds.length > 0 ? cartItemIds.map(String) : null;
+  const itemsToOrder = targetIds
+    ? cart.items.filter((i) => targetIds.includes(i._id.toString()))
+    : cart.items;
+
+  if (itemsToOrder.length === 0) {
+    throw Object.assign(new Error('Please select at least one available item to order'), { statusCode: 400 });
+  }
+
   const orderItems = [];
 
-  for (const cartItem of cart.items) {
+  for (const cartItem of itemsToOrder) {
     const prod = cartItem.product;
     if (!prod || prod.isDeleted || (prod.category && prod.category.isDeleted)) {
       throw Object.assign(
@@ -242,8 +251,12 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     statusHistory: [{ status: 'Pending', note: 'Order placed via Cash on Delivery' }],
   });
 
-  // Clear user cart
-  cart.items = [];
+   // Remove only the ordered items from cart (keep unselected/unlisted items)
+  if (targetIds) {
+    cart.items = cart.items.filter((i) => !targetIds.includes(i._id.toString()));
+  } else {
+    cart.items = [];
+  }
   await cart.save();
 
   return order;
