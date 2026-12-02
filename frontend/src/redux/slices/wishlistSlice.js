@@ -19,9 +19,10 @@ const formatItem = (item) => {
     stock: prod.stock !== undefined ? prod.stock : item.stock,
     displayImage: item.image || item.displayImage || (prod.images && prod.images[0]) || '',
     images: prod.images || item.images || [],
-    selectedVariant: color ? { color, colorCode } : null,
+       selectedVariant: color ? { color, colorCode } : null,
     color,
     colorCode,
+    isUnlisted: Boolean(prod.isDeleted || prod.category?.isDeleted),
   };
 };
 

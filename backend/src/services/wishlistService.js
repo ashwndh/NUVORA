@@ -6,14 +6,18 @@ export const getWishlistService = async (userId) => {
   let wishlist = await Wishlist.findOne({ user: userId }).populate({
     path: 'items.product',
     select: 'name brand regularPrice salePrice images stock variants isDeleted category',
+    populate: {
+      path: 'category',
+      select: 'name isDeleted',
+    },
   });
 
   if (!wishlist) {
     wishlist = await Wishlist.create({ user: userId, items: [] });
   }
 
-  // Filter out any permanently deleted/null products
-  wishlist.items = wishlist.items.filter((item) => item.product && !item.product.isDeleted);
+  // Keep unlisted products so UI can show them as Unavailable; only remove null/hard-deleted refs
+  wishlist.items = wishlist.items.filter((item) => Boolean(item.product));
   return wishlist;
 };
 

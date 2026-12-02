@@ -25,6 +25,11 @@ const Wishlist = () => {
       return;
     }
 
+      if (product.isUnlisted) {
+      toast.error('This timepiece is currently unavailable.');
+      return;
+    }
+
     if (product.stock === 0) {
       toast.error('This timepiece is currently sold out.');
       return;
@@ -115,9 +120,10 @@ const resultAction = await dispatch(
           /* Wishlist Grid */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {items.map((product) => {
+                           const isUnlisted = Boolean(product.isUnlisted);
               const isOutOfStock = product.stock === 0;
+              const isUnavailable = isUnlisted || isOutOfStock;
               const hasDiscount = product.salePrice && product.salePrice < product.regularPrice;
-
               return (
                 <div
                   key={product.wishlistKey || product._id}
@@ -150,10 +156,10 @@ const resultAction = await dispatch(
                         <Watch size={36} className="text-gray-600" />
                       )}
 
-                      {isOutOfStock && (
+                                          {isUnavailable && (
                         <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center">
                           <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-1 bg-red-950/80 text-red-300 border border-red-500/40 rounded-full">
-                           Out of Stock
+                            {isUnlisted ? 'Unavailable' : 'Out of Stock'}
                           </span>
                         </div>
                       )}
@@ -193,18 +199,18 @@ const resultAction = await dispatch(
                       )}
                     </div>
 
-                    <button
+                                       <button
                       type="button"
-                      disabled={isOutOfStock || actionLoading}
+                      disabled={isUnavailable || actionLoading}
                       onClick={() => handleMoveToBag(product)}
-                      className={`w-full py-2.5 px-4 rounded-sm text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        isOutOfStock
+                      className={`w-full py-2.5 px-4 rounded-sm text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+                        isUnavailable
                           ? 'bg-[#1C1B1B] text-gray-500 border border-gray-800 cursor-not-allowed'
-                          : 'luxury-btn-primary'
+                          : 'luxury-btn-primary cursor-pointer'
                       }`}
                     >
                       <ShoppingBag size={14} />
-                      <span>{isOutOfStock ? 'Out of Stock' : 'Move To Bag'}</span>
+                      <span>{isUnlisted ? 'Unavailable' : isOutOfStock ? 'Out of Stock' : 'Move To Bag'}</span>
                     </button>
                   </div>
                 </div>
