@@ -2,6 +2,7 @@ import Order from '../models/orderModel.js';
 import Cart from '../models/cartModel.js';
 import Product from '../models/productModel.js';
 import User from '../models/userModel.js';
+import Coupon from '../models/couponModel.js';
 
 // Generate unique sequential Order ID like NUV-2026-0001
 const generateOrderId = async () => {
@@ -69,13 +70,7 @@ const calculateTotals = (items) => {
 };
 
 
-const AVAILABLE_COUPONS = [
-  { code: 'WELCOME10', type: 'percentage', value: 10, minOrder: 0, maxDiscount: 5000 },
-  { code: 'ELITE15', type: 'percentage', value: 15, minOrder: 25000, maxDiscount: 10000 },
-  { code: 'LUXURY20', type: 'percentage', value: 20, minOrder: 50000, maxDiscount: 15000 },
-  { code: 'NUVORA500', type: 'flat', value: 500, minOrder: 5000 },
-  { code: 'FLAT2000', type: 'flat', value: 2000, minOrder: 15000 },
-];
+
 
 // 1. Place Order (COD)
 export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null) => {
@@ -201,12 +196,20 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
   let appliedCouponCode = '';
   let couponDiscount = 0;
 
+  let appliedCouponDoc = null;
   if (couponCode && couponCode.trim() !== '') {
-    const found = AVAILABLE_COUPONS.find(
-      (c) => c.code === couponCode.trim().toUpperCase()
-    );
-    if (!found) {
-      throw Object.assign(new Error('Invalid coupon code'), { statusCode: 400 });
+    const found = await Coupon.findOne({ code: couponCode.trim().toUpperCase() });
+    if (!found || !found.isActive) {
+      throw Object.assign(new Error('Invalid or inactive coupon code'), { statusCode: 400 });
+    }
+    if (new Date(found.expiryDate) < new Date()) {
+      throw Object.assign(new Error('This coupon has expired'), { statusCode: 400 });
+    }
+    if (found.usageLimit !== null && found.usedCount >= found.usageLimit) {
+      throw Object.assign(new Error('Coupon usage limit reached'), { statusCode: 400 });
+    }
+    if (found.usedBy.some((u) => u.toString() === userId.toString())) {
+      throw Object.assign(new Error('You have already used this coupon'), { statusCode: 400 });
     }
     if (subtotal < found.minOrder) {
       throw Object.assign(
@@ -214,6 +217,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
         { statusCode: 400 }
       );
     }
+    appliedCouponDoc = found;
     appliedCouponCode = found.code;
     if (found.type === 'percentage') {
       const raw = Math.round((subtotal * found.value) / 100);
@@ -251,7 +255,14 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     statusHistory: [{ status: 'Pending', note: 'Order placed via Cash on Delivery' }],
   });
 
-   // Remove only the ordered items from cart (keep unselected/unlisted items)
+    if (appliedCouponDoc) {
+    appliedCouponDoc.usedCount += 1;
+    appliedCouponDoc.usedBy.push(userId);
+    await appliedCouponDoc.save();
+  }
+
+  // Remove only the ordered items from cart (keep unselected/unlisted items)
+
   if (targetIds) {
     cart.items = cart.items.filter((i) => !targetIds.includes(i._id.toString()));
   } else {

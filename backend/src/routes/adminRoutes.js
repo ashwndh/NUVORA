@@ -32,6 +32,12 @@ import {
   cancelOrderItemAdmin,
 } from '../controllers/orderController.js';
 import { getAllReviewsAdmin } from '../controllers/reviewController.js';
+import {
+  createCoupon,
+  getAllCouponsAdmin,
+  toggleCouponStatus,
+  deleteCoupon,
+} from '../controllers/couponController.js';
 
 const router = express.Router();
 
@@ -92,5 +98,11 @@ router.patch('/orders/:id/items/:itemId/cancel', cancelOrderItemAdmin);
 
 // Review Management (Read-only)
 router.get('/reviews', getAllReviewsAdmin);
+
+// Coupon Management
+router.get('/coupons', getAllCouponsAdmin);
+router.post('/coupons', createCoupon);
+router.patch('/coupons/:id/toggle', toggleCouponStatus);
+router.delete('/coupons/:id', deleteCoupon);
 
 export default router;
