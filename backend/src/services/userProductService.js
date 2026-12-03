@@ -1,4 +1,5 @@
 import Product from '../models/productModel.js'
+import { getActiveOffersMap, applyOffersToProduct } from '../utils/offerHelper.js';
 import Category from '../models/categoryModel.js'
 import Brand from '../models/brandModel.js';
 
@@ -75,17 +76,19 @@ export const getPublicProductsService=async({
   }
 
   //4.execute queries
-  const [products,totalProducts]=await Promise.all([
+  const [rawProducts, totalProducts, offerMaps] = await Promise.all([
     Product.find(query)
-    .populate('category','name')
-    .sort(sortOption)
-    .skip(skip)
-    .limit(limitNumber),
+      .populate('category', 'name')
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limitNumber),
     Product.countDocuments(query),
+    getActiveOffersMap(),
   ]);
 
-  const totalPages=Math.ceil(totalProducts/limitNumber)||1;
-  return{
+  const products = rawProducts.map((p) => applyOffersToProduct(p, offerMaps));
+  const totalPages = Math.ceil(totalProducts / limitNumber) || 1;
+  return {
     products,
     totalProducts,
     totalPages,
@@ -199,9 +202,10 @@ export const getPublicProductDetailsService = async (productId) => {
       }).select('name description')
     : null;
 
+  const offerMaps = await getActiveOffersMap();
   return {
-    product,
+    product: applyOffersToProduct(product, offerMaps),
     brandInfo,
-    relatedProducts,
+    relatedProducts: relatedProducts.map((rp) => applyOffersToProduct(rp, offerMaps)),
   };
 };

@@ -3,6 +3,7 @@ import Cart from '../models/cartModel.js';
 import Product from '../models/productModel.js';
 import User from '../models/userModel.js';
 import Coupon from '../models/couponModel.js';
+import { getActiveOffersMap, getBestSalePrice } from '../utils/offerHelper.js';
 
 // Generate unique sequential Order ID like NUV-2026-0001
 const generateOrderId = async () => {
@@ -100,6 +101,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     throw Object.assign(new Error('Please select at least one available item to order'), { statusCode: 400 });
   }
 
+    const offerMaps = await getActiveOffersMap();
   const orderItems = [];
 
   for (const cartItem of itemsToOrder) {
@@ -129,7 +131,14 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     }
 
     const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod.regularPrice;
-    const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const rawSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const { salePrice: activeSalePrice } = getBestSalePrice(
+      activeRegPrice,
+      rawSalePrice,
+      prod._id,
+      prod.category,
+      offerMaps
+    );
     const effectivePrice =
       activeSalePrice && activeSalePrice < activeRegPrice ? activeSalePrice : activeRegPrice;
 

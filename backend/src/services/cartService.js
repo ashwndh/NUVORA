@@ -1,6 +1,6 @@
 import Cart from '../models/cartModel.js';
 import Product from '../models/productModel.js';
-
+import { getActiveOffersMap, getBestSalePrice } from '../utils/offerHelper.js';
 /**
  * 1. Get User's Cart with latest product details & stock validation
  */
@@ -29,6 +29,7 @@ export const getCartService = async (userId) => {
   let hasUnlisted = false;
   let subtotal = 0;
   let totalItems = 0;
+  const offerMaps = await getActiveOffersMap();
 
   const validItems = cart.items.map((item) => {
     const prod = item.product;
@@ -45,8 +46,11 @@ export const getCartService = async (userId) => {
     if (isProductUnlisted) hasUnlisted = true;
     if (isOutOfStock) hasOutOfStock = true;
 
-       const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod?.regularPrice;
-    const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod?.salePrice;
+    const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod?.regularPrice;
+    const rawSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod?.salePrice;
+    const { salePrice: activeSalePrice } = prod
+      ? getBestSalePrice(activeRegPrice, rawSalePrice, prod._id, prod.category, offerMaps)
+      : { salePrice: rawSalePrice };
 
     const currentPrice = prod && activeSalePrice && activeSalePrice < activeRegPrice
       ? activeSalePrice
@@ -108,8 +112,16 @@ export const addToCartService = async (userId, productId, quantity = 1, color = 
     error.statusCode = 400;
     throw error;
   }
+  const offerMaps = await getActiveOffersMap();
   const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : product.regularPrice;
-  const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : product.salePrice;
+  const rawSalePrice = variant?.regularPrice > 0 ? variant.salePrice : product.salePrice;
+  const { salePrice: activeSalePrice } = getBestSalePrice(
+    activeRegPrice,
+    rawSalePrice,
+    product._id,
+    product.category,
+    offerMaps
+  );
 
   const effectivePrice = activeSalePrice && activeSalePrice < activeRegPrice
     ? activeSalePrice

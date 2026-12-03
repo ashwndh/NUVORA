@@ -38,6 +38,12 @@ import {
   toggleCouponStatus,
   deleteCoupon,
 } from '../controllers/couponController.js';
+import {
+  createOffer,
+  getAllOffersAdmin,
+  toggleOfferStatus,
+  deleteOffer,
+} from '../controllers/offerController.js';
 
 const router = express.Router();
 
@@ -104,5 +110,11 @@ router.get('/coupons', getAllCouponsAdmin);
 router.post('/coupons', createCoupon);
 router.patch('/coupons/:id/toggle', toggleCouponStatus);
 router.delete('/coupons/:id', deleteCoupon);
+
+// Offer Management
+router.get('/offers', getAllOffersAdmin);
+router.post('/offers', createOffer);
+router.patch('/offers/:id/toggle', toggleOfferStatus);
+router.delete('/offers/:id', deleteOffer);
 
 export default router;
