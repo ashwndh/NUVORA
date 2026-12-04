@@ -1,4 +1,4 @@
-import Brand from '../models/brandModel.js';
+import Brand from '../models/brandModel.js'
 import Product from '../models/productModel.js'; 
 // 1. Create Brand with validation and duplicate prevention
 export const createBrandService = async ({ name, description }) => {
@@ -13,7 +13,7 @@ export const createBrandService = async ({ name, description }) => {
 
   // Case-insensitive duplicate check
   const existing = await Brand.findOne({
-    name: new RegExp(`^${cleanName}$`, 'i'),
+    name: new RegExp(`^${cleanName}$`, 'i')
   });
 
   if (existing) {
@@ -24,7 +24,7 @@ export const createBrandService = async ({ name, description }) => {
 
   const brand = await Brand.create({
     name: cleanName,
-    description: description ? description.trim() : '',
+    description: description ? description.trim() : ''
   });
 
   return brand;
@@ -43,7 +43,7 @@ export const getAllBrandsService = async ({ page = 1, limit = 10, search = '' })
 
    const [rawBrands, totalBrands] = await Promise.all([
     Brand.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNumber),
-    Brand.countDocuments(query),
+    Brand.countDocuments(query)
   ]);
 
   // Count active products associated with each brand
@@ -51,12 +51,12 @@ export const getAllBrandsService = async ({ page = 1, limit = 10, search = '' })
     rawBrands.map(async (brand) => {
       const productCount = await Product.countDocuments({
         brand: { $regex: new RegExp(`^${brand.name.trim()}$`, 'i') },
-        isDeleted: false,
+        isDeleted: false
       });
 
       return {
         ...brand.toObject(),
-        productCount,
+        productCount
       };
     })
   );
@@ -68,7 +68,7 @@ export const getAllBrandsService = async ({ page = 1, limit = 10, search = '' })
     totalBrands,
     totalPages,
     currentPage: pageNumber,
-    limit: limitNumber,
+    limit: limitNumber
   };
 };
 
@@ -96,7 +96,7 @@ export const updateBrandService = async (brandId, { name, description }) => {
   // Check duplicate on other brands
   const duplicate = await Brand.findOne({
     _id: { $ne: brandId },
-    name: new RegExp(`^${cleanName}$`, 'i'),
+    name: new RegExp(`^${cleanName}$`, 'i')
   });
 
   if (duplicate) {
@@ -135,5 +135,5 @@ export const toggleBrandStatusService = async (brandId) => {
   brand.isDeleted = !brand.isDeleted;
   await brand.save();
 
-  return brand;
+  return brand
 };

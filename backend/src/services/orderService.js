@@ -239,6 +239,28 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
   const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
   const orderId = await generateOrderId();
 
+  let initialPaymentStatus = 'Pending';
+  let walletAmountUsed = 0;
+
+  if (paymentMethod === 'WALLET') {
+    if ((user.walletBalance || 0) < finalTotalAmount) {
+      throw Object.assign(
+        new Error(`Insufficient wallet balance. Available: ₹${(user.walletBalance || 0).toLocaleString('en-IN')}`),
+        { statusCode: 400 }
+      );
+    }
+    user.walletBalance -= finalTotalAmount;
+    user.walletTransactions.push({
+      amount: finalTotalAmount,
+      type: 'debit',
+      description: `Payment for Order #${orderId}`,
+      orderId,
+    });
+    await user.save();
+    initialPaymentStatus = 'Paid';
+    walletAmountUsed = finalTotalAmount;
+  }
+
   const order = await Order.create({
     orderId,
     user: userId,
@@ -252,7 +274,8 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       pincode: selectedAddress.pincode,
     },
     paymentMethod,
-    paymentStatus: 'Pending',
+    paymentStatus: initialPaymentStatus,
+    walletAmountUsed,
     subtotal,
     discount,
     couponCode: appliedCouponCode,
@@ -341,14 +364,32 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     if (cancelledNames.length === 0) {
       throw Object.assign(new Error('No active items selected to cancel'), { statusCode: 400 });
     }
-
+    const prevTotal = order.totalAmount;
     const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
     const totals = calculateTotals(order.items);
     order.subtotal = totals.subtotal;
     order.discount = totals.discount;
     order.tax = totals.tax;
     order.shippingCharge = totals.shippingCharge;
-    order.totalAmount = totals.totalAmount;
+    order.totalAmount = remainingActive ? Math.max(0, totals.totalAmount - (order.couponDiscount || 0)) : 0;
+
+    if (order.paymentStatus === 'Paid') {
+      const refundAmt = remainingActive ? Math.max(0, prevTotal - order.totalAmount) : prevTotal;
+      if (refundAmt > 0) {
+        const orderUser = await User.findById(order.user);
+        if (orderUser) {
+          orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmt;
+          orderUser.walletTransactions.push({
+            amount: refundAmt,
+            type: 'credit',
+            description: `Direct refund for cancelled item(s) in Order #${order.orderId}`,
+            orderId: order.orderId,
+          });
+          await orderUser.save();
+        }
+      }
+      if (!remainingActive) order.paymentStatus = 'Refunded';
+    }
 
     if (!remainingActive) {
       order.orderStatus = 'Cancelled';
@@ -357,7 +398,8 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     } else {
       order.statusHistory.push({
         status: 'Pending',
-        note: `Cancelled: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,      });
+        note: `Cancelled: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,
+      });
     }
   } else {
     for (const item of order.items) {
@@ -366,6 +408,20 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
         item.cancelReason = reason?.trim() || 'Cancelled by customer';
         await adjustProductStock(item.product, item.color, item.quantity);
       }
+    }
+    if (order.paymentStatus === 'Paid' && order.totalAmount > 0) {
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + order.totalAmount;
+        orderUser.walletTransactions.push({
+          amount: order.totalAmount,
+          type: 'credit',
+          description: `Direct refund for cancelled Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
+      order.paymentStatus = 'Refunded';
     }
     order.orderStatus = 'Cancelled';
     order.cancelReason = reason?.trim() || 'Cancelled by customer';

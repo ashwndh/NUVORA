@@ -69,7 +69,23 @@ const userSchema = new mongoose.Schema(
         orderId: { type: String, default: '' },
         createdAt: { type: Date, default: Date.now },
       },
-    ],
+       ],
+    referralCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      uppercase: true,
+      trim: true,
+    },
+    referredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    referralRewardClaimed: {
+      type: Boolean,
+      default: false,
+    },
     addresses: [addressSchema],
   },
   {

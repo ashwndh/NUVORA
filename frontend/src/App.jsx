@@ -23,6 +23,7 @@ import Wishlist from './pages/Wishlist';
 import NotFound from './pages/NotFound';
 import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
+import PaymentFailure from './pages/PaymentFailure';
 import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import AdminOrders from './pages/admin/AdminOrders';
@@ -32,6 +33,7 @@ import AdminReturnDetails from './pages/admin/AdminReturnDetails';
 import AdminReviews from './pages/admin/AdminReviews';
 import AdminCoupons from './pages/admin/AdminCoupons';
 import AdminOffers from './pages/admin/AdminOffers';
+import AdminSales from './pages/admin/AdminSales';
 import ReturnRequest from './pages/ReturnRequest';
 import WriteReview from './pages/WriteReview';
 
@@ -81,7 +83,7 @@ function App() {
             <Route path="/shop" element={<Shop />} />
             <Route path="/product/:id" element={<ProductDetails />} />
             <Route path="/cart" element={<Cart />} />
-                <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-otp" element={<VerifyOtp />} />
@@ -90,6 +92,7 @@ function App() {
             <Route path="/profile/edit" element={<EditProfile />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/order-success/:id" element={<OrderSuccess />} />
+            <Route path="/payment-failed" element={<PaymentFailure />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/orders/:id" element={<OrderDetails />} />
             <Route path="/orders/:id/return" element={<ReturnRequest />} />
@@ -111,6 +114,7 @@ function App() {
             <Route path="/admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
             <Route path="/admin/coupons" element={<AdminRoute><AdminCoupons /></AdminRoute>} />
             <Route path="/admin/offers" element={<AdminRoute><AdminOffers /></AdminRoute>} />
+            <Route path="/admin/sales" element={<AdminRoute><AdminSales /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>

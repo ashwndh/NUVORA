@@ -1,19 +1,20 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import GoogleAuthButton from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
-import { useEffect } from 'react';
 
 const Register = () => {
+  const [searchParams] = useSearchParams();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     password: '',
     confirmPassword: '',
+    referralCode: (searchParams.get('ref') || '').toUpperCase(),
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -258,9 +259,25 @@ useEffect(() => {
                 placeholder="••••••••"
                 className={`luxury-input ${errors.confirmPassword ? 'luxury-input-error' : ''}`}
               />
-              {errors.confirmPassword && (
+                         {errors.confirmPassword && (
                 <p className="luxury-error-text">{errors.confirmPassword}</p>
               )}
+            </div>
+
+            {/* Referral Code (Optional) */}
+            <div>
+              <label className="luxury-label">REFERRAL CODE (OPTIONAL)</label>
+              <input
+                type="text"
+                name="referralCode"
+                maxLength={20}
+                value={formData.referralCode}
+                onChange={(e) =>
+                  setFormData({ ...formData, referralCode: e.target.value.toUpperCase() })
+                }
+                placeholder="e.g. NUV-A1B2C3 (Earn ₹500 after 1st order)"
+                className="luxury-input font-mono uppercase"
+              />
             </div>
 
             {/* Submit Button */}

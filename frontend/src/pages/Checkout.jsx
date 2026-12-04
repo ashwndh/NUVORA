@@ -14,6 +14,7 @@ import {
   Loader2,
   Ticket,
   X,
+  Wallet,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
@@ -51,9 +52,11 @@ const Checkout = () => {
 
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const [addresses, setAddresses] = useState([]);
-  const [selectedAddressId, setSelectedAddressId] = useState('');
+   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [walletBalance, setWalletBalance] = useState(0);
 
   // Add/Edit Address Modal States
   const [showAddressModal, setShowAddressModal] = useState(false);
@@ -102,7 +105,8 @@ const Checkout = () => {
     try {
       setLoadingAddresses(true);
       const res = await api.get('/users/profile');
-      if (res.data.success) {
+          if (res.data.success) {
+        setWalletBalance(res.data.user.walletBalance || 0);
         const list = res.data.user.addresses || [];
         setAddresses(list);
         const def = list.find((a) => a.isDefault) || list[0];
@@ -326,9 +330,87 @@ const Checkout = () => {
         navigate('/cart');
         return;
       }
+       if (paymentMethod === 'RAZORPAY') {
+        const { data } = await api.post('/payments/create-order', { amount: finalTotal });
+        if (!data.success) throw new Error('Failed to initialize Razorpay');
+
+        const options = {
+          key: data.key,
+          amount: data.order.amount,
+          currency: data.order.currency,
+          name: 'NUVORA',
+          description: 'Haute Horlogerie Acquisition',
+          order_id: data.order.id,
+          prefill: {
+            name: user?.name || '',
+            email: user?.email || '',
+            contact: user?.phone || '',
+          },
+          theme: { color: '#FFE9B0' },
+          handler: async (response) => {
+            try {
+              const verifyRes = await api.post('/payments/verify', {
+                ...response,
+                addressId: selectedAddressId,
+                couponCode: appliedCoupon?.code || '',
+                cartItemIds: targetIds,
+              });
+              if (verifyRes.data.success) {
+                sessionStorage.removeItem('checkoutItemIds');
+                await dispatch(fetchCart());
+                navigate(`/order-success/${verifyRes.data.order._id}`, {
+                  state: { order: verifyRes.data.order },
+                  replace: true,
+                });
+              }
+            } catch (verifyErr) {
+              navigate('/payment-failed', {
+                state: {
+                  amount: finalTotal,
+                  addressId: selectedAddressId,
+                  couponCode: appliedCoupon?.code || '',
+                  cartItemIds: targetIds,
+                  errorReason: verifyErr.response?.data?.message || 'Payment verification failed',
+                },
+                replace: true,
+              });
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              navigate('/payment-failed', {
+                state: {
+                  amount: finalTotal,
+                  addressId: selectedAddressId,
+                  couponCode: appliedCoupon?.code || '',
+                  cartItemIds: targetIds,
+                  errorReason: 'Payment popup was closed before completing the transaction.',
+                },
+              });
+            },
+          },
+        };
+
+        const rzp = new window.Razorpay(options);
+        rzp.on('payment.failed', (resp) => {
+          navigate('/payment-failed', {
+            state: {
+              amount: finalTotal,
+              addressId: selectedAddressId,
+              couponCode: appliedCoupon?.code || '',
+              cartItemIds: targetIds,
+              errorReason: resp.error?.description || 'Online payment failed.',
+            },
+            replace: true,
+          });
+        });
+        rzp.open();
+        return;
+      }
+
       const res = await api.post('/orders', {
         addressId: selectedAddressId,
-        paymentMethod: 'COD',
+        paymentMethod,
         couponCode: appliedCoupon?.code || '',
         cartItemIds: targetIds,
       });
@@ -503,22 +585,117 @@ const Checkout = () => {
                 </h2>
               </div>
 
-              <div className="p-4 rounded-sm border border-[#FFE9B0] bg-[#172A21]/50 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="w-4 h-4 rounded-full bg-[#FFE9B0] text-[#131313] flex items-center justify-center">
-                    <Check size={10} strokeWidth={3} />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Cash on Delivery (COD)</p>
-                    <p className="text-[11px] text-[#D0C5AF]/70">
-                      Pay in cash or UPI upon armored courier delivery
-                    </p>
+                   <div className="space-y-3">
+                {/* COD */}
+                <div
+                  onClick={() => setPaymentMethod('COD')}
+                  className={`p-4 rounded-sm border flex items-center justify-between cursor-pointer transition-all ${
+                    paymentMethod === 'COD'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        paymentMethod === 'COD'
+                          ? 'bg-[#FFE9B0] text-[#131313]'
+                          : 'border border-gray-500'
+                      }`}
+                    >
+                      {paymentMethod === 'COD' && <Check size={10} strokeWidth={3} />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-white">Cash on Delivery (COD)</p>
+                      <p className="text-[11px] text-[#D0C5AF]/70">
+                        Pay in cash or UPI upon armored courier delivery
+                      </p>
+                    </div>
                   </div>
+                  {paymentMethod === 'COD' && (
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                      Selected
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
-                  Selected
-                </span>
+
+                {/* NUVORA Wallet */}
+                <div
+                  onClick={() => {
+                    if (walletBalance >= finalTotal) setPaymentMethod('WALLET');
+                  }}
+                  className={`p-4 rounded-sm border flex items-center justify-between transition-all ${
+                    walletBalance < finalTotal
+                      ? 'border-[#30463B]/30 bg-[#101613] opacity-60 cursor-not-allowed'
+                      : paymentMethod === 'WALLET'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50 cursor-pointer'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        paymentMethod === 'WALLET'
+                          ? 'bg-[#FFE9B0] text-[#131313]'
+                          : 'border border-gray-500'
+                      }`}
+                    >
+                      {paymentMethod === 'WALLET' && <Check size={10} strokeWidth={3} />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-white flex items-center gap-2">
+                        <Wallet size={14} className="text-[#FFE9B0]" /> NUVORA Wallet
+                      </p>
+                      <p className="text-[11px] text-[#D0C5AF]/70">
+                        Available Balance:{' '}
+                        <strong className="text-[#FFE9B0] font-mono">
+                          ₹{walletBalance.toLocaleString('en-IN')}
+                        </strong>
+                        {walletBalance < finalTotal ? ' (Insufficient balance)' : ''}
+                      </p>
+                    </div>
+                  </div>
+                               {paymentMethod === 'WALLET' && (
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                      Selected
+                    </span>
+                  )}
+                </div>
+
+                {/* Razorpay Online Payment */}
+                <div
+                  onClick={() => setPaymentMethod('RAZORPAY')}
+                  className={`p-4 rounded-sm border flex items-center justify-between cursor-pointer transition-all ${
+                    paymentMethod === 'RAZORPAY'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        paymentMethod === 'RAZORPAY'
+                          ? 'bg-[#FFE9B0] text-[#131313]'
+                          : 'border border-gray-500'
+                      }`}
+                    >
+                      {paymentMethod === 'RAZORPAY' && <Check size={10} strokeWidth={3} />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-white">Razorpay (UPI / Card / NetBanking)</p>
+                      <p className="text-[11px] text-[#D0C5AF]/70">
+                        Instant &amp; secure online payment via Razorpay
+                      </p>
+                    </div>
+                  </div>
+                  {paymentMethod === 'RAZORPAY' && (
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                      Selected
+                    </span>
+                  )}
+                </div>
               </div>
+
             </div>
           </div>
 
@@ -660,8 +837,15 @@ const Checkout = () => {
                 ) : (
                   <>
                     <Lock size={14} />
-                    <span>Place Order (Cash on Delivery)</span>
-                  </>
+                                                <span>
+                      {paymentMethod === 'RAZORPAY'
+                        ? `Pay ₹${finalTotal.toLocaleString('en-IN')} Online (Razorpay)`
+                        : paymentMethod === 'WALLET'
+                        ? 'Pay & Place Order (NUVORA Wallet)'
+                        : 'Place Order (Cash on Delivery)'}
+                    </span>
+           
+                          </>
                 )}
               </button>
 

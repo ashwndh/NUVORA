@@ -42,9 +42,9 @@ import {
   createOffer,
   getAllOffersAdmin,
   toggleOfferStatus,
-  deleteOffer,
+   deleteOffer,
 } from '../controllers/offerController.js';
-
+import { getSalesReport, getDashboardAnalytics } from '../controllers/reportController.js';
 const router = express.Router();
 
 // admin Logout endpoint
@@ -116,5 +116,9 @@ router.get('/offers', getAllOffersAdmin);
 router.post('/offers', createOffer);
 router.patch('/offers/:id/toggle', toggleOfferStatus);
 router.delete('/offers/:id', deleteOffer);
+
+// Sales Reports & Dashboard Analytics
+router.get('/sales-report', getSalesReport);
+router.get('/dashboard', getDashboardAnalytics);
 
 export default router;

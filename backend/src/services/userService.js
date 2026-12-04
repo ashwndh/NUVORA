@@ -1,4 +1,6 @@
+import crypto from 'crypto';
 import User from '../models/userModel.js';
+import Order from '../models/orderModel.js';
 import OTP from '../models/otpModel.js';
 import { sendOtpEmail } from './emailService.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
@@ -8,14 +10,71 @@ const generateOtpNumber = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
+// Helper: Credit ₹500 referral reward once 1st delivered order passes 24hr return window
+const processReferralRewardsForUser = async (user) => {
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+  const creditPair = async (invitee, inviterId) => {
+    const deliveredOrder = await Order.findOne({
+      user: invitee._id,
+      orderStatus: 'Delivered',
+      deliveredAt: { $lte: cutoff },
+      'items.itemStatus': 'Active',
+    });
+    if (!deliveredOrder) return;
+
+    invitee.walletBalance = (invitee.walletBalance || 0) + 500;
+    invitee.walletTransactions.push({
+      amount: 500,
+      type: 'credit',
+      description: 'Referral welcome bonus (1st order completed)',
+      orderId: deliveredOrder.orderId,
+    });
+    invitee.referralRewardClaimed = true;
+    await invitee.save();
+
+    const inviter = await User.findById(inviterId);
+    if (inviter) {
+      inviter.walletBalance = (inviter.walletBalance || 0) + 500;
+      inviter.walletTransactions.push({
+        amount: 500,
+        type: 'credit',
+        description: `Referral reward for inviting ${invitee.name}`,
+        orderId: deliveredOrder.orderId,
+      });
+      await inviter.save();
+    }
+  };
+
+  if (user.referredBy && !user.referralRewardClaimed) {
+    await creditPair(user, user.referredBy);
+  }
+
+  const pendingInvitees = await User.find({
+    referredBy: user._id,
+    referralRewardClaimed: false,
+  });
+  for (const invitee of pendingInvitees) {
+    await creditPair(invitee, user._id);
+  }
+};
+
 //get User Profile
 export const getUserProfileService = async (userId) => {
-  const user = await User.findById(userId);
+  let user = await User.findById(userId);
   if (!user) {
     const err = new Error('User not found');
     err.statusCode = 404;
     throw err;
   }
+
+  if (!user.referralCode) {
+    user.referralCode = `NUV-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    await user.save();
+  }
+
+  await processReferralRewardsForUser(user);
+  user = await User.findById(userId);
 
   const userObj = user.toObject();
   const hasPassword = Boolean(user.password);

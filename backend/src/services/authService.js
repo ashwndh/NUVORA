@@ -1,8 +1,8 @@
-import jwt from 'jsonwebtoken';
-import User from '../models/userModel.js';
-import OTP from '../models/otpModel.js';
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';import User from '../models/userModel.js';
+import OTP from '../models/otpModel.js'
 import { sendOtpEmail } from './emailService.js';
-import { generateAccessToken } from '../utils/generateToken.js';
+import { generateAccessToken } from '../utils/generateToken.js'
 
 // 6-digit OTP generator
 const generateOtpNumber = () => {
@@ -36,8 +36,7 @@ export const sendSignupOtpService = async (email) => {
 };
 
 // verify signup OTP and create Account
-export const verifySignupOtpService = async ({ name, email, phone, password, otp }) => {
-  if (!name?.trim() || !email?.trim() || !password || !otp?.trim()) {
+export const verifySignupOtpService = async ({ name, email, phone, password, otp, referralCode = '' }) => {  if (!name?.trim() || !email?.trim() || !password || !otp?.trim()) {
     const err = new Error('Please fill in all required fields (no empty spaces allowed)');
     err.statusCode = 400;
     throw err;
@@ -87,12 +86,26 @@ export const verifySignupOtpService = async ({ name, email, phone, password, otp
     throw err;
   }
 
+   let referrer = null;
+  if (referralCode && referralCode.trim()) {
+    referrer = await User.findOne({ referralCode: referralCode.trim().toUpperCase() });
+    if (!referrer) {
+      const err = new Error('Invalid referral code');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const newReferralCode = `NUV-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
   const user = await User.create({
     name: name.trim(),
     email: email.trim(),
     phone: phone ? phone.trim() : '',
     password,
     isVerified: true,
+    referralCode: newReferralCode,
+    referredBy: referrer ? referrer._id : null,
   });
 
   await OTP.deleteOne({ _id: otpRecord._id });
