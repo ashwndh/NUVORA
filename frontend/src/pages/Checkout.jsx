@@ -21,7 +21,7 @@ import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { useAuth } from '../context/AuthContext';
-
+import { isValidIndianPhone } from '../utils/phoneValidator';
 
 
 const Checkout = () => {
@@ -96,8 +96,16 @@ const Checkout = () => {
       navigate('/login', { state: { from: '/checkout' } });
       return;
     }
-    dispatch(fetchCart());
+      dispatch(fetchCart());
     fetchCoupons();
+    api.get('/settings/public').then((res) => {
+      if (res.data?.success && res.data.settings) {
+        setShippingConfig({
+          deliveryCharge: res.data.settings.deliveryCharge ?? 150,
+          freeShippingThreshold: res.data.settings.freeShippingThreshold ?? 2999,
+        });
+      }
+    }).catch(() => {});
   }, [user, dispatch, navigate]);
 
   // Fetch User Addresses
@@ -119,6 +127,8 @@ const Checkout = () => {
     }
   };
 
+    const [shippingConfig, setShippingConfig] = useState({ deliveryCharge: 150, freeShippingThreshold: 2999 });
+
   useEffect(() => {
     if (user) fetchAddresses();
   }, [user]);
@@ -130,8 +140,8 @@ const Checkout = () => {
   }, 0);
 
   const taxAmount = Math.round(subtotal * 0.18);
-  const shippingCharge = subtotal > 2999 ? 0 : 150;
-
+  const shippingCharge =
+    subtotal > shippingConfig.freeShippingThreshold ? 0 : shippingConfig.deliveryCharge;
   const couponDiscount = appliedCoupon
     ? appliedCoupon.type === 'percentage'
       ? Math.min(
@@ -257,8 +267,7 @@ const Checkout = () => {
   const validateAddress = () => {
     const errs = {};
     if (!addressForm.fullName.trim()) errs.fullName = 'Full name is required';
-    if (!/^[6-9]\d{9}$/.test(addressForm.phone.trim())) errs.phone = 'Enter valid 10-digit mobile';
-    if (!addressForm.streetAddress.trim() || addressForm.streetAddress.trim().length < 5)
+if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 10-digit mobile';    if (!addressForm.streetAddress.trim() || addressForm.streetAddress.trim().length < 5)
       errs.streetAddress = 'Enter complete street address';
     if (!addressForm.city.trim()) errs.city = 'City is required';
     if (!addressForm.state.trim()) errs.state = 'State is required';

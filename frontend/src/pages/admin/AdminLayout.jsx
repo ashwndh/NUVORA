@@ -55,8 +55,8 @@ const AdminLayout = ({ children }) => {
     { name: 'Sales & Revenue', path: '/admin/sales', icon: <BarChart3 size={18} />, enabled: true },
     { name: 'Coupons', path: '/admin/coupons', icon: <Ticket size={18} />, enabled: true },
     { name: 'Offers', path: '/admin/offers', icon: <Tag size={18} />, enabled: true },
-    { name: 'Referrals', path: '/admin/referrals', icon: <Gift size={18} />, enabled: false },
-    { name: 'Settings', path: '/admin/settings', icon: <Settings size={18} />, enabled: false }
+    { name: 'Referrals', path: '/admin/referrals', icon: <Gift size={18} />, enabled: true },
+    { name: 'Settings', path: '/admin/settings', icon: <Settings size={18} />, enabled: true }
   ];
 
   return (
@@ -97,8 +97,9 @@ const AdminLayout = ({ children }) => {
           {/* Navigation Links (Scrollable if screen is short) */}
           <nav className="p-3 space-y-1 overflow-y-auto flex-1 custom-scrollbar">
             {menuItems.map((item) => {
-              const isActive = location.pathname === item.path;
-
+              const isActive =
+                location.pathname === item.path ||
+                location.pathname.startsWith(`${item.path}/`);
               if (item.enabled) {
                 return (
                   <Link

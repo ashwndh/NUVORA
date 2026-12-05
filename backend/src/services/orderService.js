@@ -3,6 +3,7 @@ import Cart from '../models/cartModel.js';
 import Product from '../models/productModel.js';
 import User from '../models/userModel.js';
 import Coupon from '../models/couponModel.js';
+import GeneralSettings from '../models/generalSettingsModel.js';
 import { getActiveOffersMap, getBestSalePrice } from '../utils/offerHelper.js';
 
 // Generate unique sequential Order ID like NUV-2026-0001
@@ -47,7 +48,7 @@ const adjustProductStock = async (productId, color, delta) => {
 };
 
 // Helper: calculate totals from active items
-const calculateTotals = (items) => {
+const calculateTotals = (items, shippingConfig = { deliveryCharge: 150, freeShippingThreshold: 2999 }) => {
   const activeItems = items.filter((i) => i.itemStatus !== 'Cancelled');
   if (activeItems.length === 0) {
     return { subtotal: 0, discount: 0, tax: 0, shippingCharge: 0, totalAmount: 0 };
@@ -64,7 +65,9 @@ const calculateTotals = (items) => {
   });
 
   const tax = Math.round(subtotal * 0.18); // 18% GST
-  const shippingCharge = subtotal > 2999 ? 0 : 150;
+  const threshold = shippingConfig.freeShippingThreshold ?? 2999;
+  const charge = shippingConfig.deliveryCharge ?? 150;
+  const shippingCharge = subtotal > threshold ? 0 : charge;
   const totalAmount = subtotal + tax + shippingCharge;
 
   return { subtotal, discount, tax, shippingCharge, totalAmount };
@@ -74,8 +77,7 @@ const calculateTotals = (items) => {
 
 
 // 1. Place Order (COD)
-export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null) => {
-  const user = await User.findById(userId);
+export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null, paymentDetails = null) => {  const user = await User.findById(userId);
   if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
 
   const selectedAddress = user.addresses?.id(addressId);
@@ -200,8 +202,12 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     throw err;
   }
 
-  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems);
-
+  const generalSettings = (await GeneralSettings.findOne().lean()) || {
+    deliveryCharge: 150,
+    freeShippingThreshold: 2999,
+  };
+  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems, generalSettings);
+  
   let appliedCouponCode = '';
   let couponDiscount = 0;
 
@@ -259,7 +265,16 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     await user.save();
     initialPaymentStatus = 'Paid';
     walletAmountUsed = finalTotalAmount;
+  } else if (paymentMethod === 'RAZORPAY') {
+    initialPaymentStatus = 'Paid';
   }
+
+  const orderNote =
+    paymentMethod === 'RAZORPAY'
+      ? 'Order placed via Razorpay (Online Payment)'
+      : paymentMethod === 'WALLET'
+      ? 'Order placed via NUVORA Wallet'
+      : 'Order placed via Cash on Delivery';
 
   const order = await Order.create({
     orderId,
@@ -276,6 +291,8 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     paymentMethod,
     paymentStatus: initialPaymentStatus,
     walletAmountUsed,
+    razorpayOrderId: paymentDetails?.razorpay_order_id || '',
+    razorpayPaymentId: paymentDetails?.razorpay_payment_id || '',
     subtotal,
     discount,
     couponCode: appliedCouponCode,
@@ -284,7 +301,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     shippingCharge,
     totalAmount: finalTotalAmount,
     orderStatus: 'Pending',
-    statusHistory: [{ status: 'Pending', note: 'Order placed via Cash on Delivery' }],
+    statusHistory: [{ status: 'Pending', note: orderNote }],
   });
 
     if (appliedCouponDoc) {
@@ -373,8 +390,7 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     order.shippingCharge = totals.shippingCharge;
     order.totalAmount = remainingActive ? Math.max(0, totals.totalAmount - (order.couponDiscount || 0)) : 0;
 
-    if (order.paymentStatus === 'Paid') {
-      const refundAmt = remainingActive ? Math.max(0, prevTotal - order.totalAmount) : prevTotal;
+    if (order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') {      const refundAmt = remainingActive ? Math.max(0, prevTotal - order.totalAmount) : prevTotal;
       if (refundAmt > 0) {
         const orderUser = await User.findById(order.user);
         if (orderUser) {
@@ -409,8 +425,7 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
         await adjustProductStock(item.product, item.color, item.quantity);
       }
     }
-    if (order.paymentStatus === 'Paid' && order.totalAmount > 0) {
-      const orderUser = await User.findById(order.user);
+    if ((order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') && order.totalAmount > 0) {      const orderUser = await User.findById(order.user);
       if (orderUser) {
         orderUser.walletBalance = (orderUser.walletBalance || 0) + order.totalAmount;
         orderUser.walletTransactions.push({

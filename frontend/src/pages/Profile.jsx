@@ -5,14 +5,43 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
+import { isValidIndianPhone } from '../utils/phoneValidator';
+
 
 const Profile = () => {
   const { user, setUser,logout } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const activeTab = tabParam === 'addresses' ? 'addresses' : tabParam === 'wallet' ? 'wallet' : 'profile';
+  const activeTab =
+    tabParam === 'addresses'
+      ? 'addresses'
+      : tabParam === 'wallet'
+      ? 'wallet'
+      : tabParam === 'referrals'
+      ? 'referrals'
+      : 'profile';
   const [profileData, setProfileData] = useState(user || null);
   const [loading, setLoading] = useState(!user);
+  const [referralData, setReferralData] = useState(null);
+  const [loadingReferrals, setLoadingReferrals] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== 'referrals' || !user) return;
+    const fetchReferrals = async () => {
+      try {
+        setLoadingReferrals(true);
+        const res = await api.get('/users/referrals');
+        if (res.data?.success) {
+          setReferralData(res.data);
+        }
+      } catch {
+        toast.error('Failed to load referral tracking');
+      } finally {
+        setLoadingReferrals(false);
+      }
+    };
+    fetchReferrals();
+  }, [activeTab, user]);
 
   // Address Modal States
   const [showAddressModal, setShowAddressModal] = useState(false);
@@ -191,8 +220,7 @@ const Profile = () => {
     const trimmedPhone = (phone || '').trim();
     if (!trimmedPhone) {
       errs.phone = 'Phone number is required';
-    } else if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
-      errs.phone = 'Enter a valid 10-digit mobile number (starts with 6-9)';
+} else if (!isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Enter a valid 10-digit mobile number (starts with 6-9)';
     }
 
     // 3. Street Address: 5-100 characters
@@ -330,10 +358,10 @@ const Profile = () => {
     } else if (currentPassword && currentPassword === newPassword) {
       // Disallow setting the same password
       errs.newPassword = 'New password cannot be the same as current password';
-    } else if (/\s/.test(newPassword)) {
-      errs.newPassword = 'Password cannot contain spaces';
-    } else if (newPassword.length < 6) {
-      errs.newPassword = 'Password must be at least 6 characters';
+      } else if (newPassword !== newPassword.trim()) {
+      errs.newPassword = 'Password cannot start or end with spaces';
+    } else if (newPassword.replace(/\s/g, '').length < 6) {
+      errs.newPassword = 'Password must contain at least 6 characters (excluding spaces)';
     } else if (newPassword.length > 32) {
       errs.newPassword = 'Password cannot exceed 32 characters';
     } else if (!/[A-Z]/.test(newPassword)) {
@@ -493,7 +521,7 @@ const Profile = () => {
               >
                 <MapPin size={15} /> Saved Addresses
               </button>
-              <button
+                           <button
                 type="button"
                 onClick={() => setSearchParams({ tab: 'wallet' })}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider transition-colors cursor-pointer ${
@@ -504,6 +532,18 @@ const Profile = () => {
               >
                 <Wallet size={15} /> My Wallet
               </button>
+              <button
+                type="button"
+                onClick={() => setSearchParams({ tab: 'referrals' })}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+                  activeTab === 'referrals'
+                    ? 'bg-[#172A21]/70 text-[#FFE9B0] border-l-2 border-[#FFE9B0] font-semibold'
+                    : 'text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0]'
+                }`}
+              >
+                <Gift size={15} /> Referrals
+              </button>
+
               <div className="pt-2 mt-2 border-t border-[#30463B]/40">
                 <button
                   type="button"
@@ -655,6 +695,157 @@ const Profile = () => {
                         </span>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+                    {/* Referrals Tracking & History */}
+          {activeTab === 'referrals' && (
+            <div className="space-y-6">
+              {/* Share Code & Invite Link */}
+              <div className="luxury-panel space-y-4">
+                <div className="flex items-center gap-2.5 pb-4 border-b border-[#30463B]/40">
+                  <Gift className="text-[#FFE9B0]" size={20} />
+                  <div>
+                    <h2 className="text-lg font-heading font-semibold text-[#E5E2E1] uppercase tracking-wider">
+                      Referral Program
+                    </h2>
+                    <p className="text-xs text-[#D0C5AF]/70">
+                      Earn ₹{referralData?.rewardsConfig?.referrerReward ?? 500} in your wallet for each friend who completes their 1st delivered order (after 24h return window).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-sm bg-[#0B1713] border border-[#30463B]/60 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60 block">
+                        Your Referral Code
+                      </span>
+                      <span className="text-base font-mono font-bold text-[#FFE9B0] tracking-wider">
+                        {referralData?.referralCode || profileData?.referralCode || 'N/A'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const code = referralData?.referralCode || profileData?.referralCode;
+                        if (code) {
+                          navigator.clipboard.writeText(code);
+                          toast.success('Referral code copied');
+                        }
+                      }}
+                      className="luxury-btn-outline text-xs px-3 py-1.5 flex items-center gap-1.5"
+                    >
+                      <Copy size={13} /> Copy
+                    </button>
+                  </div>
+
+                  <div className="p-4 rounded-sm bg-[#0B1713] border border-[#30463B]/60 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60 block">
+                        Invite Link
+                      </span>
+                      <span className="text-xs text-[#E5E2E1] truncate block">
+                        {`${window.location.origin}/register?ref=${referralData?.referralCode || profileData?.referralCode || ''}`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const code = referralData?.referralCode || profileData?.referralCode || '';
+                        navigator.clipboard.writeText(`${window.location.origin}/register?ref=${code}`);
+                        toast.success('Invite link copied');
+                      }}
+                      className="luxury-btn-gold text-xs px-3 py-1.5 flex items-center gap-1.5 shrink-0 font-semibold"
+                    >
+                      <Copy size={13} /> Copy Link
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Referral KPI Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="luxury-panel p-4">
+                  <span className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Total Invited</span>
+                  <p className="text-2xl font-heading font-semibold text-[#E5E2E1] mt-2">
+                    {loadingReferrals ? '...' : referralData?.stats?.totalInvited ?? 0}
+                  </p>
+                </div>
+                <div className="luxury-panel p-4">
+                  <span className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Completed</span>
+                  <p className="text-2xl font-heading font-semibold text-emerald-400 mt-2">
+                    {loadingReferrals ? '...' : referralData?.stats?.successfulReferrals ?? 0}
+                  </p>
+                </div>
+                <div className="luxury-panel p-4">
+                  <span className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Pending</span>
+                  <p className="text-2xl font-heading font-semibold text-[#FFE9B0] mt-2">
+                    {loadingReferrals ? '...' : referralData?.stats?.pendingReferrals ?? 0}
+                  </p>
+                </div>
+                <div className="luxury-panel p-4">
+                  <span className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Total Earned</span>
+                  <p className="text-2xl font-heading font-semibold text-[#FFE9B0] mt-2">
+                    {loadingReferrals ? '...' : `₹${Number(referralData?.stats?.totalEarned || 0).toLocaleString('en-IN')}`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Referral History Table */}
+              <div className="luxury-panel">
+                <h3 className="text-sm font-heading font-semibold text-[#FFE9B0] uppercase tracking-wider pb-3 mb-4 border-b border-[#30463B]/40">
+                  Referral History
+                </h3>
+                {loadingReferrals ? (
+                  <p className="text-xs text-[#D0C5AF]/60 py-6 text-center">Loading referral history...</p>
+                ) : !referralData?.history?.length ? (
+                  <p className="text-xs text-[#D0C5AF]/60 py-8 text-center">
+                    You haven't referred anyone yet. Share your code or invite link above to start earning!
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-[#30463B]/50 text-[#D0C5AF]/60 uppercase tracking-wider text-[10px]">
+                          <th className="py-2.5 px-2">Friend</th>
+                          <th className="py-2.5 px-2">Joined Date</th>
+                          <th className="py-2.5 px-2">Status</th>
+                          <th className="py-2.5 px-2 text-right">Reward</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#30463B]/30">
+                        {referralData.history.map((item) => (
+                          <tr key={item._id}>
+                            <td className="py-3 px-2 text-[#E5E2E1] font-medium">{item.name}</td>
+                            <td className="py-3 px-2 text-[#D0C5AF]/70">
+                              {new Date(item.createdAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </td>
+                            <td className="py-3 px-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  item.status === 'Completed'
+                                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                    : 'bg-amber-500/10 text-[#FFE9B0] border border-amber-500/30'
+                                }`}
+                              >
+                                {item.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-2 text-right font-semibold text-[#FFE9B0]">
+                              ₹{Number(item.reward || 0).toLocaleString('en-IN')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>

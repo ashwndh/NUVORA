@@ -3,11 +3,13 @@ import jwt from 'jsonwebtoken';import User from '../models/userModel.js';
 import OTP from '../models/otpModel.js'
 import { sendOtpEmail } from './emailService.js';
 import { generateAccessToken } from '../utils/generateToken.js'
+import { isValidIndianPhone } from '../utils/phoneValidator.js';
 
 // 6-digit OTP generator
 const generateOtpNumber = () => {
-  console.log(Math.floor(100000 + Math.random() * 900000).toString())
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  console.log('Generated OTP:', otp);
+  return otp;
 };
 
 // send signup OTP
@@ -48,8 +50,8 @@ export const verifySignupOtpService = async ({ name, email, phone, password, otp
     throw err;
   }
 
-  if (phone && !/^[6-9]\d{9}$/.test(phone.trim())) {
-    const err = new Error('Please enter a valid 10-digit phone number');
+  if (phone && !isValidIndianPhone(phone)) {
+    const err = new Error('Please enter a valid Indian 10-digit mobile number');
     err.statusCode = 400;
     throw err;
   }
@@ -60,8 +62,14 @@ export const verifySignupOtpService = async ({ name, email, phone, password, otp
     throw err;
   }
 
-  if (/\s/.test(password)) {
-    const err = new Error('Password cannot contain spaces');
+  if (password !== password.trim()) {
+    const err = new Error('Password cannot start or end with spaces');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (password.replace(/\s/g, '').length < 6) {
+    const err = new Error('Password must contain at least 6 characters (excluding spaces)');
     err.statusCode = 400;
     throw err;
   }
@@ -236,14 +244,14 @@ export const forgotPasswordResetService = async ({ email, otp, newPassword }) =>
     throw err;
   }
 
-  if (/\s/.test(newPassword)) {
-    const err = new Error('Password cannot contain spaces');
+  if (newPassword !== newPassword.trim()) {
+    const err = new Error('Password cannot start or end with spaces');
     err.statusCode = 400;
     throw err;
   }
 
-  if (newPassword.length < 6 || newPassword.length > 32) {
-    const err = new Error('Password must be between 6 and 32 characters');
+  if (newPassword.replace(/\s/g, '').length < 6 || newPassword.length > 32) {
+    const err = new Error('Password must have at least 6 non-space characters and max 32 characters');
     err.statusCode = 400;
     throw err;
   }

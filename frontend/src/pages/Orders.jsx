@@ -12,6 +12,8 @@ import {
   ChevronRight,
   Watch,
   ArrowLeft,
+    Wallet,
+  Gift
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
@@ -176,13 +178,26 @@ const Orders = () => {
                 <Package size={15} /> My Orders
               </Link>
            
-              <Link
+                     <Link
                 to="/profile?tab=addresses"
                 className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
               >
                 <MapPin size={15} /> Saved Addresses
               </Link>
+              <Link
+                to="/profile?tab=wallet"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
+              >
+                <Wallet size={15} /> My Wallet
+              </Link>
+              <Link
+                to="/profile?tab=referrals"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
+              >
+                <Gift size={15} /> Referrals
+              </Link>
               <div className="pt-2 mt-2 border-t border-[#30463B]/40">
+              
                 <button
                   type="button"
                   onClick={handleLogout}

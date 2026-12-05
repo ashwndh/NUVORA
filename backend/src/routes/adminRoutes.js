@@ -33,6 +33,17 @@ import {
 } from '../controllers/orderController.js';
 import { getAllReviewsAdmin } from '../controllers/reviewController.js';
 import {
+  getAdminReferrals,
+  getReferralSettings,
+  updateReferralSettings,
+} from '../controllers/referralController.js';
+import {
+  getAdminGeneralSettings,
+  updateAdminGeneralSettings,
+  requestAdminEmailChange,
+  verifyAdminEmailChange,
+} from '../controllers/settingsController.js';
+import {
   createCoupon,
   getAllCouponsAdmin,
   toggleCouponStatus,
@@ -120,5 +131,16 @@ router.delete('/offers/:id', deleteOffer);
 // Sales Reports & Dashboard Analytics
 router.get('/sales-report', getSalesReport);
 router.get('/dashboard', getDashboardAnalytics);
+
+// Referrals & Settings
+router.get('/referrals', getAdminReferrals);
+router.get('/referral-settings', getReferralSettings);
+router.put('/referral-settings', updateReferralSettings);
+
+// General Settings & Admin Email Approval
+router.get('/settings', getAdminGeneralSettings);
+router.put('/settings', updateAdminGeneralSettings);
+router.post('/settings/request-email-change', requestAdminEmailChange);
+router.post('/settings/verify-email-change', verifyAdminEmailChange);
 
 export default router;

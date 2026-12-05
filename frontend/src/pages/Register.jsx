@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import GoogleAuthButton from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
+import { isValidIndianPhone } from '../utils/phoneValidator';
 
 const Register = () => {
   const [searchParams] = useSearchParams();
@@ -55,26 +56,25 @@ useEffect(() => {
       newErrors.email = 'Email cannot exceed 64 characters';
       } else if (!/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedEmail) || trimmedEmail.split('@')[0].length < 3) {
       newErrors.email = 'Enter a valid email (at least 3 characters before @)';
-    } else if (trimmedEmail.toLowerCase().endsWith('@gmail.com') && (trimmedEmail.split('@')[0].length < 6 || trimmedEmail.split('@')[0].length > 30)) {
-      newErrors.email = 'Gmail address must have 6 to 30 characters before @';
+     } else if (trimmedEmail.toLowerCase().endsWith('@gmail.com') && (trimmedEmail.split('@')[0].length < 3 || trimmedEmail.split('@')[0].length > 30)) {
+      newErrors.email = 'Gmail address must have 3 to 30 characters before @';
     }
     
     // 3. Phone Number Validation (Exactly 10 digits, starts with 6-9)
     const trimmedPhone = formData.phone.trim();
     if (!trimmedPhone) {
       newErrors.phone = 'Phone number is required';
-    } else if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
-      newErrors.phone = 'Enter a valid 10-digit mobile number';
+} else if (!isValidIndianPhone(trimmedPhone)) {      newErrors.phone = 'Enter a valid 10-digit mobile number';
     }
 
     // 4. Strong Password Validation (6 to 32 characters)
     const pwd = formData.password;
     if (!pwd) {
       newErrors.password = 'Password is required';
-    } else if (/\s/.test(pwd)) {
-      newErrors.password = 'Password cannot contain spaces';
-    } else if (pwd.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+     } else if (pwd !== pwd.trim()) {
+      newErrors.password = 'Password cannot start or end with spaces';
+    } else if (pwd.replace(/\s/g, '').length < 6) {
+      newErrors.password = 'Password must contain at least 6 characters (excluding spaces)';
     } else if (pwd.length > 32) {
       newErrors.password = 'Password cannot exceed 32 characters';
     } else if (!/[A-Z]/.test(pwd)) {

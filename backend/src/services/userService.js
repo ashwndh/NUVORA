@@ -2,9 +2,12 @@ import crypto from 'crypto';
 import User from '../models/userModel.js';
 import Order from '../models/orderModel.js';
 import OTP from '../models/otpModel.js';
+import ReferralSettings from '../models/referralSettingsModel.js';
 import { sendOtpEmail } from './emailService.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import s3Client from '../config/s3.js';
+import { isValidIndianPhone } from '../utils/phoneValidator.js';
+
 //  6-digit OTP generator
 const generateOtpNumber = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -23,26 +26,39 @@ const processReferralRewardsForUser = async (user) => {
     });
     if (!deliveredOrder) return;
 
-    invitee.walletBalance = (invitee.walletBalance || 0) + 500;
-    invitee.walletTransactions.push({
-      amount: 500,
-      type: 'credit',
-      description: 'Referral welcome bonus (1st order completed)',
-      orderId: deliveredOrder.orderId,
-    });
+    const settings = (await ReferralSettings.findOne()) || {
+      referrerReward: 500,
+      referredUserReward: 500,
+      maxRewardsPerUser: 10,
+    };
+
+    if (settings.referredUserReward > 0) {
+      invitee.walletBalance = (invitee.walletBalance || 0) + settings.referredUserReward;
+      invitee.walletTransactions.push({
+        amount: settings.referredUserReward,
+        type: 'credit',
+        description: 'Referral welcome bonus (1st order completed)',
+        orderId: deliveredOrder.orderId,
+      });
+    }
     invitee.referralRewardClaimed = true;
     await invitee.save();
 
     const inviter = await User.findById(inviterId);
-    if (inviter) {
-      inviter.walletBalance = (inviter.walletBalance || 0) + 500;
-      inviter.walletTransactions.push({
-        amount: 500,
-        type: 'credit',
-        description: `Referral reward for inviting ${invitee.name}`,
-        orderId: deliveredOrder.orderId,
-      });
-      await inviter.save();
+    if (inviter && settings.referrerReward > 0) {
+      const rewardCount = (inviter.walletTransactions || []).filter((t) =>
+        t.description?.startsWith('Referral reward for inviting')
+      ).length;
+      if (rewardCount < (settings.maxRewardsPerUser || 10)) {
+        inviter.walletBalance = (inviter.walletBalance || 0) + settings.referrerReward;
+        inviter.walletTransactions.push({
+          amount: settings.referrerReward,
+          type: 'credit',
+          description: `Referral reward for inviting ${invitee.name}`,
+          orderId: deliveredOrder.orderId,
+        });
+        await inviter.save();
+      }
     }
   };
 
@@ -131,8 +147,14 @@ export const changePasswordService = async (userId, { currentPassword, newPasswo
     throw err;
   }
 
-  if (/\s/.test(newPassword)) {
-    const err = new Error('New password cannot contain spaces');
+  if (newPassword !== newPassword.trim()) {
+    const err = new Error('New password cannot start or end with spaces');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (newPassword.replace(/\s/g, '').length < 6) {
+    const err = new Error('New password must contain at least 6 characters (excluding spaces)');
     err.statusCode = 400;
     throw err;
   }
@@ -318,9 +340,8 @@ export const addAddressService = async (userId, addressData) => {
     err.statusCode = 400;
     throw err;
   }
-
-  if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
-    const err = new Error('Please enter a valid 10-digit mobile number (starts with 6-9)');
+  if (!isValidIndianPhone(trimmedPhone)) {
+    const err = new Error('Please enter a valid Indian 10-digit mobile number');
     err.statusCode = 400;
     throw err;
   }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Star, Watch, Heart, Package, LogOut, AlertCircle } from 'lucide-react';import { useSelector, useDispatch } from 'react-redux';
+import { Search, ShoppingBag, User, Star, Watch, Heart, Package, LogOut, AlertCircle, Wallet, Gift } from 'lucide-react';
+import { useSelector, useDispatch } from 'react-redux';
 import toast from 'react-hot-toast';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { fetchWishlist } from '../redux/slices/wishlistSlice'; 
@@ -280,13 +281,29 @@ const Home = () => {
                     <User size={14} />
                     <span>My Profile</span>
                   </Link>
-                  <Link
+                   <Link
                     to="/orders"
                     onClick={() => setShowAccountMenu(false)}
                     className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
                   >
                     <Package size={14} />
                     <span>My Orders</span>
+                  </Link>
+                  <Link
+                    to="/profile?tab=wallet"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
+                  >
+                    <Wallet size={14} />
+                    <span>My Wallet</span>
+                  </Link>
+                  <Link
+                    to="/profile?tab=referrals"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
+                  >
+                    <Gift size={14} />
+                    <span>Referrals</span>
                   </Link>
                             <div className="border-t border-[#30463B]/50 mt-1 pt-1">
                     <button

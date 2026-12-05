@@ -530,8 +530,13 @@ const handleConfirmCancel = async (e) => {
                 <Banknote size={15} className="text-[#FFE9B0]" />
                 <h3 className="text-[11px] uppercase tracking-wider font-semibold">Payment Method</h3>
               </div>
-              <p className="text-xs font-medium text-white">Cash on Delivery (COD)</p>
-            </div>
+              <p className="text-xs font-medium text-white">
+                {order.paymentMethod === 'RAZORPAY'
+                  ? 'Razorpay (Paid Online)'
+                  : order.paymentMethod === 'WALLET'
+                  ? 'NUVORA Wallet (Paid)'
+                  : 'Cash on Delivery (COD)'}
+              </p>            </div>
 
             <div className="luxury-panel p-5 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">

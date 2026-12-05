@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
-import {
+import api from '../api/axios';import {
   fetchCart,
   updateCartQuantity,
   removeFromCart,
@@ -32,6 +32,7 @@ const Cart = () => {
     useSelector((state) => state.cart);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [shippingConfig, setShippingConfig] = useState({ deliveryCharge: 150, freeShippingThreshold: 2999 });
 
   // Auto-select all available items when cart loads
   useEffect(() => {
@@ -52,13 +53,24 @@ const Cart = () => {
   );
   const selectedSubtotal = selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const gstAmount = Math.round(selectedSubtotal * 0.18);
-  const shippingCharge = selectedSubtotal > 2999 || selectedSubtotal === 0 ? 0 : 150;
+  const shippingCharge =
+    selectedSubtotal > shippingConfig.freeShippingThreshold || selectedSubtotal === 0
+      ? 0
+      : shippingConfig.deliveryCharge;
   const estimatedTotal = selectedSubtotal + gstAmount + shippingCharge;
 
   useEffect(() => {
     if (user) {
       dispatch(fetchCart());
     }
+    api.get('/settings/public').then((res) => {
+      if (res.data?.success && res.data.settings) {
+        setShippingConfig({
+          deliveryCharge: res.data.settings.deliveryCharge ?? 150,
+          freeShippingThreshold: res.data.settings.freeShippingThreshold ?? 2999,
+        });
+      }
+    }).catch(() => {});
   }, [dispatch, user]);
 
     const handleUpdateQuantity = async (itemId, newQty, availableStock, color) => {
