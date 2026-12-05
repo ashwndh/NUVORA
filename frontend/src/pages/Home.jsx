@@ -17,7 +17,7 @@ const Home = () => {
   const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [trendingProducts, setTrendingProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-    const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -578,35 +578,6 @@ const Home = () => {
           )}
         </div>
       </section>
-
-      {/* ---------------- 5. FOOTER---------------- */}
-      <footer className="home-footer">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8 pb-10 border-b border-gray-400/60">
-          <div className="space-y-2 max-w-sm">
-            <h4 className="text-xl font-serif font-bold tracking-[0.2em] text-[#111]">
-              NUVORA
-            </h4>
-         <p className="text-xs text-gray-700 leading-relaxed font-light">
-            Curators of fine horology. Delivering exceptional timepieces for discerning gentlemen.
-        </p>
-          </div>
-
-          <div className="flex flex-wrap gap-8 text-xs font-semibold tracking-wider text-gray-800 uppercase">
-            <Link to="/shop" className="hover:text-black cursor-pointer">
-              SHOP
-            </Link>
-            <Link to="/shop" className="hover:text-black cursor-pointer">
-              CATEGORIES
-            </Link>
-            <span className="hover:text-black cursor-pointer">PRIVACY POLICY</span>
-            <span className="hover:text-black cursor-pointer">CONTACT US</span>
-          </div>
-        </div>
-
-        <div className="max-w-7xl mx-auto pt-6 text-center text-xs text-gray-600">
-          © 2026 NUVORA. All rights reserved.
-        </div>
-          </footer>
 
       {showLogoutModal && (
         <div className="luxury-modal-backdrop">

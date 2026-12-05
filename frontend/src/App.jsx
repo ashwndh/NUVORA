@@ -39,6 +39,8 @@ import WriteReview from './pages/WriteReview';
 import AdminReferrals from './pages/admin/AdminReferrals';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminReferralSettings from './pages/admin/AdminReferralSettings';
+import Footer from './components/Footer';
+import { Services, Terms, PrivacyPolicy, ContactUs } from './pages/InfoPages';
 
 
 function App() {
@@ -101,7 +103,10 @@ function App() {
             <Route path="/orders/:id" element={<OrderDetails />} />
             <Route path="/orders/:id/return" element={<ReturnRequest />} />
             <Route path="/review/:productId" element={<WriteReview />} />
-            
+            <Route path="/services" element={<Services />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/contact" element={<ContactUs />} />            
 
             {/* Admin Routes */}
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
@@ -124,6 +129,7 @@ function App() {
             <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <Footer />
         </div>
       </Router>
     </AuthProvider>
