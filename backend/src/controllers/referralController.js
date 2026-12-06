@@ -33,7 +33,8 @@ export const getAdminReferrals = async (req, res, next) => {
     const successfulReferrals = referredUsers.filter((u) => u.referralRewardClaimed).length;
     const pendingReferrals = totalReferrals - successfulReferrals;
     const completionRate = totalReferrals > 0 ? Math.round((successfulReferrals / totalReferrals) * 100) : 0;
-    const totalRewardsPaid = successfulReferrals * (settings.referrerReward || 500);
+    const combinedReward = (settings.referrerReward || 0) + (settings.referredUserReward || 0);
+    const totalRewardsPaid = successfulReferrals * combinedReward;
 
     // Format rows
     let rows = referredUsers.map((u) => ({
@@ -45,7 +46,7 @@ export const getAdminReferrals = async (req, res, next) => {
       referredUserEmail: u.email,
       createdAt: u.createdAt,
       status: u.referralRewardClaimed ? 'COMPLETED' : 'PENDING',
-      reward: u.referralRewardClaimed ? settings.referrerReward || 500 : 0,
+      reward: u.referralRewardClaimed ? combinedReward : 0,
     }));
 
     // Apply filters
@@ -83,7 +84,7 @@ export const getAdminReferrals = async (req, res, next) => {
         pendingReferrals,
         completionRate,
         totalRewardsPaid,
-        rewardPerReferral: settings.referrerReward || 500,
+rewardPerReferral: combinedReward
       },
       referrals: paginated,
       pagination: {
@@ -132,7 +133,9 @@ export const updateReferralSettings = async (req, res, next) => {
 export const getUserReferrals = async (req, res, next) => {
   try {
     const settings = await getOrCreateSettings();
-    const currentUser = await User.findById(req.user._id).lean();
+        const currentUser = await User.findById(req.user._id)
+      .populate('referredBy', 'name')
+      .lean();
     if (!currentUser) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
@@ -161,6 +164,13 @@ export const getUserReferrals = async (req, res, next) => {
     res.status(200).json({
       success: true,
       referralCode: currentUser.referralCode || '',
+            myReferralBonus: currentUser.referredBy
+        ? {
+            invitedBy: currentUser.referredBy.name,
+            status: currentUser.referralRewardClaimed ? 'Completed' : 'Pending',
+            amount: settings.referredUserReward || 500,
+          }
+        : null,
       rewardsConfig: {
         referrerReward: settings.referrerReward || 500,
         referredUserReward: settings.referredUserReward || 500,

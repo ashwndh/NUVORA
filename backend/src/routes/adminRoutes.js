@@ -40,8 +40,6 @@ import {
 import {
   getAdminGeneralSettings,
   updateAdminGeneralSettings,
-  requestAdminEmailChange,
-  verifyAdminEmailChange,
 } from '../controllers/settingsController.js';
 import {
   createCoupon,
@@ -137,10 +135,8 @@ router.get('/referrals', getAdminReferrals);
 router.get('/referral-settings', getReferralSettings);
 router.put('/referral-settings', updateReferralSettings);
 
-// General Settings & Admin Email Approval
+// General Settings
 router.get('/settings', getAdminGeneralSettings);
 router.put('/settings', updateAdminGeneralSettings);
-router.post('/settings/request-email-change', requestAdminEmailChange);
-router.post('/settings/verify-email-change', verifyAdminEmailChange);
 
 export default router;

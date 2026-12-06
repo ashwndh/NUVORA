@@ -701,9 +701,33 @@ const Profile = () => {
             </div>
           )}
 
-                    {/* Referrals Tracking & History */}
+                                      {/* Referrals Tracking & History */}
           {activeTab === 'referrals' && (
             <div className="space-y-6">
+              {referralData?.myReferralBonus && (
+                <div className="luxury-panel p-4 border-[#D4AF37]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#FFE9B0] uppercase tracking-wider">
+                      Welcome Referral Bonus (Invited by {referralData.myReferralBonus.invitedBy})
+                    </p>
+                    <p className="text-[11px] text-[#D0C5AF]/75 mt-1">
+                      {referralData.myReferralBonus.status === 'Completed'
+                        ? `₹${referralData.myReferralBonus.amount} has been credited to your NUVORA Wallet.`
+                        : `Complete your 1st delivered order and 24-hour return window to unlock ₹${referralData.myReferralBonus.amount}.`}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[11px] font-semibold self-start sm:self-center ${
+                      referralData.myReferralBonus.status === 'Completed'
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-amber-500/10 text-[#FFE9B0] border border-amber-500/30'
+                    }`}
+                  >
+                    {referralData.myReferralBonus.status}
+                  </span>
+                </div>
+              )}
+
               {/* Share Code & Invite Link */}
               <div className="luxury-panel space-y-4">
                 <div className="flex items-center gap-2.5 pb-4 border-b border-[#30463B]/40">

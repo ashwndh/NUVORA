@@ -41,8 +41,9 @@ const AdminReferralSettings = () => {
     try {
       setSaving(true);
       const res = await api.put('/admin/referral-settings', form);
-      if (res.data?.success) {
+         if (res.data?.success) {
         toast.success('Referral settings saved');
+        navigate('/admin/referrals');
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save settings');
