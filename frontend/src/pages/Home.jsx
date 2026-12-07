@@ -95,8 +95,7 @@ const Home = () => {
 
     const loadHomeData = async () => {
       try {
-        const prodRes = await api.get('/products?limit=4&sort=newest');
-        if (prodRes.data.success) {
+        const prodRes = await api.get('/products?limit=4&sort=best_selling');        if (prodRes.data.success) {
           setTrendingProducts(prodRes.data.products || []);
                   // Fetch real active categories from MongoDB
         const filterRes = await api.get('/products/filters');

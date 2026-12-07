@@ -2,6 +2,7 @@ import Product from '../models/productModel.js'
 import { getActiveOffersMap, applyOffersToProduct } from '../utils/offerHelper.js';
 import Category from '../models/categoryModel.js'
 import Brand from '../models/brandModel.js';
+import Order from '../models/orderModel.js';
 
 //1.get public products with combined search,sort,filter&pagination also hide unlisted prod & cat
 export const getPublicProductsService=async({
@@ -73,6 +74,35 @@ export const getPublicProductsService=async({
                     default:
                         sortOption={createdAt:-1}
                         break;
+  }
+
+  if (sort === 'best_selling') {
+    const [salesAgg, allMatched, offerMaps] = await Promise.all([
+      Order.aggregate([
+        { $match: { orderStatus: { $ne: 'Cancelled' } } },
+        { $unwind: '$items' },
+        { $match: { 'items.itemStatus': 'Active' } },
+        { $group: { _id: '$items.product', totalSold: { $sum: '$items.quantity' } } },
+        { $sort: { totalSold: -1 } },
+      ]),
+      Product.find(query).populate('category', 'name').sort({ createdAt: -1 }),
+      getActiveOffersMap(),
+    ]);
+
+    const soldMap = new Map(salesAgg.map((s) => [s._id?.toString(), s.totalSold]));
+    const sorted = [...allMatched].sort(
+      (a, b) => (soldMap.get(b._id.toString()) || 0) - (soldMap.get(a._id.toString()) || 0)
+    );
+
+    const paginated = sorted.slice(skip, skip + limitNumber);
+    const products = paginated.map((p) => applyOffersToProduct(p, offerMaps));
+    return {
+      products,
+      totalProducts: sorted.length,
+      totalPages: Math.ceil(sorted.length / limitNumber) || 1,
+      currentPage: pageNumber,
+      limit: limitNumber,
+    };
   }
 
   //4.execute queries

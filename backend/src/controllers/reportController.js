@@ -39,6 +39,7 @@ export const getSalesReport = async (req, res, next) => {
 
     let totalOrders = orders.length;
     let totalOrderAmount = 0;
+    let totalReceivedAmount = 0;
     let totalOfferDiscount = 0;
     let totalCouponDiscount = 0;
     let totalTax = 0;
@@ -48,6 +49,15 @@ export const getSalesReport = async (req, res, next) => {
       totalOfferDiscount += o.discount || 0;
       totalCouponDiscount += o.couponDiscount || 0;
       totalTax += o.tax || 0;
+
+      const isPaymentReceived =
+        o.paymentStatus === 'Paid' ||
+        o.orderStatus === 'Delivered' ||
+        o.paymentMethod === 'RAZORPAY' ||
+        o.paymentMethod === 'WALLET';
+      if (isPaymentReceived && o.paymentStatus !== 'Refunded') {
+        totalReceivedAmount += o.totalAmount || 0;
+      }
     }
 
     res.json({
@@ -55,6 +65,7 @@ export const getSalesReport = async (req, res, next) => {
       summary: {
         totalOrders,
         totalOrderAmount,
+        totalReceivedAmount,
         totalOfferDiscount,
         totalCouponDiscount,
         totalDeductions: totalOfferDiscount + totalCouponDiscount,
@@ -62,6 +73,7 @@ export const getSalesReport = async (req, res, next) => {
       },
       orders,
     });
+    
   } catch (error) {
     next(error);
   }

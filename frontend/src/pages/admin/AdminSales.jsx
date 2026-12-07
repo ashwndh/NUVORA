@@ -178,7 +178,7 @@ const AdminSales = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="luxury-panel p-5">
             <p className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Overall Sales Count</p>
             <p className="text-2xl font-bold text-white font-mono mt-1">{summary.totalOrders}</p>
@@ -187,6 +187,12 @@ const AdminSales = () => {
             <p className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Overall Order Amount</p>
             <p className="text-2xl font-bold text-[#FFE9B0] font-mono mt-1">
               ₹{summary.totalOrderAmount.toLocaleString('en-IN')}
+            </p>
+          </div>
+          <div className="luxury-panel p-5">
+            <p className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/60">Total Received Amount</p>
+            <p className="text-2xl font-bold text-emerald-400 font-mono mt-1">
+              ₹{(summary.totalReceivedAmount || 0).toLocaleString('en-IN')}
             </p>
           </div>
           <div className="luxury-panel p-5">
