@@ -37,9 +37,13 @@ const couponSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
-    usageLimit: {
+     usageLimit: {
       type: Number,
       default: null,
+    },
+    firstOrderOnly: {
+      type: Boolean,
+      default: false,
     },
     usedCount: {
       type: Number,

@@ -25,10 +25,10 @@ import { isValidIndianPhone } from '../utils/phoneValidator';
 
 
 const Checkout = () => {
-   const navigate = useNavigate();
+  const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { items: rawCartItems, loading: cartLoading } = useSelector(
     (state) => state.cart
   );
@@ -90,7 +90,8 @@ const Checkout = () => {
   };
 
   // Redirect if not logged in
-  useEffect(() => {
+   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       toast.error('Please sign in to proceed with checkout');
       navigate('/login', { state: { from: '/checkout' } });
@@ -106,7 +107,7 @@ const Checkout = () => {
         });
       }
     }).catch(() => {});
-  }, [user, dispatch, navigate]);
+  }, [user, authLoading, dispatch, navigate]);
 
   // Fetch User Addresses
   const fetchAddresses = async () => {

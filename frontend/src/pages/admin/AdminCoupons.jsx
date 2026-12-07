@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Ticket, Plus, Trash2, Search, X, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Ticket, Plus, Trash2, Search, X, ToggleLeft, ToggleRight, Edit2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AdminLayout from './AdminLayout';
 import api from '../../api/axios';
@@ -21,9 +21,24 @@ const AdminCoupons = () => {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  const handleOpenEdit = (coupon) => {
+    setEditingId(coupon._id);
+    setForm({
+      code: coupon.code || '',
+      description: coupon.description || '',
+      type: coupon.type || 'percentage',
+      value: coupon.value ?? '',
+      minOrder: coupon.minOrder ?? '',
+      maxDiscount: coupon.maxDiscount ?? '',
+      expiryDate: coupon.expiryDate ? new Date(coupon.expiryDate).toISOString().slice(0, 10) : '',
+      usageLimit: coupon.usageLimit ?? '',
+    });
+    setShowModal(true);
+  };
   const fetchCoupons = async () => {
     setLoading(true);
     try {
@@ -53,28 +68,32 @@ const AdminCoupons = () => {
     if (form.type === 'percentage' && Number(form.value) > 90) {
       return toast.error('Percentage discount cannot exceed 90%');
     }
-    if (!form.expiryDate || new Date(form.expiryDate) <= new Date()) {
+     if (!form.expiryDate || (!editingId && new Date(form.expiryDate) <= new Date())) {
       return toast.error('Expiry date must be in the future');
     }
 
     setSubmitting(true);
     try {
-      const res = await api.post('/admin/coupons', {
+      const payload = {
         ...form,
         code: cleanCode,
         value: Number(form.value),
         minOrder: form.minOrder ? Number(form.minOrder) : 0,
         maxDiscount: form.type === 'percentage' && form.maxDiscount ? Number(form.maxDiscount) : null,
         usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
-      });
+      };
+      const res = editingId
+        ? await api.put(`/admin/coupons/${editingId}`, payload)
+        : await api.post('/admin/coupons', payload);
       if (res.data.success) {
         toast.success(res.data.message);
         setShowModal(false);
+        setEditingId(null);
         setForm(INITIAL_FORM);
         fetchCoupons();
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to create coupon');
+      toast.error(err.response?.data?.message || 'Failed to save coupon');
     } finally {
       setSubmitting(false);
     }
@@ -121,10 +140,12 @@ const AdminCoupons = () => {
           </div>
           <button
             type="button"
-            onClick={() => {
+                      onClick={() => {
+              setEditingId(null);
               setForm(INITIAL_FORM);
               setShowModal(true);
             }}
+            
             className="luxury-btn-gold !py-2.5 !px-5 text-xs inline-flex items-center gap-2 self-start sm:self-auto cursor-pointer"
           >
             <Plus size={15} /> Create Coupon
@@ -217,6 +238,14 @@ const AdminCoupons = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right space-x-2">
+                                                <button
+                            type="button"
+                            onClick={() => handleOpenEdit(c)}
+                            title="Edit Coupon"
+                            className="text-sky-400 hover:text-sky-300 cursor-pointer align-middle"
+                          >
+                            <Edit2 size={15} />
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleToggle(c._id)}
@@ -250,12 +279,16 @@ const AdminCoupons = () => {
           <div className="luxury-modal-box max-w-md w-full space-y-4">
             <div className="flex items-center justify-between border-b border-[#30463B]/50 pb-3">
               <h3 className="luxury-modal-title !mb-0 flex items-center gap-2">
-                <Ticket size={16} /> Create Coupon
+                <Ticket size={16} /> {editingId ? 'Edit Coupon' : 'Create Coupon'}
               </h3>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
-                className="text-[#D0C5AF]/60 hover:text-white cursor-pointer"
+                onClick={() => {
+                  setShowModal(false);
+                  setEditingId(null);
+                  setForm(INITIAL_FORM);
+                }}
+                      className="text-[#D0C5AF]/60 hover:text-white cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -378,9 +411,13 @@ const AdminCoupons = () => {
               </div>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-[#30463B]/40">
-                <button
+                     <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false);
+                    setEditingId(null);
+                    setForm(INITIAL_FORM);
+                  }}
                   className="luxury-btn-outline"
                 >
                   Cancel
@@ -390,7 +427,13 @@ const AdminCoupons = () => {
                   disabled={submitting}
                   className="luxury-btn-gold cursor-pointer"
                 >
-                  {submitting ? 'Creating...' : 'Create Coupon'}
+                  {submitting
+                    ? editingId
+                      ? 'Saving...'
+                      : 'Creating...'
+                    : editingId
+                    ? 'Save Changes'
+                    : 'Create Coupon'}
                 </button>
               </div>
             </form>

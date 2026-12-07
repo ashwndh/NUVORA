@@ -78,8 +78,7 @@ const AdminLayout = ({ children }) => {
         <div className="flex-1 flex flex-col min-h-0">
           {/* Brand Header */}
           <div className="h-20 px-6 border-b border-[#30463B]/60 flex items-center justify-between shrink-0">
-            <Link to="/" className="flex flex-col">
-              <span className="text-xl font-heading font-medium tracking-[0.25em] text-[#E5E2E1]">
+            <Link to="/admin/dashboard" className="flex flex-col">              <span className="text-xl font-heading font-medium tracking-[0.25em] text-[#E5E2E1]">
                 NUVORA
               </span>
               <span className="text-[9px] uppercase tracking-[0.3em] text-[#D0C5AF]/70">

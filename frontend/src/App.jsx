@@ -1,6 +1,6 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -43,6 +43,15 @@ import Footer from './components/Footer';
 import { Services, Terms, PrivacyPolicy, ContactUs } from './pages/InfoPages';
 
 
+const AdminUserSideBlocker = () => {
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  if (!loading && user?.role === 'admin' && !pathname.startsWith('/admin')) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  return null;
+};
+
 function App() {
   return (
     <AuthProvider>
@@ -83,7 +92,8 @@ function App() {
           }}
         />
 
-        <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+                <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+          <AdminUserSideBlocker />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/shop" element={<Shop />} />
