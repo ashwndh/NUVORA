@@ -298,8 +298,7 @@ const handleConfirmCancel = async (e) => {
             )}
 
              
-                      {(order.orderStatus === 'Delivered' || isReturnFlow) && activeItems.length > 0 && isWithinReturnWindow && (
-              <button
+                      {(order.orderStatus === 'Delivered' || isReturnFlow || order.orderStatus === 'Return Rejected') && activeItems.length > 0 && isWithinReturnWindow && (              <button
                 type="button"
                 onClick={() => navigate(`/orders/${order._id}/return`)}
                 className="luxury-btn-gold !py-2.5 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
@@ -556,10 +555,16 @@ const handleConfirmCancel = async (e) => {
                     ₹{order.subtotal?.toLocaleString('en-IN')}
                   </span>
                 </div>
-                {order.discount > 0 && (
+                   {order.discount > 0 && (
                   <div className="flex justify-between text-emerald-400">
                     <span>Discount</span>
                     <span className="font-mono">- ₹{order.discount?.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                {order.couponDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Coupon ({order.couponCode || 'Applied'})</span>
+                    <span className="font-mono">- ₹{order.couponDiscount?.toLocaleString('en-IN')}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
@@ -580,6 +585,12 @@ const handleConfirmCancel = async (e) => {
                     ₹{order.totalAmount?.toLocaleString('en-IN')}
                   </span>
                 </div>
+                {order.refundedAmount > 0 && (
+                  <div className="flex justify-between text-emerald-400 pt-1">
+                    <span>Refunded to Wallet</span>
+                    <span className="font-mono">+ ₹{order.refundedAmount?.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
               </div>
             </div>
 

@@ -91,7 +91,7 @@ const orderSchema = new mongoose.Schema(
     tax: { type: Number, required: true, min: 0 },
     shippingCharge: { type: Number, required: true, min: 0 },
     totalAmount: { type: Number, required: true, min: 0 },
-    
+    refundedAmount: { type: Number, default: 0, min: 0 },
     orderStatus: {
       type: String,
       enum: [

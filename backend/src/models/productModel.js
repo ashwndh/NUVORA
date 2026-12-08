@@ -76,10 +76,16 @@ const productSchema = new mongoose.Schema(
       required: [true, 'Regular price is required'],
       min: [0, 'Regular price cannot be negative'],
     },
-    salePrice: {
+     salePrice: {
       type: Number,
       default: null,
       min: [0, 'Sale price cannot be negative'],
+    },
+    offerPercentage: {
+      type: Number,
+      default: 0,
+      min: [0, 'Offer percentage cannot be negative'],
+      max: [90, 'Offer percentage cannot exceed 90%'],
     },
     // Color Variants with individual stock
     variants: {

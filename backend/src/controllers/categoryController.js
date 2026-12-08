@@ -10,8 +10,8 @@ import {
 //Create a new Category
 export const createCategory=async(req,res)=>{
     try{
-        const {name,description}=req.body;
-        const category=await createCategoryService({name,description});
+               const {name,description,offerPercentage}=req.body;
+        const category=await createCategoryService({name,description,offerPercentage});
 
         res.status(201).json({
             success:true,
@@ -68,8 +68,8 @@ export const getCategoryById=async(req,res)=>{
 //update category
 export const updateCategory=async(req,res)=>{
     try{
-        const {name,description}=req.body;
-        const category=await updateCategoryService(req.params.id,{name,description});
+            const {name,description,offerPercentage}=req.body;
+        const category=await updateCategoryService(req.params.id,{name,description,offerPercentage});
 
         res.status(200).json({
             success:true,

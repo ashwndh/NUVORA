@@ -32,7 +32,6 @@ import AdminReturns from './pages/admin/AdminReturns';
 import AdminReturnDetails from './pages/admin/AdminReturnDetails';
 import AdminReviews from './pages/admin/AdminReviews';
 import AdminCoupons from './pages/admin/AdminCoupons';
-import AdminOffers from './pages/admin/AdminOffers';
 import AdminSales from './pages/admin/AdminSales';
 import ReturnRequest from './pages/ReturnRequest';
 import WriteReview from './pages/WriteReview';
@@ -132,7 +131,6 @@ function App() {
             <Route path="/admin/returns/:id" element={<AdminRoute><AdminReturnDetails /></AdminRoute>} />
             <Route path="/admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
             <Route path="/admin/coupons" element={<AdminRoute><AdminCoupons /></AdminRoute>} />
-            <Route path="/admin/offers" element={<AdminRoute><AdminOffers /></AdminRoute>} />
             <Route path="/admin/sales" element={<AdminRoute><AdminSales /></AdminRoute>} />
             <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
             <Route path="/admin/referrals/settings" element={<AdminRoute><AdminReferralSettings /></AdminRoute>} />

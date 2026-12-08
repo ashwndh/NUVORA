@@ -48,14 +48,7 @@ import {
   toggleCouponStatus,
   deleteCoupon
 } from '../controllers/couponController.js';
-import {
-  createOffer,
-  getAllOffersAdmin,
-  toggleOfferStatus,
-   deleteOffer,
-} from '../controllers/offerController.js';
 import { getSalesReport, getDashboardAnalytics } from '../controllers/reportController.js';
-
 const router = express.Router();
 
 // admin Logout endpoint
@@ -122,12 +115,6 @@ router.post('/coupons', createCoupon);
 router.put('/coupons/:id', updateCoupon);
 router.patch('/coupons/:id/toggle', toggleCouponStatus);
 router.delete('/coupons/:id', deleteCoupon);
-
-// Offer Management
-router.get('/offers', getAllOffersAdmin);
-router.post('/offers', createOffer);
-router.patch('/offers/:id/toggle', toggleOfferStatus);
-router.delete('/offers/:id', deleteOffer);
 
 // Sales Reports & Dashboard Analytics
 router.get('/sales-report', getSalesReport);

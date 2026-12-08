@@ -11,7 +11,6 @@ import {
   Star,
   BarChart3,
   Ticket,
-  Tag,
   Gift,
   Settings,
   LogOut,
@@ -54,7 +53,6 @@ const AdminLayout = ({ children }) => {
     { name: 'Reviews', path: '/admin/reviews', icon: <Star size={18} />, enabled: true },
     { name: 'Sales & Revenue', path: '/admin/sales', icon: <BarChart3 size={18} />, enabled: true },
     { name: 'Coupons', path: '/admin/coupons', icon: <Ticket size={18} />, enabled: true },
-    { name: 'Offers', path: '/admin/offers', icon: <Tag size={18} />, enabled: true },
     { name: 'Referrals', path: '/admin/referrals', icon: <Gift size={18} />, enabled: true },
     { name: 'Settings', path: '/admin/settings', icon: <Settings size={18} />, enabled: true }
   ];

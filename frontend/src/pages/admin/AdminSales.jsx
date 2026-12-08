@@ -85,28 +85,86 @@ const AdminSales = () => {
 
     doc.save(`NUVORA-Sales-Report-${filter}.pdf`);
   };
-
   const handleDownloadExcel = () => {
-    const rows = orders.map((o) => ({
-      'Order ID': o.orderId,
-      Date: new Date(o.createdAt).toLocaleDateString('en-IN'),
-      Customer: o.user?.name || 'Customer',
-      'Payment Method': o.paymentMethod,
-      Status: o.orderStatus,
-      Subtotal: o.subtotal || 0,
-      'Offer Savings': o.discount || 0,
-      'Coupon Code': o.couponCode || '-',
-      'Coupon Discount': o.couponDiscount || 0,
-      'GST (18%)': o.tax || 0,
-      'Final Total': o.totalAmount || 0,
-    }));
+    try {
+      const xlsxLib = XLSX?.utils ? XLSX : XLSX?.default;
+      if (!xlsxLib?.utils) {
+        toast.error('Excel library failed to load');
+        return;
+      }
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Sales Report');
-    XLSX.writeFile(wb, `NUVORA-Sales-Report-${filter}.xlsx`);
+      const rows = orders.map((o) => ({
+        'Order ID': o.orderId,
+        Date: new Date(o.createdAt).toLocaleDateString('en-IN'),
+        Customer: o.user?.name || 'Customer',
+        'Payment Method': o.paymentMethod,
+        'Payment Status': o.paymentStatus || '-',
+        'Order Status': o.orderStatus,
+        Subtotal: o.subtotal || 0,
+        'Offer Savings': o.discount || 0,
+        'Coupon Code': o.couponCode || '-',
+        'Coupon Discount': o.couponDiscount || 0,
+        'GST (18%)': o.tax || 0,
+        Shipping: o.shippingCharge || 0,
+        'Refunded Amount': o.refundedAmount || 0,
+        'Final Total': o.totalAmount || 0,
+      }));
+
+      rows.push({
+        'Order ID': 'TOTAL',
+        Date: '',
+        Customer: `${summary.totalOrders || orders.length} Orders`,
+        'Payment Method': '',
+        'Payment Status': '',
+        'Order Status': '',
+        Subtotal: orders.reduce((s, o) => s + (o.subtotal || 0), 0),
+        'Offer Savings': summary.totalOfferDiscount || 0,
+        'Coupon Code': '-',
+        'Coupon Discount': summary.totalCouponDiscount || 0,
+        'GST (18%)': summary.totalTax || 0,
+        Shipping: orders.reduce((s, o) => s + (o.shippingCharge || 0), 0),
+        'Refunded Amount': orders.reduce((s, o) => s + (o.refundedAmount || 0), 0),
+        'Final Total': summary.totalOrderAmount || 0,
+      });
+
+      const ws = xlsxLib.utils.json_to_sheet(rows);
+      ws['!cols'] = [
+        { wch: 18 },
+        { wch: 14 },
+        { wch: 22 },
+        { wch: 16 },
+        { wch: 15 },
+        { wch: 18 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 12 },
+        { wch: 10 },
+        { wch: 16 },
+        { wch: 14 },
+      ];
+
+      const wb = xlsxLib.utils.book_new();
+      xlsxLib.utils.book_append_sheet(wb, ws, 'Sales Report');
+
+            const wbout = xlsxLib.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([new Uint8Array(wbout)], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `NUVORA-Sales-Report-${filter}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('Excel report downloaded');
+    } catch (error) {
+      toast.error(error?.message || 'Failed to download Excel report');
+    }
   };
-
   return (
     <AdminLayout>
       <div className="space-y-6">

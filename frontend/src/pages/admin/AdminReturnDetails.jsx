@@ -129,16 +129,55 @@ const AdminReturnDetails = () => {
 
     if (!order) return null;
 
-  const returnedItems = order.items?.filter((i) => i.itemStatus !== 'Active' && i.itemStatus !== 'Cancelled') || [];
-  const nonCancelledSubtotal = (order.items || [])
-    .filter((i) => i.itemStatus !== 'Cancelled')
+  const IN_PROGRESS_RETURN_STATUSES = [
+    'Return Requested',
+    'Return Approved',
+    'Return in Transit',
+    'Returned',
+    'Refund Processing',
+  ];
+  const pendingReturnItems =
+    order.items?.filter((i) => IN_PROGRESS_RETURN_STATUSES.includes(i.itemStatus)) || [];
+  const refundedReturnItems =
+    order.items?.filter((i) => i.itemStatus === 'Refunded') || [];
+  const returnedItems =
+    pendingReturnItems.length > 0
+      ? pendingReturnItems
+      : refundedReturnItems.length > 0
+      ? refundedReturnItems
+      : order.items?.filter((i) => i.itemStatus === 'Return Rejected') || [];
+
+  const unrefundedSubtotal = (order.items || [])
+    .filter((i) => !['Cancelled', 'Refunded'].includes(i.itemStatus))
     .reduce((sum, i) => sum + i.price * i.quantity, 0);
   const returnedSubtotal = returnedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const returnRefundAmount = nonCancelledSubtotal > 0
-    ? Math.round((returnedSubtotal / nonCancelledSubtotal) * order.totalAmount)
-    : order.totalAmount;
-  const returnGstAmount = Math.max(0, returnRefundAmount - returnedSubtotal);
 
+  let returnRefundAmount = 0;
+  if (pendingReturnItems.length > 0) {
+    const remainingSubtotal = Math.max(0, unrefundedSubtotal - returnedSubtotal);
+    if (remainingSubtotal === 0) {
+      returnRefundAmount = order.totalAmount || 0;
+    } else {
+      const remainingTax = Math.round(remainingSubtotal * 0.18);
+      const remainingCoupon =
+        (order.couponDiscount || 0) > 0 && unrefundedSubtotal > 0
+          ? Math.min(
+              remainingSubtotal + remainingTax,
+              Math.round(((order.couponDiscount || 0) * remainingSubtotal) / unrefundedSubtotal)
+            )
+          : 0;
+      const remainingTotal = Math.max(
+        0,
+        remainingSubtotal + remainingTax + (order.shippingCharge || 0) - remainingCoupon
+      );
+      returnRefundAmount = Math.max(0, (order.totalAmount || 0) - remainingTotal);
+    }
+  } else if (refundedReturnItems.length > 0) {
+    returnRefundAmount =
+      order.refundedAmount > 0 ? order.refundedAmount : Math.round(returnedSubtotal * 1.18);
+  }
+  const returnGstAmount = Math.max(0, returnRefundAmount - returnedSubtotal);
+  
   return (
     <AdminLayout>
       <div className="space-y-6">

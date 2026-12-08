@@ -73,6 +73,62 @@ const calculateTotals = (items, shippingConfig = { deliveryCharge: 150, freeShip
   return { subtotal, discount, tax, shippingCharge, totalAmount };
 };
 
+// Helper: recalculate remaining totals & exact refund delta after partial cancel or return refund
+const recalculateRemainingOrderTotals = (order) => {
+  const prevTotal = order.totalAmount || 0;
+  const prevSubtotal = order.subtotal || 0;
+  const prevCouponDiscount = order.couponDiscount || 0;
+  const prevShippingCharge = order.shippingCharge || 0;
+
+  const keptItems = (order.items || []).filter(
+    (i) => !['Cancelled', 'Refunded'].includes(i.itemStatus)
+  );
+
+  if (keptItems.length === 0) {
+    order.subtotal = 0;
+    order.discount = 0;
+    order.tax = 0;
+    order.shippingCharge = 0;
+    order.couponDiscount = 0;
+    order.totalAmount = 0;
+    return { refundAmount: Math.max(0, prevTotal), remainingCount: 0 };
+  }
+
+  let newSubtotal = 0;
+  let newDiscount = 0;
+  keptItems.forEach((item) => {
+    newSubtotal += item.price * item.quantity;
+    if (item.regularPrice > item.price) {
+      newDiscount += (item.regularPrice - item.price) * item.quantity;
+    }
+  });
+
+  const newTax = Math.round(newSubtotal * 0.18);
+  const newShippingCharge = prevShippingCharge;
+  const newCouponDiscount =
+    prevCouponDiscount > 0 && prevSubtotal > 0
+      ? Math.min(
+          newSubtotal + newTax,
+          Math.round((prevCouponDiscount * newSubtotal) / prevSubtotal)
+        )
+      : 0;
+  const newTotalAmount = Math.max(
+    0,
+    newSubtotal + newTax + newShippingCharge - newCouponDiscount
+  );
+
+  order.subtotal = newSubtotal;
+  order.discount = newDiscount;
+  order.tax = newTax;
+  order.shippingCharge = newShippingCharge;
+  order.couponDiscount = newCouponDiscount;
+  order.totalAmount = newTotalAmount;
+
+  return {
+    refundAmount: Math.max(0, prevTotal - newTotalAmount),
+    remainingCount: keptItems.length,
+  };
+};
 
 
 
@@ -532,17 +588,13 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     if (cancelledNames.length === 0) {
       throw Object.assign(new Error('No active items selected to cancel'), { statusCode: 400 });
     }
-    const prevTotal = order.totalAmount;
-    const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
-    const totals = calculateTotals(order.items);
-    order.subtotal = totals.subtotal;
-    order.discount = totals.discount;
-    order.tax = totals.tax;
-    order.shippingCharge = totals.shippingCharge;
-    order.totalAmount = remainingActive ? Math.max(0, totals.totalAmount - (order.couponDiscount || 0)) : 0;
 
-    if (order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') {      const refundAmt = remainingActive ? Math.max(0, prevTotal - order.totalAmount) : prevTotal;
+        const { refundAmount: refundAmt, remainingCount } = recalculateRemainingOrderTotals(order);
+    const remainingActive = remainingCount > 0;
+
+    if (order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') {
       if (refundAmt > 0) {
+        order.refundedAmount = (order.refundedAmount || 0) + refundAmt;
         const orderUser = await User.findById(order.user);
         if (orderUser) {
           orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmt;
@@ -576,11 +628,14 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
         await adjustProductStock(item.product, item.color, item.quantity);
       }
     }
-    if ((order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') && order.totalAmount > 0) {      const orderUser = await User.findById(order.user);
+    if ((order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') && order.totalAmount > 0) {
+      const fullRefundAmt = order.totalAmount;
+      order.refundedAmount = (order.refundedAmount || 0) + fullRefundAmt;
+      const orderUser = await User.findById(order.user);
       if (orderUser) {
-        orderUser.walletBalance = (orderUser.walletBalance || 0) + order.totalAmount;
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + fullRefundAmt;
         orderUser.walletTransactions.push({
-          amount: order.totalAmount,
+          amount: fullRefundAmt,
           type: 'credit',
           description: `Direct refund for cancelled Order #${order.orderId}`,
           orderId: order.orderId,
@@ -589,6 +644,7 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
       }
       order.paymentStatus = 'Refunded';
     }
+
     order.orderStatus = 'Cancelled';
     order.cancelReason = reason?.trim() || 'Cancelled by customer';
     order.statusHistory.push({ status: 'Cancelled', note: order.cancelReason });
@@ -607,6 +663,7 @@ export const requestReturnService = async (userId, orderId, reason, itemIds = nu
     'Delivered',
     'Return Requested',
     'Return Approved',
+    'Return Rejected',
     'Return in Transit',
     'Returned',
     'Refund Processing',
@@ -867,15 +924,7 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     }
   }
 
-  const RETURN_FLOW_STATUSES = [
-    'Return Requested',
-    'Return Approved',
-    'Return in Transit',
-    'Returned',
-    'Refund Processing',
-  ];
-
-  if (newStatus === 'Returned' && prevStatus !== 'Returned') {
+    if (newStatus === 'Returned' && prevStatus !== 'Returned') {
     for (const item of order.items) {
       if (['Return Requested', 'Return Approved', 'Return in Transit'].includes(item.itemStatus)) {
         item.itemStatus = 'Returned';
@@ -884,15 +933,23 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     }
   }
 
-  // Sync item statuses only for items in return lifecycle (keep Active/Cancelled untouched)
+  // Advance item statuses ONLY forward in return lifecycle (prevents reversing Returned/Refunded items)
   if (
     ['Return Approved', 'Return Rejected', 'Return in Transit', 'Refund Processing', 'Refunded'].includes(
       newStatus
     )
   ) {
+    const targetIdx = RETURN_FLOW.indexOf(newStatus);
     order.items.forEach((item) => {
-      if (RETURN_FLOW_STATUSES.includes(item.itemStatus)) {
-        item.itemStatus = newStatus;
+      if (newStatus === 'Return Rejected') {
+        if (item.itemStatus === 'Return Requested') {
+          item.itemStatus = 'Return Rejected';
+        }
+      } else if (RETURN_FLOW.includes(item.itemStatus)) {
+        const currIdx = RETURN_FLOW.indexOf(item.itemStatus);
+        if (currIdx < targetIdx) {
+          item.itemStatus = newStatus;
+        }
       }
     });
   }
@@ -905,22 +962,27 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     order.paymentStatus = 'Paid';
   }
   if (newStatus === 'Refunded' && prevStatus !== 'Refunded') {
-    order.paymentStatus = 'Refunded';
-    const activeTotals = calculateTotals(order.items.filter((i) => i.itemStatus === 'Active'));
-    const refundAmount = Math.max(0, order.totalAmount - activeTotals.totalAmount);
-    const orderUser = await User.findById(order.user);
-    if (orderUser && refundAmount > 0) {
-      orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
-      orderUser.walletTransactions.push({
-        amount: refundAmount,
-        type: 'credit',
-        description: `Refund for returned item(s) in Order #${order.orderId}`,
-        orderId: order.orderId,
-      });
-      await orderUser.save();
+    const { refundAmount, remainingCount } = recalculateRemainingOrderTotals(order);
+    order.paymentStatus = remainingCount === 0 ? 'Refunded' : 'Paid';
+    if (refundAmount > 0) {
+      order.refundedAmount = (order.refundedAmount || 0) + refundAmount;
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
+        orderUser.walletTransactions.push({
+          amount: refundAmount,
+          type: 'credit',
+          description: `Refund for returned item(s) in Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
     }
   } else if (newStatus === 'Refunded') {
-    order.paymentStatus = 'Refunded';
+    const remainingCount = order.items.filter(
+      (i) => !['Cancelled', 'Refunded'].includes(i.itemStatus)
+    ).length;
+    order.paymentStatus = remainingCount === 0 ? 'Refunded' : 'Paid';
   }
   order.orderStatus = newStatus;
   order.statusHistory.push({
@@ -953,14 +1015,27 @@ export const cancelOrderItemAdminService = async (orderId, itemId, reason = '') 
   targetItem.cancelReason = reason?.trim() || 'Cancelled by Admin';
   await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
 
-  const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
-  const totals = calculateTotals(order.items);
-  order.subtotal = totals.subtotal;
-  order.discount = totals.discount;
-  order.tax = totals.tax;
-  order.shippingCharge = totals.shippingCharge;
-  order.totalAmount = totals.totalAmount;
+  const { refundAmount, remainingCount } = recalculateRemainingOrderTotals(order);
+  const remainingActive = remainingCount > 0;
 
+  if (order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') {
+    if (refundAmount > 0) {
+      order.refundedAmount = (order.refundedAmount || 0) + refundAmount;
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
+        orderUser.walletTransactions.push({
+          amount: refundAmount,
+          type: 'credit',
+          description: `Direct refund for cancelled item(s) in Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
+    }
+    if (!remainingActive) order.paymentStatus = 'Refunded';
+  }
+  
   if (!remainingActive) {
     order.orderStatus = 'Cancelled';
     order.cancelReason = targetItem.cancelReason;

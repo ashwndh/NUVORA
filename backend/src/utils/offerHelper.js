@@ -1,24 +1,25 @@
-import Offer from '../models/offerModel.js';
+import Product from '../models/productModel.js';
+import Category from '../models/categoryModel.js';
 
 export const getActiveOffersMap = async () => {
-  const now = new Date();
-  const offers = await Offer.find({
-    isActive: true,
-    startDate: { $lte: now },
-    endDate: { $gte: now },
-  }).lean();
+  const [products, categories] = await Promise.all([
+    Product.find({ isDeleted: false, offerPercentage: { $gt: 0 } })
+      .select('_id offerPercentage')
+      .lean(),
+    Category.find({ isDeleted: false, offerPercentage: { $gt: 0 } })
+      .select('_id offerPercentage')
+      .lean(),
+  ]);
 
   const productOfferMap = {};
   const categoryOfferMap = {};
 
-  for (const offer of offers) {
-    if (offer.offerType === 'product' && offer.product) {
-      const pid = offer.product.toString();
-      productOfferMap[pid] = Math.max(productOfferMap[pid] || 0, offer.discountPercentage);
-    } else if (offer.offerType === 'category' && offer.category) {
-      const cid = offer.category.toString();
-      categoryOfferMap[cid] = Math.max(categoryOfferMap[cid] || 0, offer.discountPercentage);
-    }
+  for (const prod of products) {
+    productOfferMap[prod._id.toString()] = prod.offerPercentage || 0;
+  }
+
+  for (const cat of categories) {
+    categoryOfferMap[cat._id.toString()] = cat.offerPercentage || 0;
   }
 
   return { productOfferMap, categoryOfferMap };

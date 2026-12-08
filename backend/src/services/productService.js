@@ -39,6 +39,7 @@ export const createProductService = async ({
   category,
   regularPrice,
   salePrice,
+  offerPercentage = 0,
   stock,
   images,
   variants = [],
@@ -86,6 +87,14 @@ export const createProductService = async ({
     }
   }
 
+  const offerPct =
+    offerPercentage === '' || offerPercentage === undefined || offerPercentage === null
+      ? 0
+      : Number(offerPercentage);
+  if (isNaN(offerPct) || offerPct < 0 || offerPct > 90) {
+    throw new Error('Offer percentage must be between 0 and 90');
+  }
+
   // Validate stock
   const stockQty = Number(stock);
   if (isNaN(stockQty) || stockQty < 0) {
@@ -99,6 +108,7 @@ export const createProductService = async ({
     category,
     regularPrice: regPrice,
     salePrice: slPrice,
+    offerPercentage: offerPct,
     stock: stockQty,
     variants: Array.isArray(variants) ? variants : [],
     images,
@@ -136,7 +146,7 @@ export const getProductsAdminService = async ({
   // Descending sort (createdAt: -1 -> newest first)
   const [products, totalProducts] = await Promise.all([
     Product.find(query)
-      .populate('category', 'name isDeleted')
+      .populate('category', 'name isDeleted offerPercentage')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNumber),
@@ -156,8 +166,7 @@ export const getProductsAdminService = async ({
 
  //4. Get Single Product by ID
 export const getProductByIdService = async (productId) => {
-  const product = await Product.findById(productId).populate('category', 'name isDeleted');
-  if (!product) throw new Error('Product not found');
+  const product = await Product.findById(productId).populate('category', 'name isDeleted offerPercentage');  if (!product) throw new Error('Product not found');
   return product;
 };
 
@@ -200,8 +209,19 @@ export const updateProductService = async (productId, updateData) => {
       if (slPrice >= product.regularPrice) {
         throw new Error('Sale price must be less than regular price');
       }
-      product.salePrice = slPrice;
+            product.salePrice = slPrice;
     }
+  }
+
+  if (updateData.offerPercentage !== undefined) {
+    const offerPct =
+      updateData.offerPercentage === '' || updateData.offerPercentage === null
+        ? 0
+        : Number(updateData.offerPercentage);
+    if (isNaN(offerPct) || offerPct < 0 || offerPct > 90) {
+      throw new Error('Offer percentage must be between 0 and 90');
+    }
+    product.offerPercentage = offerPct;
   }
 
   if (updateData.stock !== undefined) {

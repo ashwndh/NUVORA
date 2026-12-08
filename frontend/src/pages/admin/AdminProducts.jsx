@@ -300,16 +300,37 @@ const handleSaveStock = async (e) => {
                       <td className="py-4 px-6 font-mono text-[#F5F0E8]">
                         {formatPrice(prod.regularPrice)}
                       </td>
-
-                      {/* Sale Price */}
+                      {/* Sale Price / Effective Offer Price */}
                       <td className="py-4 px-6 font-mono">
-                        {prod.salePrice ? (
-                          <span className="text-emerald-400 font-medium">
-                            {formatPrice(prod.salePrice)}
-                          </span>
-                        ) : (
-                          <span className="text-[#D0C5AF]/40">—</span>
-                        )}
+                        {(() => {
+                          const prodPct = prod.offerPercentage || 0;
+                          const catPct = prod.category?.offerPercentage || 0;
+                          const bestPct = Math.max(prodPct, catPct);
+                          const offerPrice =
+                            bestPct > 0 && prod.regularPrice > 0
+                              ? Math.round(prod.regularPrice * (1 - bestPct / 100))
+                              : null;
+                          const effectiveSale =
+                            prod.salePrice && offerPrice
+                              ? Math.min(prod.salePrice, offerPrice)
+                              : prod.salePrice || offerPrice;
+
+                          if (!effectiveSale) {
+                            return <span className="text-[#D0C5AF]/40">—</span>;
+                          }
+                          return (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-emerald-400 font-medium">
+                                {formatPrice(effectiveSale)}
+                              </span>
+                              {bestPct > 0 && (
+                                <span className="text-[10px] text-[#FFE9B0]">
+                                  {bestPct}% OFF ({prodPct >= catPct ? 'Prod' : 'Cat'})
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Stock Quantity & Badge */}
