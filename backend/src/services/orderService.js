@@ -223,13 +223,16 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     if (found.usageLimit !== null && found.usedCount >= found.usageLimit) {
       throw Object.assign(new Error('Coupon usage limit reached'), { statusCode: 400 });
     }
-        if (found.usedBy.some((u) => u.toString() === userId.toString())) {
+    if (
+      found.usageLimit !== null &&
+      found.usedBy.some((u) => u.toString() === userId.toString())
+    ) {
       throw Object.assign(new Error('You have already used this coupon'), { statusCode: 400 });
     }
     if (found.firstOrderOnly) {
       const priorOrderCount = await Order.countDocuments({
         user: userId,
-        orderStatus: { $ne: 'Cancelled' },
+        orderStatus: { $nin: ['Cancelled', 'Payment Failed'] },
       });
       if (priorOrderCount > 0) {
         throw Object.assign(new Error('This welcome coupon is valid only on your first order'), { statusCode: 400 });
