@@ -395,31 +395,44 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
               });
             }
           },
-          modal: {
-            ondismiss: () => {
-              navigate('/payment-failed', {
-                state: {
-                  amount: finalTotal,
+                modal: {
+            ondismiss: async () => {
+              const reason = 'Payment popup was closed before completing the transaction.';
+              let failedOrder = null;
+              try {
+                const failRes = await api.post('/payments/failed', {
                   addressId: selectedAddressId,
                   couponCode: appliedCoupon?.code || '',
                   cartItemIds: targetIds,
-                  errorReason: 'Payment popup was closed before completing the transaction.',
-                },
+                  errorReason: reason,
+                });
+                failedOrder = failRes.data?.order || null;
+                await dispatch(fetchCart());
+              } catch {}
+              navigate('/payment-failed', {
+                state: { errorReason: reason, failedOrder, amount: finalTotal },
+                replace: true,
               });
             },
           },
         };
 
         const rzp = new window.Razorpay(options);
-        rzp.on('payment.failed', (resp) => {
-          navigate('/payment-failed', {
-            state: {
-              amount: finalTotal,
+        rzp.on('payment.failed', async (resp) => {
+          const reason = resp.error?.description || 'Online payment failed.';
+          let failedOrder = null;
+          try {
+            const failRes = await api.post('/payments/failed', {
               addressId: selectedAddressId,
               couponCode: appliedCoupon?.code || '',
               cartItemIds: targetIds,
-              errorReason: resp.error?.description || 'Online payment failed.',
-            },
+              errorReason: reason,
+            });
+            failedOrder = failRes.data?.order || null;
+            await dispatch(fetchCart());
+          } catch {}
+          navigate('/payment-failed', {
+            state: { errorReason: reason, failedOrder, amount: finalTotal },
             replace: true,
           });
         });

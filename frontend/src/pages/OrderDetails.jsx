@@ -19,6 +19,8 @@ import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
+import RetryPaymentModal, { openRazorpayForRetry } from "./RetryPaymentModal";
+import { useAuth } from '../context/AuthContext';
 
 const SHIPPING_STEPS = [
   { key: 'Pending', label: 'PLACED' },
@@ -47,9 +49,26 @@ const QUICK_CANCEL_REASONS = [
 const OrderDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [retryModalData, setRetryModalData] = useState(null);
+
+  const handleRetryPayment = async () => {
+    if (!order) return;
+    try {
+      const res = await api.get(`/payments/retry-check/${order._id}`);
+           if (res.data.success) {
+        if (!res.data.allInStock) {
+          toast.error('Some items are out of stock. Please review and select available items.');
+        }
+        setRetryModalData(res.data);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to retry payment');
+    }
+  };
 
   // Figma Cancel Modal State (Select entire order or specific piece + Reason)
    const [showCancelModal, setShowCancelModal] = useState(false);
@@ -255,8 +274,17 @@ const handleConfirmCancel = async (e) => {
               </button>
             )}
 
-            {order.orderStatus === 'Pending' && activeItems.length > 0 && (
+            {(order.orderStatus === 'Payment Failed' || order.paymentStatus === 'Failed') && (
               <button
+                type="button"
+                onClick={handleRetryPayment}
+                className="luxury-btn-gold !py-2.5 !px-5 text-xs font-semibold cursor-pointer"
+              >
+                Retry Payment
+              </button>
+            )}
+
+            {order.orderStatus === 'Pending' && activeItems.length > 0 && (              <button
                 type="button"
                 onClick={() => {
                   setSelectedCancelIds(activeItems.map((i) => i._id));
@@ -808,7 +836,9 @@ const handleConfirmCancel = async (e) => {
             </form>
           </div>
         </div>
-      )}
+           )}
+
+      <RetryPaymentModal retryData={retryModalData} onClose={() => setRetryModalData(null)} />
     </div>
   );
 };

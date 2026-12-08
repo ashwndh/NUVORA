@@ -31,7 +31,7 @@ export const getSalesReport = async (req, res, next) => {
 
     const orders = await Order.find({
       createdAt: { $gte: start, $lte: end },
-      orderStatus: { $ne: 'Cancelled' },
+orderStatus: { $nin: ['Cancelled', 'Payment Failed'] },
     })
       .populate('user', 'name email')
       .sort({ createdAt: -1 })

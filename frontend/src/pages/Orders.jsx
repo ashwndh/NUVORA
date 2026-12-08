@@ -20,6 +20,7 @@ import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { addToCart } from '../redux/slices/cartSlice';
+import RetryPaymentModal, { openRazorpayForRetry } from "./RetryPaymentModal";
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
 
 const FILTER_TABS = [
@@ -111,6 +112,22 @@ const Orders = () => {
     await logout();
     toast.success('Signed out successfully');
     navigate('/login', { replace: true });
+  };
+
+    const [retryModalData, setRetryModalData] = useState(null);
+
+  const handleRetryClick = async (order) => {
+    try {
+      const res = await api.get(`/payments/retry-check/${order._id}`);
+      if (res.data.success) {
+        if (!res.data.allInStock) {
+          toast.error('Some items are out of stock. Please review and select available items.');
+        }
+        setRetryModalData(res.data);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to retry payment');
+    }
   };
 
   const filteredOrders = orders.filter((order) => {
@@ -384,13 +401,22 @@ const Orders = () => {
                           >
                             VIEW DETAILS
                           </Link>
-                          {order.orderStatus !== 'Cancelled' && (
+                                                   {order.orderStatus !== 'Cancelled' && order.orderStatus !== 'Payment Failed' && (
                             <button
                               type="button"
                               onClick={() => generateInvoicePDF(order)}
                               className="luxury-btn-outline !py-2 !px-4 text-[11px] uppercase tracking-wider cursor-pointer"
                             >
                                DOWNLOAD INVOICE
+                            </button>
+                          )}
+                          {(order.orderStatus === 'Payment Failed' || order.paymentStatus === 'Failed') && (
+                            <button
+                              type="button"
+                              onClick={() => handleRetryClick(order)}
+                              className="luxury-btn-gold !py-2 !px-4 text-[11px] uppercase tracking-wider cursor-pointer"
+                            >
+                              RETRY PAYMENT
                             </button>
                           )}
                         </div>
@@ -413,6 +439,7 @@ const Orders = () => {
           </div>
         </div>
       </main>
+     <RetryPaymentModal retryData={retryModalData} onClose={() => setRetryModalData(null)} />
     </div>
   );
 };

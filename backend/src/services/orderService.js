@@ -328,6 +328,136 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
   }
   await cart.save();
 
+    return order;
+};
+
+// Record a Payment Failed Razorpay Order WITHOUT deducting stock
+export const createFailedRazorpayOrderService = async (
+  userId,
+  addressId,
+  couponCode = '',
+  cartItemIds = null,
+  errorReason = 'Payment failed or cancelled'
+) => {
+  const user = await User.findById(userId);
+  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+
+  const selectedAddress = user.addresses?.id(addressId);
+  if (!selectedAddress) {
+    throw Object.assign(new Error('Please select a valid delivery address'), { statusCode: 400 });
+  }
+
+  const cart = await Cart.findOne({ user: userId }).populate({
+    path: 'items.product',
+    populate: { path: 'category', select: 'isDeleted' },
+  });
+  if (!cart || cart.items.length === 0) {
+    throw Object.assign(new Error('Your bag is empty'), { statusCode: 400 });
+  }
+
+  const targetIds = Array.isArray(cartItemIds) && cartItemIds.length > 0 ? cartItemIds.map(String) : null;
+  const itemsToOrder = targetIds
+    ? cart.items.filter((i) => targetIds.includes(i._id.toString()))
+    : cart.items;
+
+  if (itemsToOrder.length === 0) {
+    throw Object.assign(new Error('No items found to record order'), { statusCode: 400 });
+  }
+
+  const offerMaps = await getActiveOffersMap();
+  const orderItems = [];
+
+  for (const cartItem of itemsToOrder) {
+    const prod = cartItem.product;
+    if (!prod || prod.isDeleted) continue;
+
+    let variant = null;
+    if (cartItem.color && prod.variants?.length > 0) {
+      variant = prod.variants.find((v) => v.color === cartItem.color);
+    } else if (prod.variants?.length > 0) {
+      variant = prod.variants[0];
+    }
+
+       const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod.regularPrice;
+    const rawSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const { salePrice: activeSalePrice } = getBestSalePrice(
+      activeRegPrice,
+      rawSalePrice,
+      prod._id,
+      prod.category,
+      offerMaps
+    );
+    const unitPrice =
+      activeSalePrice && activeSalePrice < activeRegPrice ? activeSalePrice : activeRegPrice;
+    const itemImage = variant?.images?.[0] || prod.images?.[0] || '';
+
+    orderItems.push({
+      product: prod._id,
+      name: prod.name,
+      brand: prod.brand,
+      color: variant?.color || cartItem.color || '',
+      image: itemImage,
+      price: unitPrice,
+      regularPrice: activeRegPrice,
+      quantity: cartItem.quantity,
+      itemStatus: 'Active',
+    });
+  }
+
+  const generalSettings = (await GeneralSettings.findOne().lean()) || {
+    deliveryCharge: 150,
+    freeShippingThreshold: 2999,
+  };
+  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems, generalSettings);
+
+  let appliedCouponCode = '';
+  let couponDiscount = 0;
+  if (couponCode && couponCode.trim() !== '') {
+    const found = await Coupon.findOne({ code: couponCode.trim().toUpperCase(), isActive: true });
+    if (found && subtotal >= found.minOrder) {
+      appliedCouponCode = found.code;
+      couponDiscount =
+        found.type === 'percentage'
+          ? Math.min(Math.round((subtotal * found.value) / 100), found.maxDiscount || Infinity)
+          : Math.min(found.value, subtotal);
+    }
+  }
+
+  const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
+  const orderId = await generateOrderId();
+
+  const order = await Order.create({
+    orderId,
+    user: userId,
+    items: orderItems,
+    shippingAddress: {
+      fullName: selectedAddress.fullName,
+      phone: selectedAddress.phone,
+      streetAddress: selectedAddress.streetAddress,
+      city: selectedAddress.city,
+      state: selectedAddress.state,
+      pincode: selectedAddress.pincode,
+    },
+    paymentMethod: 'RAZORPAY',
+    paymentStatus: 'Failed',
+    subtotal,
+    discount,
+    couponCode: appliedCouponCode,
+    couponDiscount,
+    tax,
+    shippingCharge,
+    totalAmount: finalTotalAmount,
+    orderStatus: 'Payment Failed',
+    statusHistory: [{ status: 'Payment Failed', note: errorReason }],
+  });
+
+  if (targetIds) {
+    cart.items = cart.items.filter((i) => !targetIds.includes(i._id.toString()));
+  } else {
+    cart.items = [];
+  }
+  await cart.save();
+
   return order;
 };
 

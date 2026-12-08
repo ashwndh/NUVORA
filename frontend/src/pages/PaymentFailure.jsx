@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { useAuth } from '../context/AuthContext';
+import RetryPaymentModal, { openRazorpayForRetry } from './RetryPaymentModal';
 
 const PaymentFailure = () => {
   const location = useLocation();
@@ -14,67 +15,38 @@ const PaymentFailure = () => {
   const dispatch = useDispatch();
   const { user } = useAuth();
   const [retrying, setRetrying] = useState(false);
+  const [retryModalData, setRetryModalData] = useState(null);
 
   const {
     amount = 0,
-    addressId = '',
-    couponCode = '',
-    cartItemIds = [],
+    failedOrder = null,
     errorReason = 'Your online transaction could not be completed or was cancelled.',
   } = location.state || {};
 
-  const handleRetryPayment = async () => {
-    if (!amount || !addressId) {
-      navigate('/checkout');
-      return;
-    }
-
+    const handleRetryPayment = async () => {
     setRetrying(true);
     try {
-      const { data } = await api.post('/payments/create-order', { amount });
-      if (!data.success) throw new Error('Could not initialize payment');
+      let targetOrderId = failedOrder?._id;
+      if (!targetOrderId) {
+        const ordersRes = await api.get('/orders/my-orders');        const latestFailed = (ordersRes.data?.orders || []).find(
+          (o) => o.orderStatus === 'Payment Failed' || o.paymentStatus === 'Failed'
+        );
+        targetOrderId = latestFailed?._id;
+      }
 
-      const options = {
-        key: data.key,
-        amount: data.order.amount,
-        currency: data.order.currency,
-        name: 'NUVORA',
-        description: 'Haute Horlogerie Acquisition',
-        order_id: data.order.id,
-        prefill: {
-          name: user?.name || '',
-          email: user?.email || '',
-          contact: user?.phone || '',
-        },
-        theme: { color: '#FFE9B0' },
-        handler: async (response) => {
-          try {
-            const verifyRes = await api.post('/payments/verify', {
-              ...response,
-              addressId,
-              couponCode,
-              cartItemIds,
-            });
-            if (verifyRes.data.success) {
-              sessionStorage.removeItem('checkoutItemIds');
-              await dispatch(fetchCart());
-              toast.success('Payment successful!');
-              navigate(`/order-success/${verifyRes.data.order._id}`, {
-                state: { order: verifyRes.data.order },
-                replace: true,
-              });
-            }
-          } catch (err) {
-            toast.error(err.response?.data?.message || 'Payment verification failed');
-          }
-        },
-      };
+      if (!targetOrderId) {
+        toast.error('No pending failed order found');
+        navigate('/orders');
+        return;
+      }
 
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', (resp) => {
-        toast.error(resp.error?.description || 'Payment failed again. Please try another method.');
-      });
-      rzp.open();
+      const res = await api.get(`/payments/retry-check/${targetOrderId}`);
+           if (res.data.success) {
+        if (!res.data.allInStock) {
+          toast.error('Some items are out of stock. Please review and select available items.');
+        }
+        setRetryModalData(res.data);
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Unable to retry payment');
     } finally {
@@ -114,32 +86,22 @@ const PaymentFailure = () => {
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            {amount > 0 && addressId ? (
-              <button
-                type="button"
-                disabled={retrying}
-                onClick={handleRetryPayment}
-                className="luxury-btn-gold flex-1 flex items-center justify-center gap-2 py-3 text-xs cursor-pointer"
-              >
-                {retrying ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-                <span>{retrying ? 'Opening Razorpay...' : 'Retry Payment'}</span>
-              </button>
-            ) : (
-              <Link
-                to="/checkout"
-                className="luxury-btn-gold flex-1 flex items-center justify-center gap-2 py-3 text-xs"
-              >
-                <RotateCcw size={15} />
-                <span>Return to Checkout</span>
-              </Link>
-            )}
+                    <button
+              type="button"
+              disabled={retrying}
+              onClick={handleRetryPayment}
+              className="luxury-btn-gold flex-1 flex items-center justify-center gap-2 py-3 text-xs cursor-pointer"
+            >
+              {retrying ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+              <span>{retrying ? 'Loading...' : 'Retry Payment'}</span>
+            </button>
 
             <Link
-              to="/cart"
+              to="/orders"
               className="luxury-btn-outline flex-1 flex items-center justify-center gap-2 py-3 text-xs"
             >
               <ArrowLeft size={15} />
-              <span>Back to Cart</span>
+              <span>View Orders</span>
             </Link>
           </div>
 
@@ -151,7 +113,9 @@ const PaymentFailure = () => {
             <span>Continue Shopping</span>
           </Link>
         </div>
-      </main>
+          </main>
+
+      <RetryPaymentModal retryData={retryModalData} onClose={() => setRetryModalData(null)} />
     </div>
   );
 };

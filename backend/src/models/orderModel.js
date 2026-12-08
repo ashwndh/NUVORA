@@ -95,6 +95,7 @@ const orderSchema = new mongoose.Schema(
     orderStatus: {
       type: String,
       enum: [
+        'Payment Failed',
         'Pending',
         'Shipped',
         'Out for Delivery',
