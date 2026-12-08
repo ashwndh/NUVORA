@@ -464,8 +464,17 @@ export const createFailedRazorpayOrderService = async (
   return order;
 };
 
+const cleanupExpiredFailedOrders = async () => {
+  const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await Order.deleteMany({
+    orderStatus: 'Payment Failed',
+    createdAt: { $lte: cutoff24h },
+  });
+};
+
 // 2. Get User Orders (with Search)
 export const getUserOrdersService = async (userId, search = '') => {
+  await cleanupExpiredFailedOrders();
   const query = { user: userId };
   if (search && search.trim() !== '') {
     const regex = { $regex: search.trim(), $options: 'i' };
@@ -710,6 +719,7 @@ export const getAdminOrdersService = async ({
   month = '',
   year = '',
 }) => {
+  await cleanupExpiredFailedOrders();
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, parseInt(limit, 10) || 10);
   const skip = (pageNum - 1) * limitNum;

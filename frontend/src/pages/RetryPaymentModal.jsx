@@ -112,9 +112,18 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
   const threshold = retryData.shippingConfig?.freeShippingThreshold ?? 2999;
   const charge = retryData.shippingConfig?.deliveryCharge ?? 150;
   const shippingCharge = subtotal > threshold || subtotal === 0 ? 0 : charge;
-  const finalTotal = Math.max(0, subtotal + tax + shippingCharge);
+  const coupon = retryData.coupon;
+  let couponDiscount = 0;
+  if (coupon && subtotal >= (coupon.minOrder || 0) && subtotal > 0) {
+    couponDiscount =
+      coupon.type === 'percentage'
+        ? Math.min(Math.round((subtotal * coupon.value) / 100), coupon.maxDiscount || Infinity)
+        : Math.min(coupon.value, subtotal);
+  } else if (!coupon && selectedIds.length === (retryData.items || []).length && subtotal > 0) {
+    couponDiscount = retryData.couponDiscount || 0;
+  }
+  const finalTotal = Math.max(0, subtotal + tax + shippingCharge - couponDiscount);
   const walletBalance = retryData.walletBalance || 0;
-
   const toggleItem = (id) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -266,10 +275,16 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
         </div>
 
         <div className="p-3 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-1 text-xs">
-          <div className="flex justify-between text-[#D0C5AF]/75">
-            <span>Selected Subtotal ({selectedItems.length} items)</span>
-            <span>₹{subtotal.toLocaleString('en-IN')}</span>
+                   <div className="flex justify-between text-[#D0C5AF]/75">
+            <span>GST (18%) + Shipping</span>
+            <span>₹{(tax + shippingCharge).toLocaleString('en-IN')}</span>
           </div>
+          {couponDiscount > 0 && (
+            <div className="flex justify-between text-emerald-400">
+              <span>Coupon ({retryData.couponCode || 'Applied'})</span>
+              <span>- ₹{couponDiscount.toLocaleString('en-IN')}</span>
+            </div>
+          )}
           <div className="flex justify-between text-[#D0C5AF]/75">
             <span>GST (18%) + Shipping</span>
             <span>₹{(tax + shippingCharge).toLocaleString('en-IN')}</span>

@@ -147,7 +147,14 @@ export const checkRetryOrderStock = async (req, res, next) => {
       });
     }
 
-       const userDoc = await User.findById(req.user._id).select('walletBalance').lean();
+          const [userDoc, couponDoc] = await Promise.all([
+      User.findById(req.user._id).select('walletBalance').lean(),
+      order.couponCode
+        ? Coupon.findOne({ code: order.couponCode, isActive: true })
+            .select('code type value minOrder maxDiscount')
+            .lean()
+        : Promise.resolve(null),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -157,6 +164,7 @@ export const checkRetryOrderStock = async (req, res, next) => {
       orderNumber: order.orderId,
       couponCode: order.couponCode || '',
       couponDiscount: order.couponDiscount || 0,
+      coupon: couponDoc,
       shippingConfig: {
         deliveryCharge: generalSettings.deliveryCharge ?? 150,
         freeShippingThreshold: generalSettings.freeShippingThreshold ?? 2999,

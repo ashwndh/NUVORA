@@ -307,8 +307,38 @@ const handleConfirmCancel = async (e) => {
                 <RotateCcw size={14} /> Request Return
               </button>
             )}
-          </div>
+                    </div>
         </div>
+
+        {/* Payment Retry Deadline Banner */}
+        {(order.orderStatus === 'Payment Failed' || order.paymentStatus === 'Failed') && (() => {
+          const deadline = new Date(new Date(order.createdAt).getTime() + 24 * 60 * 60 * 1000);
+          const diffMs = deadline.getTime() - Date.now();
+          const hoursLeft = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
+          const minsLeft = Math.max(0, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
+          return (
+            <div className="p-4 rounded-sm bg-amber-950/30 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Clock size={18} className="text-[#FFE9B0] shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[#FFE9B0]">
+                    Payment Pending — Retry Before Deadline
+                  </h4>
+                  <p className="text-xs text-[#D0C5AF]/85 mt-1">
+                    Complete payment before{' '}
+                    <span className="text-white font-semibold">
+                      {deadline.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </span>{' '}
+                    or this failed order will be automatically removed.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-mono font-bold px-3 py-1 rounded-sm bg-[#FFE9B0]/10 border border-[#FFE9B0]/40 text-[#FFE9B0] shrink-0 self-start sm:self-center">
+                {diffMs > 0 ? `${hoursLeft}h ${minsLeft}m left` : 'Expired'}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Return Rejected Banner */}
         {order.orderStatus === 'Return Rejected' && (
