@@ -327,8 +327,8 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
       return;
     }
 
-    if (paymentMethod === 'WALLET' && skipWalletConfirm !== true) {
-      if (walletBalance < finalTotal) {
+     if ((paymentMethod === 'WALLET' || paymentMethod === 'COD') && skipWalletConfirm !== true) {
+      if (paymentMethod === 'WALLET' && walletBalance < finalTotal) {
         toast.error(`Insufficient wallet balance. Available: ₹${walletBalance.toLocaleString('en-IN')}`);
         return;
       }
@@ -1148,32 +1148,51 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
         </div>
       )}
 
-      {/* Wallet Payment Confirmation Modal */}
+        {/* Order Confirmation Modal (Wallet & COD) */}
       {showWalletConfirmModal && (
         <div className="luxury-modal-backdrop">
           <div className="luxury-modal-box max-w-md space-y-5">
             <div className="text-center space-y-1.5">
-              <h3 className="luxury-modal-title !mb-1">CONFIRM WALLET PAYMENT</h3>
+              <h3 className="luxury-modal-title !mb-1">
+                {paymentMethod === 'WALLET' ? 'CONFIRM WALLET PAYMENT' : 'CONFIRM COD ORDER'}
+              </h3>
               <p className="text-xs text-[#D0C5AF]/75">
-                Please confirm deducting the order amount from your NUVORA Wallet.
+                {paymentMethod === 'WALLET'
+                  ? 'Please confirm deducting the order amount from your NUVORA Wallet.'
+                  : 'Please confirm placing your Cash on Delivery order.'}
               </p>
             </div>
 
             <div className="p-4 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-2.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-[#D0C5AF]/70">Available Wallet Balance</span>
-                <span className="font-mono text-white">₹{walletBalance.toLocaleString('en-IN')}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#D0C5AF]/70">Order Total</span>
-                <span className="font-mono font-bold text-[#FFE9B0]">- ₹{finalTotal.toLocaleString('en-IN')}</span>
-              </div>
-              <div className="pt-2 border-t border-[#30463B]/50 flex justify-between font-semibold">
-                <span className="text-[#D0C5AF]">Remaining Balance</span>
-                <span className="font-mono text-emerald-400">
-                  ₹{Math.max(0, walletBalance - finalTotal).toLocaleString('en-IN')}
-                </span>
-              </div>
+              {paymentMethod === 'WALLET' ? (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-[#D0C5AF]/70">Available Wallet Balance</span>
+                    <span className="font-mono text-white">₹{walletBalance.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#D0C5AF]/70">Order Total</span>
+                    <span className="font-mono font-bold text-[#FFE9B0]">- ₹{finalTotal.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="pt-2 border-t border-[#30463B]/50 flex justify-between font-semibold">
+                    <span className="text-[#D0C5AF]">Remaining Balance</span>
+                    <span className="font-mono text-emerald-400">
+                      ₹{Math.max(0, walletBalance - finalTotal).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-[#D0C5AF]/70">Payment Method</span>
+                    <span className="text-white font-medium">Cash on Delivery (COD)</span>
+                  </div>
+                  <div className="pt-2 border-t border-[#30463B]/50 flex justify-between font-semibold">
+                    <span className="text-[#D0C5AF]">Payable on Delivery</span>
+                    <span className="font-mono text-[#FFE9B0]">₹{finalTotal.toLocaleString('en-IN')}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="flex justify-end gap-3 pt-1">
@@ -1192,7 +1211,7 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                 }}
                 className="luxury-btn-gold !py-2 !px-5 text-xs font-semibold"
               >
-                Confirm & Pay
+                {paymentMethod === 'WALLET' ? 'Confirm & Pay' : 'Confirm Order'}
               </button>
             </div>
           </div>
