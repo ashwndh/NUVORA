@@ -51,13 +51,38 @@ export const updateAdminGeneralSettings = async (req, res, next) => {
   try {
     const { siteName, deliveryCharge, freeShippingThreshold, supportEmail, contactPhone } = req.body;
 
+    if (deliveryCharge !== undefined && (!Number.isFinite(Number(deliveryCharge)) || Number(deliveryCharge) < 0)) {
+      return res.status(400).json({ success: false, message: 'Invalid delivery charge' });
+    }
+    if (
+      freeShippingThreshold !== undefined &&
+      (!Number.isFinite(Number(freeShippingThreshold)) || Number(freeShippingThreshold) < 0)
+    ) {
+      return res.status(400).json({ success: false, message: 'Invalid free shipping threshold' });
+    }
+        if (
+      supportEmail !== undefined &&
+      !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,6}$/.test(String(supportEmail).trim())
+    ) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+    }
+    if (contactPhone !== undefined) {
+      const cleanedPhone = String(contactPhone).replace(/\D/g, '');
+      if (!/^[6-9]\d{9}$/.test(cleanedPhone) || /^(\d)\1{9}$/.test(cleanedPhone)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid 10-digit Indian mobile number',
+        });
+      }
+    }
+
     const s = await getOrCreateGeneralSettings();
     if (siteName !== undefined && siteName.trim()) s.siteName = siteName.trim();
     if (deliveryCharge !== undefined) s.deliveryCharge = Math.max(0, Number(deliveryCharge) || 0);
     if (freeShippingThreshold !== undefined)
       s.freeShippingThreshold = Math.max(0, Number(freeShippingThreshold) || 0);
-    if (supportEmail !== undefined) s.supportEmail = supportEmail.trim();
-    if (contactPhone !== undefined) s.contactPhone = contactPhone.trim();
+    if (supportEmail !== undefined) s.supportEmail = String(supportEmail).trim();
+    if (contactPhone !== undefined) s.contactPhone = String(contactPhone).replace(/\D/g, '');
 
     await s.save();
     res.status(200).json({

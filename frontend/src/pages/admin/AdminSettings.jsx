@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Truck, Mail, Globe, Save } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { Truck, Mail, Save } from 'lucide-react';import toast from 'react-hot-toast';
 import AdminLayout from './AdminLayout';
 import api from '../../api/axios';
 
@@ -8,8 +7,7 @@ const AdminSettings = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const [form, setForm] = useState({
-    siteName: 'NUVORA',
+    const [form, setForm] = useState({
     deliveryCharge: 150,
     freeShippingThreshold: 2999,
     supportEmail: '',
@@ -23,14 +21,18 @@ const AdminSettings = () => {
         const res = await api.get('/admin/settings');
         if (res.data?.success) {
           const s = res.data.settings || {};
+                 const normalizedPhone = String(s.contactPhone || '')
+            .replace(/^\+91\s*/, '')
+            .replace(/\D/g, '')
+            .slice(0, 10);
           setForm({
-            siteName: s.siteName || 'NUVORA',
             deliveryCharge: s.deliveryCharge ?? 150,
             freeShippingThreshold: s.freeShippingThreshold ?? 2999,
             supportEmail: s.supportEmail || '',
-            contactPhone: s.contactPhone || '',
+            contactPhone: normalizedPhone,
           });
         }
+
       } catch (err) {
         toast.error(err.response?.data?.message || 'Failed to load settings');
       } finally {
@@ -42,13 +44,42 @@ const AdminSettings = () => {
 
   const handleSaveGeneral = async (e) => {
     e.preventDefault();
+
+    const trimmedEmail = String(form.supportEmail || '').trim();
+    const cleanedPhone = String(form.contactPhone || '').replace(/\D/g, '');
+    const deliveryVal = Number(form.deliveryCharge);
+    const freeShipVal = Number(form.freeShippingThreshold);
+
+    if (form.deliveryCharge === '' || !Number.isFinite(deliveryVal) || deliveryVal < 0) {
+      toast.error('Please enter a valid Delivery Charge (numbers only)');
+      return;
+    }
+
+    if (form.freeShippingThreshold === '' || !Number.isFinite(freeShipVal) || freeShipVal < 0) {
+      toast.error('Please enter a valid Free Shipping Above amount (numbers only)');
+      return;
+    }
+
+       if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,6}$/.test(trimmedEmail)) {
+      toast.error('Please enter a valid Contact Us Email address');
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(cleanedPhone) || /^(\d)\1{9}$/.test(cleanedPhone)) {
+      toast.error('Please enter a valid 10-digit Indian mobile number');
+      return;
+    }
+
     try {
       setSaving(true);
-      const res = await api.put('/admin/settings', form);
+      const payload = {
+        deliveryCharge: deliveryVal,
+        freeShippingThreshold: freeShipVal,
+        supportEmail: trimmedEmail,
+        contactPhone: cleanedPhone,
+      };
+      const res = await api.put('/admin/settings', payload);
       if (res.data?.success) {
-        if (form.siteName?.trim()) {
-          document.title = form.siteName.trim();
-        }
         toast.success('General settings updated');
       }
     } catch (err) {
@@ -65,16 +96,16 @@ const AdminSettings = () => {
           <h1 className="text-xl sm:text-2xl font-heading tracking-[0.14em] text-[#FFE9B0] uppercase">
             General Settings
           </h1>
-          <p className="text-xs text-[#9CA3AF] mt-1">
-            Configure storefront name, delivery charges & contact us details
+               <p className="text-xs text-[#9CA3AF] mt-1">
+            Configure delivery charges & contact us details
           </p>
         </div>
 
-        <form onSubmit={handleSaveGeneral} className="luxury-panel p-6 space-y-6">
-          <div className="flex items-center gap-2 pb-4 border-b border-[#30463B]">
+        <form onSubmit={handleSaveGeneral} noValidate className="luxury-panel p-6 space-y-6">
+         <div className="flex items-center gap-2 pb-4 border-b border-[#30463B]">
             <Truck className="w-4 h-4 text-[#FFE9B0]" />
             <h2 className="text-sm font-heading tracking-[0.14em] text-[#FFE9B0] uppercase">
-              Storefront, Delivery & Contact Details
+              Delivery & Contact Details
             </h2>
           </div>
 
@@ -82,31 +113,17 @@ const AdminSettings = () => {
             <p className="text-xs text-[#9CA3AF]">Loading settings...</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="md:col-span-2">
-                <label className="block text-[11px] uppercase tracking-[0.14em] text-[#D0C5AF] mb-2">
-                  Page / Store Name
-                </label>
-                <div className="relative">
-                  <Globe className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={form.siteName}
-                    onChange={(e) => setForm({ ...form, siteName: e.target.value })}
-                    className="luxury-input-sm w-full pl-9"
-                    required
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block text-[11px] uppercase tracking-[0.14em] text-[#D0C5AF] mb-2">
                   Delivery Charge (₹)
                 </label>
                 <input
-                  type="number"
-                  min="0"
+                  type="text"
+                  inputMode="numeric"
                   value={form.deliveryCharge}
-                  onChange={(e) => setForm({ ...form, deliveryCharge: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, deliveryCharge: e.target.value.replace(/\D/g, '') })
+                  }
                   className="luxury-input-sm w-full"
                   required
                 />
@@ -117,10 +134,12 @@ const AdminSettings = () => {
                   Free Shipping Above (₹)
                 </label>
                 <input
-                  type="number"
-                  min="0"
+                  type="text"
+                  inputMode="numeric"
                   value={form.freeShippingThreshold}
-                  onChange={(e) => setForm({ ...form, freeShippingThreshold: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, freeShippingThreshold: e.target.value.replace(/\D/g, '') })
+                  }
                   className="luxury-input-sm w-full"
                   required
                 />
@@ -136,6 +155,7 @@ const AdminSettings = () => {
                     type="email"
                     value={form.supportEmail}
                     onChange={(e) => setForm({ ...form, supportEmail: e.target.value })}
+                    placeholder="e.g. concierge@nuvora.com"
                     className="luxury-input-sm w-full pl-9"
                     required
                   />
@@ -144,15 +164,25 @@ const AdminSettings = () => {
 
               <div>
                 <label className="block text-[11px] uppercase tracking-[0.14em] text-[#D0C5AF] mb-2">
-                  Contact Phone
+                  Contact Phone (10-Digit Indian Mobile)
                 </label>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={form.contactPhone}
-                  onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      contactPhone: e.target.value.replace(/\D/g, '').slice(0, 10),
+                    })
+                  }
+                  placeholder="e.g. 9876543210"
                   className="luxury-input-sm w-full"
+                  required
                 />
               </div>
+
             </div>
           )}
 

@@ -79,7 +79,7 @@ orderStatus: { $nin: ['Cancelled', 'Payment Failed'] },
   }
 };
 
-// GET /api/admin/dashboard?period=yearly|monthly|weekly
+// GET /api/admin/dashboard?period=yearly|monthly|weekly|daily
 export const getDashboardAnalytics = async (req, res, next) => {
   try {
     const { period = 'yearly' } = req.query;
@@ -92,6 +92,8 @@ export const getDashboardAnalytics = async (req, res, next) => {
       startDate = new Date();
       startDate.setDate(now.getDate() - 6);
       startDate.setHours(0, 0, 0, 0);
+    } else if (period === 'daily') {
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     }
 
     const [orders, totalUsers, totalProducts] = await Promise.all([
@@ -122,9 +124,12 @@ export const getDashboardAnalytics = async (req, res, next) => {
     for (const o of orders) {
       totalRevenue += o.totalAmount || 0;
       const d = new Date(o.createdAt);
-      const label =
+     
+            const label =
         period === 'yearly'
           ? d.toLocaleString('en-IN', { month: 'short' })
+          : period === 'daily'
+          ? d.toLocaleTimeString('en-IN', { hour: '2-digit', hour12: true })
           : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 
       if (!chartMap[label]) chartMap[label] = { name: label, revenue: 0, orders: 0 };

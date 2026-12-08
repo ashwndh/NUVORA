@@ -28,6 +28,7 @@ const PERIODS = [
   { key: 'yearly', label: 'Yearly' },
   { key: 'monthly', label: 'Monthly' },
   { key: 'weekly', label: 'Weekly' },
+  { key: 'daily', label: 'Daily' },
 ];
 
 const formatCurrency = (val) =>
