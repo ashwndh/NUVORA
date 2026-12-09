@@ -19,6 +19,8 @@ const AdminCoupons = () => {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
   const [editingId, setEditingId] = useState(null);
@@ -42,8 +44,11 @@ const AdminCoupons = () => {
   const fetchCoupons = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/admin/coupons', { params: { search } });
-      if (res.data.success) setCoupons(res.data.coupons || []);
+      const res = await api.get('/admin/coupons', { params: { search, page, limit: 10 } });
+      if (res.data.success) {
+        setCoupons(res.data.coupons || []);
+        setTotalPages(res.data.totalPages || 1);
+      }
     } catch {
       toast.error('Failed to load coupons');
     } finally {
@@ -54,7 +59,7 @@ const AdminCoupons = () => {
   useEffect(() => {
     const timer = setTimeout(fetchCoupons, 350);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, page]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -158,14 +163,20 @@ const AdminCoupons = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search coupon code..."
             className="luxury-input-sm w-full !pl-9 !pr-8 text-xs"
           />
           {search && (
             <button
               type="button"
-              onClick={() => setSearch('')}
+              onClick={() => {
+                setSearch('');
+                setPage(1);
+              }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#D0C5AF]/50 hover:text-white cursor-pointer"
             >
               <X size={13} />
@@ -268,9 +279,29 @@ const AdminCoupons = () => {
                   })}
                 </tbody>
               </table>
-            </div>
+                      </div>
           )}
         </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 pt-2">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPage(p)}
+                className={`w-8 h-8 rounded-sm text-xs font-semibold cursor-pointer transition-all ${
+                  p === page
+                    ? 'bg-[#FFE9B0] text-[#0B1713]'
+                    : 'bg-[#141414] border border-[#30463B]/50 text-[#D0C5AF]/70 hover:text-white'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Create Modal */}

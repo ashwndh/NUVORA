@@ -86,12 +86,28 @@ export const createCoupon = async (req, res, next) => {
 export const getAllCouponsAdmin = async (req, res, next) => {
   try {
     await ensureWelcomeCoupon();
-    const { search = '' } = req.query;
+    const { search = '', page = 1, limit = 10 } = req.query;
     const query = search.trim()
       ? { code: { $regex: search.trim(), $options: 'i' } }
       : {};
-    const coupons = await Coupon.find(query).sort({ createdAt: -1 });
-    res.json({ success: true, coupons });
+
+    const currentPage = Math.max(1, parseInt(page, 10) || 1);
+    const perPage = Math.max(1, parseInt(limit, 10) || 10);
+    const skip = (currentPage - 1) * perPage;
+
+    const [coupons, total] = await Promise.all([
+      Coupon.find(query).sort({ createdAt: -1 }).skip(skip).limit(perPage),
+      Coupon.countDocuments(query),
+    ]);
+
+    const totalPages = Math.ceil(total / perPage) || 1;
+    res.json({
+      success: true,
+      coupons,
+      total,
+      page: currentPage,
+      totalPages,
+    });
   } catch (error) {
     next(error);
   }
