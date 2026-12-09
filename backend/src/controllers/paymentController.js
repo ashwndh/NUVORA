@@ -22,8 +22,14 @@ export const createRazorpayOrder = async (req, res, next) => {
   try {
     const { amount } = req.body;
     const numAmount = Number(amount);
-    if (!numAmount || numAmount <= 0) {
+      if (!numAmount || numAmount <= 0) {
       return res.status(400).json({ success: false, message: 'Invalid payment amount' });
+    }
+    if (numAmount > 500000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Only ₹5,00,000 per order is allowed.',
+      });
     }
 
     const razorpay = getRazorpayInstance();

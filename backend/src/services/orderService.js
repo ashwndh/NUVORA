@@ -309,7 +309,16 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       couponDiscount = Math.min(found.value, subtotal);
     }
   }
-  const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
+    const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
+  if (finalTotalAmount > 500000) {
+    for (const prev of deductedItems) {
+      await adjustProductStock(prev.product, prev.color, prev.quantity);
+    }
+    throw Object.assign(
+      new Error('Only ₹5,00,000 per order is allowed. Please select prioritized products within ₹5,00,000.'),
+      { statusCode: 400 }
+    );
+  }
   if (paymentMethod === 'COD' && finalTotalAmount > 60000) {
     for (const prev of deductedItems) {
       await adjustProductStock(prev.product, prev.color, prev.quantity);

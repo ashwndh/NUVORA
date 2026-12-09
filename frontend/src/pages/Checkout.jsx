@@ -152,8 +152,9 @@ const Checkout = () => {
       : Math.min(appliedCoupon.value, subtotal)
     : 0;
 
-   const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
+     const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
   const isCodAllowed = finalTotal <= 60000;
+  const exceedsMaxOrderLimit = finalTotal > 500000;
 
   useEffect(() => {
     if (paymentMethod === 'COD' && !isCodAllowed) {
@@ -331,6 +332,11 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
   const handlePlaceOrder = async (skipWalletConfirm = false) => {
     if (!selectedAddressId) {
       toast.error('Please select or add a delivery address');
+      return;
+    }
+
+       if (exceedsMaxOrderLimit) {
+      toast.error('Only ₹5,00,000 per order is allowed. Please return to cart and select prioritized products.');
       return;
     }
 
@@ -865,7 +871,7 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                 )}
               </div>
 
-              <div className="pt-4 border-t border-[#30463B]/60 flex justify-between items-baseline">
+                   <div className="pt-4 border-t border-[#30463B]/60 flex justify-between items-baseline">
                 <span className="text-sm font-medium uppercase tracking-wider text-white">
                   Final Total
                 </span>
@@ -874,9 +880,25 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                 </span>
               </div>
 
+              {exceedsMaxOrderLimit && (
+                <div className="p-3 rounded-sm bg-amber-950/50 border border-amber-500/40 text-amber-200 text-[11px] leading-relaxed">
+                  Only ₹5,00,000 per order is allowed. Please return to{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigate('/cart')}
+                    className="underline text-[#FFE9B0] font-semibold cursor-pointer"
+                  >
+                    Cart
+                  </button>{' '}
+                  to select prioritized products within ₹5,00,000.
+                </div>
+              )}
+
               <button
                 type="button"
-                disabled={placingOrder || items.length === 0}                onClick={handlePlaceOrder}
+                disabled={placingOrder || items.length === 0 || exceedsMaxOrderLimit}
+                onClick={handlePlaceOrder}
+                
                 className="w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] luxury-btn-primary flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {placingOrder ? (
