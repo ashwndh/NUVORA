@@ -949,7 +949,7 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     }
   }
 
-  // Advance item statuses ONLY forward in return lifecycle (prevents reversing Returned/Refunded items)
+  // Allow only forward status updates.
   if (
     ['Return Approved', 'Return Rejected', 'Return in Transit', 'Refund Processing', 'Refunded'].includes(
       newStatus

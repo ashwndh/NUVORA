@@ -235,7 +235,7 @@ const handleSaveStock = async (e) => {
           </div>
         </div>
 
-        {/* Products Table (Using .admin-table-container & .admin-table-head) */}
+        {/* Products Table (Admin Table Layout) */}
         <div className="admin-table-container">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
@@ -407,7 +407,8 @@ const handleSaveStock = async (e) => {
           </div>
 
           {/* Pagination Controls */}
-{pagination.totalProducts > 0 && (            <div className="flex items-center justify-between px-6 py-4 border-t border-[#30463B]/50 bg-[#161616]">
+        {pagination.totalProducts > 0 && (         
+     <div className="flex items-center justify-between px-6 py-4 border-t border-[#30463B]/50 bg-[#161616]">
               <span className="text-xs text-[#D0C5AF]/60">
                 Page <span className="text-[#FFE9B0] font-semibold">{page}</span> of{' '}
                 <span className="text-[#FFE9B0] font-semibold">{pagination.totalPages}</span>

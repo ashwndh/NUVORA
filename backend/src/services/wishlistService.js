@@ -16,7 +16,7 @@ export const getWishlistService = async (userId) => {
     wishlist = await Wishlist.create({ user: userId, items: [] });
   }
 
-  // Keep unlisted products so UI can show them as Unavailable; only remove null/hard-deleted refs
+  // Keep unlisted products as Unavailable; remove deleted products.
   wishlist.items = wishlist.items.filter((item) => Boolean(item.product));
   return wishlist;
 };

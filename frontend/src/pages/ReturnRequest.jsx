@@ -187,7 +187,7 @@ const ReturnRequest = () => {
   const deliveredDate = order.deliveredAt ? new Date(order.deliveredAt) : new Date(order.createdAt);
   const lastReturnDate = new Date(deliveredDate.getTime() + 24 * 60 * 60 * 1000);
 
-  // ================= VIEW 2: RETURN REQUEST SUBMITTED (LIVE STATUS TRACKER) =================
+  // ================= VIEW 2: RETURN REQUEST SUBMITTED  =================
   if (submitted) {
     const estimatedPickup = new Date(order.updatedAt || order.createdAt);
     estimatedPickup.setDate(estimatedPickup.getDate() + 2);
@@ -352,7 +352,7 @@ const ReturnRequest = () => {
     );
   }
 
-  // ================= VIEW 1: RETURN REQUEST FORM (FIGMA DESIGN - COD) =================
+  // ================= VIEW 1: RETURN REQUEST FORM =================
   return (
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
       <Navbar />

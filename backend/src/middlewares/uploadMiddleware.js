@@ -1,6 +1,6 @@
 import multer from 'multer';
 
-// Use memory storage for direct Cloudinary streaming
+// Use memory storage for direct S3 upload
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {

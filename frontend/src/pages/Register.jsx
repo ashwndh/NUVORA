@@ -60,7 +60,7 @@ useEffect(() => {
       newErrors.email = 'Gmail address must have 3 to 30 characters before @';
     }
     
-    // 3. Phone Number Validation (Exactly 10 digits, starts with 6-9)
+    // 3. Phone Number Validation 
     const trimmedPhone = formData.phone.trim();
     if (!trimmedPhone) {
       newErrors.phone = 'Phone number is required';

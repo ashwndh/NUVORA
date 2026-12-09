@@ -18,8 +18,9 @@ export const protect = async (req, res, next) => {
   }
 
     try {
-    // verifies with JWT_SECRET (for cookies) or ACCESS_TOKEN_SECRET (for Bearer tokens)
-    let decoded;
+
+      // Verify JWT using the appropriate secret.
+      let decoded;
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {
@@ -38,7 +39,7 @@ export const protect = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
-    // If expired, returning 401 tells Axios to automatically call /refresh-token
+// Return 401 to trigger token refresh.
     res.status(401);
     return next(new Error('Access token expired or invalid'));
   }
@@ -60,8 +61,8 @@ export const adminProtect = async (req, res, next) => {
   }
 
   try {
-    // Verifies with JWT_SECRET (for admin_jwt cookie) or ACCESS_TOKEN_SECRET
-    let decoded;
+
+// Verify admin JWT using the correct secret.    let decoded;
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {

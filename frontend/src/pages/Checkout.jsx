@@ -898,7 +898,7 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                 type="button"
                 disabled={placingOrder || items.length === 0 || exceedsMaxOrderLimit}
                 onClick={handlePlaceOrder}
-                
+
                 className="w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] luxury-btn-primary flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {placingOrder ? (
@@ -1075,7 +1075,7 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
         </div>
       )}
 
-      {/* APPLY COUPON MODAL (Figma Design: % & Non-% Flat Discounts) */}
+      {/* APPLY COUPON MODAL */}
       {showCouponModal && (
         <div className="luxury-modal-backdrop">
           <div className="luxury-modal-box max-w-md w-full space-y-5">

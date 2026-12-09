@@ -27,7 +27,7 @@ import mongoose from 'mongoose'
     },
  },
   {
-    timestamps: true, // creates createdAt and updatedAt automatically (useful for descending sort)
+    timestamps: true, // Auto-manage timestamps for latest-first sorting.
   }
 )
 

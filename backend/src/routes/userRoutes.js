@@ -26,7 +26,7 @@ router.route('/profile')
 .get(getUserProfile)
 .put(updateUserProfile);
 
-// Upload profile image to Cloudinary
+// Upload profile image to AWS S3
 router.post('/upload-image', upload.single('image'), uploadProfileImage);
 
 //change password

@@ -233,7 +233,7 @@ const AddProduct = () => {
     setFormData((prev) => ({ ...prev, stock: total }));
   };
 
-  // ✅ Toggle images for a specific color variant
+  //  Toggle images for a specific color variant
   const handleToggleVariantImage = (variantIndex, imagePreviewUrl) => {
     const updated = variants.map((v, idx) => {
       if (idx !== variantIndex) return v;
@@ -271,7 +271,7 @@ const AddProduct = () => {
       };
     });
 
-  // Update a single variant price & auto-sync Product Offer (%) + ALL variants' Sale Prices
+  // Update a single variant price
   const handleVariantPriceChange = (index, field, value) => {
     const numVal = value === '' ? null : Math.max(0, Number(value));
     const currentVar = variants[index];
@@ -283,7 +283,7 @@ const AddProduct = () => {
     if (field === 'regularPrice') {
       const currentSale = currentVar?.salePrice ?? null;
 
-      // Active Offer % ഉണ്ടെങ്കിൽ പുതിയ Regular Price-നനുസരിച്ച് Sale Price auto-calculate ചെയ്യുക
+      // Auto-calculate Sale Price using the active offer percentage
       if (activeOfferPct > 0 && activeOfferPct <= 90) {
         const nextSale =
           numVal && numVal > 0 ? Math.round(numVal * (1 - activeOfferPct / 100)) : null;
@@ -294,8 +294,7 @@ const AddProduct = () => {
         );
         return;
       }
-
-      // Active Offer % ഇല്ലെങ്കിൽ, manual Sale Price നോക്കി Offer % + ബാക്കി variants update ചെയ്യുക
+     //Update Offer % and variants from manual Sale Price
       if (numVal > 0 && currentSale !== null && currentSale > 0 && currentSale < numVal) {
         const calcPct = Math.round(((numVal - currentSale) / numVal) * 100);
         if (calcPct >= 1 && calcPct <= 90) {
@@ -374,7 +373,7 @@ const AddProduct = () => {
     );
   };
 
-  // Update Product Offer (%) & auto-calculate ALL variants' Sale Prices
+  // Update Offer % & auto-calculate variant prices
   const handleProductOfferChange = (rawVal) => {
     setFormData((prev) => ({ ...prev, offerPercentage: rawVal }));
     if (formErrors.offerPercentage) {
@@ -396,7 +395,7 @@ const AddProduct = () => {
     }
   };
 
-  // Update Category & auto-calculate ALL variants' Sale Prices from Applied Best Offer (%)
+  // Update Category & recalculate all variant Sale Prices using the best offer.
   const handleCategoryChange = (newCategoryId) => {
     setFormData((prev) => ({ ...prev, category: newCategoryId }));
     if (formErrors.category) {
@@ -485,7 +484,7 @@ const AddProduct = () => {
     errors.stock = 'Stock quantity cannot exceed 100,000 units';
   }
 
-      // Specification: Minimum 3 images required (per variant if variants exist)
+      // Specification: Minimum 3 images required 
     if (variants.length > 0) {
       const invalidVariant = variants.find((v) => !v.images || v.images.length < 3);
       if (invalidVariant) {
@@ -1035,7 +1034,7 @@ const AddProduct = () => {
               </div>
             </div>
 
-            {/* Right Column: Multiple Images Upload & Cropping (Minimum 3) */}
+            {/*Right Column: Upload & Crop Multiple Images (Min. 3) */}
             <div className="space-y-6">
               <div className="luxury-panel space-y-4">
                 <div className="flex items-center justify-between border-b border-[#30463B]/60 pb-3">
@@ -1058,7 +1057,7 @@ const AddProduct = () => {
                   square ratio before upload.
                 </p>
 
-                              {/* Upload Trigger Dropzone (Only shown if no color variants added) */}
+                              {/*Show Upload Dropzone Only When No Color Variants Exist.*/}
                 {variants.length === 0 ? (
                   <label className="border-2 border-dashed border-[#30463B] hover:border-[#FFE9B0]/60 bg-[#1C1B1B]/60 rounded-sm p-6 flex flex-col items-center justify-center cursor-pointer transition-all group text-center">
                     <div className="w-12 h-12 rounded-full bg-[#FFE9B0]/10 flex items-center justify-center text-[#FFE9B0] group-hover:scale-110 transition-transform mb-3">

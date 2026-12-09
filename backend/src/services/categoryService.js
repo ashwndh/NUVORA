@@ -17,7 +17,7 @@ export const createCategoryService = async ({name,description,offerPercentage=0}
         throw new Error('Offer percentage must be between 0 and 90');
     }
 
-    // Case-insensitive duplicate check (e.g. 'Watches' and 'watches' should not duplicate)
+    // Case-insensitive duplicate check
     const existingCategory=await Category.findOne({
         name:{$regex:new RegExp(`^${cleanName}$`, 'i')},
 

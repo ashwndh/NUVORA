@@ -3,8 +3,7 @@ import Category from '../models/categoryModel.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import s3Client from '../config/s3.js';
 
-//1. Upload Multiple Product Images to AWS S3 & Loops through cropped image files and returns array of public S3 URLs
- 
+// Upload cropped images to S3 and return their URLs. 
 export const uploadProductImagesService = async (files) => {
   if (!files || files.length === 0) {
     throw new Error('Please select images to upload');
@@ -30,8 +29,7 @@ export const uploadProductImagesService = async (files) => {
   return imageUrls;
 };
 
-//2. Create Product & Validates minimum 3 images, valid prices, stock, and category
- 
+// Create product and validate images, prices, stock & category. 
 export const createProductService = async ({
   name,
   description,
@@ -118,8 +116,7 @@ export const createProductService = async ({
   return product;
 };
 
- //3. Get All Products for Admin (Search, Filter, Pagination, Descending Sort)
-
+// Fetch admin products with search, filters & pagination.
 export const getProductsAdminService = async ({
   page = 1,
   limit = 8,

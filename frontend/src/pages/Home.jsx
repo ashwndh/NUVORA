@@ -123,8 +123,8 @@ const Home = () => {
     }
   };
 
-    // Select Curated Categories with Priority: Luxury (1st) -> Chronograph (2nd) -> Skeleton (3rd)
-  // If any of these 3 are deleted/missing, fills with the next active category
+// Select categories by priority: Luxury -> Chronograph -> Skeleton.
+// Replace missing categories with the next active category.
   const curatedCategories = (() => {
     const priorityKeywords = ['luxury', 'chronograph', 'skeleton'];
     const result = [];
@@ -161,8 +161,7 @@ const Home = () => {
           NUVORA
         </Link>
 
-        {/* Center Pill Search Bar (Functional) */}
-               {/* Center Pill Search Bar (Clickable Search Icon & Enter) */}
+        {/* Center Search Bar with Click & Enter functionality */}
               <form
           ref={searchRef}
           onSubmit={handleSearchSubmit}
@@ -336,7 +335,6 @@ const Home = () => {
       {/* ---------------- 2. HERO SECTION (Clear Video, No Excessive Darkness) ---------------- */}
       <section className="relative min-h-[92vh] flex items-center px-6 sm:px-16 pt-24 pb-16 overflow-hidden">
         {/* Video Background */}
-                {/* Video Background - Restored Original Luxury Darkness */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           <video
             autoPlay

@@ -1,19 +1,14 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { XCircle, RotateCcw, ShoppingBag, ArrowLeft, Loader2 } from 'lucide-react';
-import { useDispatch } from 'react-redux';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
-import { fetchCart } from '../redux/slices/cartSlice';
-import { useAuth } from '../context/AuthContext';
-import RetryPaymentModal, { openRazorpayForRetry } from './RetryPaymentModal';
+import RetryPaymentModal from './RetryPaymentModal';
 
 const PaymentFailure = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const { user } = useAuth();
   const [retrying, setRetrying] = useState(false);
   const [retryModalData, setRetryModalData] = useState(null);
 

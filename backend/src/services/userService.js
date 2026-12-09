@@ -13,7 +13,7 @@ const generateOtpNumber = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-// Helper: Credit ₹500 referral reward once 1st delivered order passes 24hr return window
+// Credit ₹500 referral reward after the 24-hour return window.
 const processReferralRewardsForUser = async (user) => {
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
 

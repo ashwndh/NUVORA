@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate ,useSearchParams} from 'react-router-dom';
-import { Mail, Phone, MapPin, Plus, Edit2, Trash2, Key, Check, ArrowLeft, User, Package, Heart, LogOut, ChevronRight, Wallet, Copy, Gift } from 'lucide-react';
+import { Mail, Phone, MapPin, Plus, Edit2, Trash2, Key, Check, ArrowLeft, User, Package, LogOut, ChevronRight, Wallet, Copy, Gift } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';

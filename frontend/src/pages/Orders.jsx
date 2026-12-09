@@ -4,7 +4,6 @@ import { useDispatch } from 'react-redux';
 import {
   User,
   Package,
-  Heart,
   MapPin,
   LogOut,
   Search,
@@ -363,7 +362,7 @@ const Orders = () => {
                           </span>
                         </div>
                       </div>
-                      
+
                       {/* Card Body: All Products & Individual Prices */}
                       {order.items?.length > 0 && (
                         <div className="space-y-3 py-1">

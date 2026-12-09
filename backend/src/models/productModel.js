@@ -92,13 +92,13 @@ const productSchema = new mongoose.Schema(
       type: [variantSchema],
       default: [],
     },
-    // Total aggregated stock (Sum of all variants, or direct stock if no variants)
+// Calculate total stock from all variants or direct stock.
     stock: {
       type: Number,
       min: [0, 'Stock cannot be negative'],
       default: 0,
     },
-    // Multiple images (Minimum 3 images required by specifications)
+    // Multiple images (Minimum 3 images)
     images: {
       type: [String],
       validate: {
@@ -120,7 +120,7 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Automatically recalculate total stock from variants before saving
+// Auto-update total stock from variants before saving.
 productSchema.pre('save', function () {
   if (this.variants && this.variants.length > 0) {
     this.stock = this.variants.reduce((total, v) => total + (Number(v.stock) || 0), 0);

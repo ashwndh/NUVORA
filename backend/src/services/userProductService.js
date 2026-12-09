@@ -4,7 +4,7 @@ import Category from '../models/categoryModel.js'
 import Brand from '../models/brandModel.js';
 import Order from '../models/orderModel.js';
 
-//1.get public products with combined search,sort,filter&pagination also hide unlisted prod & cat
+// Fetch products with search, sort, filter & pagination; hide unlisted items.
 export const getPublicProductsService=async({
     page = 1,
     limit = 9,
@@ -127,7 +127,7 @@ export const getPublicProductsService=async({
   }
 }
 
-// 2. Get active categories (with first product's image) and brands with description
+// Fetch active categories with product images and brand descriptions.
 export const getPublicFilterMetadataService = async () => {
   const [rawCategories, rawProductBrands, brandDocs] = await Promise.all([
     Category.find({ isDeleted: false }).select('_id name description').sort({ createdAt: -1 }),
@@ -183,10 +183,10 @@ export const getPublicProductDetailsService = async (productId) => {
     error.statusCode = 404;
     throw error;
   }
-  // Smart Recommendations (Brand-First -> Category -> Vault Fallback)
+// Recommendations: Brand -> Category -> Vault.
   let relatedProducts = [];
 
-  // 1. Priority 1: Same Brand (e.g. Viewing a Rolex recommends other Rolex timepieces first!)
+// Priority 1: Recommend products from the same brand.
   if (product.brand && product.brand.trim() !== '') {
     const brandRegex = new RegExp(`^${product.brand.trim()}$`, 'i');
     relatedProducts = await Product.find({
@@ -198,7 +198,7 @@ export const getPublicProductDetailsService = async (productId) => {
       .select('name brand regularPrice salePrice images stock');
   }
 
-  // 2. Priority 2: Same Category (if fewer than 4 brand matches exist)
+// Priority 2: Fill with same-category products.
   if (relatedProducts.length < 4 && product.category?._id) {
     const existingIds = [product._id, ...relatedProducts.map((p) => p._id)];
     const categoryMatches = await Product.find({
@@ -211,8 +211,8 @@ export const getPublicProductDetailsService = async (productId) => {
 
     relatedProducts = [...relatedProducts, ...categoryMatches];
   }
-
-  // 3. Fallback: Fill remaining slots with other active timepieces from vault
+  
+// Fill remaining slots with other active products.
   if (relatedProducts.length < 4) {
     const existingIds = [product._id, ...relatedProducts.map((p) => p._id)];
     const fallbackMatches = await Product.find({

@@ -16,7 +16,7 @@ const Login = () => {
   const { user,login } = useAuth();
   const navigate = useNavigate();
 
-    // If already logged in, never allow visiting the login page (redirect immediately)
+    // Redirect logged-in users away from the Login page.
   useEffect(() => {
     if (user) {
       if (user.role === 'admin') {
