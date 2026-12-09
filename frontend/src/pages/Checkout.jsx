@@ -152,7 +152,14 @@ const Checkout = () => {
       : Math.min(appliedCoupon.value, subtotal)
     : 0;
 
-  const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
+   const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
+  const isCodAllowed = finalTotal <= 60000;
+
+  useEffect(() => {
+    if (paymentMethod === 'COD' && !isCodAllowed) {
+      setPaymentMethod('RAZORPAY');
+    }
+  }, [paymentMethod, isCodAllowed]);
 
   const handleApplyCouponCode = async (codeToApply) => {
     if (appliedCoupon) {
@@ -324,6 +331,11 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
   const handlePlaceOrder = async (skipWalletConfirm = false) => {
     if (!selectedAddressId) {
       toast.error('Please select or add a delivery address');
+      return;
+    }
+
+    if (paymentMethod === 'COD' && !isCodAllowed) {
+      toast.error('Cash on Delivery is available only for orders up to ₹60,000');
       return;
     }
 
@@ -618,13 +630,17 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
               </div>
 
                    <div className="space-y-3">
-                {/* COD */}
+                          {/* COD */}
                 <div
-                  onClick={() => setPaymentMethod('COD')}
-                  className={`p-4 rounded-sm border flex items-center justify-between cursor-pointer transition-all ${
-                    paymentMethod === 'COD'
-                      ? 'border-[#FFE9B0] bg-[#172A21]/50'
-                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40'
+                  onClick={() => {
+                    if (isCodAllowed) setPaymentMethod('COD');
+                  }}
+                  className={`p-4 rounded-sm border flex items-center justify-between transition-all ${
+                    !isCodAllowed
+                      ? 'border-[#30463B]/30 bg-[#101613] opacity-60 cursor-not-allowed'
+                      : paymentMethod === 'COD'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50 cursor-pointer'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40 cursor-pointer'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -640,11 +656,13 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                     <div>
                       <p className="text-sm font-semibold text-white">Cash on Delivery (COD)</p>
                       <p className="text-[11px] text-[#D0C5AF]/70">
-                        Pay in cash or UPI upon armored courier delivery
+                        {isCodAllowed
+                          ? 'Pay in cash or UPI upon armored courier delivery (up to ₹60,000)'
+                          : 'Available only for orders up to ₹60,000'}
                       </p>
                     </div>
                   </div>
-                  {paymentMethod === 'COD' && (
+                  {paymentMethod === 'COD' && isCodAllowed && (
                     <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
                       Selected
                     </span>

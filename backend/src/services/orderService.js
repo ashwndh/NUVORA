@@ -309,10 +309,17 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       couponDiscount = Math.min(found.value, subtotal);
     }
   }
-
   const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
+  if (paymentMethod === 'COD' && finalTotalAmount > 60000) {
+    for (const prev of deductedItems) {
+      await adjustProductStock(prev.product, prev.color, prev.quantity);
+    }
+    throw Object.assign(
+      new Error('Cash on Delivery is available only for orders up to ₹60,000'),
+      { statusCode: 400 }
+    );
+  }
   const orderId = await generateOrderId();
-
   let initialPaymentStatus = 'Pending';
   let walletAmountUsed = 0;
 
@@ -1035,7 +1042,7 @@ export const cancelOrderItemAdminService = async (orderId, itemId, reason = '') 
     }
     if (!remainingActive) order.paymentStatus = 'Refunded';
   }
-  
+
   if (!remainingActive) {
     order.orderStatus = 'Cancelled';
     order.cancelReason = targetItem.cancelReason;

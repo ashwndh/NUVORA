@@ -252,26 +252,34 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           <p className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/70 font-semibold">
             Select Payment Method
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             {[
-              { id: 'RAZORPAY', label: 'Razorpay Online' },
-              { id: 'WALLET', label: `Wallet (₹${walletBalance.toLocaleString('en-IN')})` },
-              { id: 'COD', label: 'Cash on Delivery' },
+              { id: 'RAZORPAY', label: 'Razorpay Online', disabled: false },
+              { id: 'WALLET', label: `Wallet (₹${walletBalance.toLocaleString('en-IN')})`, disabled: false },
+              { id: 'COD', label: 'Cash on Delivery', disabled: finalTotal > 60000 },
             ].map((m) => (
               <button
                 key={m.id}
                 type="button"
-                onClick={() => setPaymentMethod(m.id)}
-                className={`p-2.5 rounded-sm border text-center font-medium transition-colors cursor-pointer ${
-                  paymentMethod === m.id
-                    ? 'bg-[#FFE9B0]/15 border-[#FFE9B0] text-[#FFE9B0]'
-                    : 'bg-[#0B1713] border-[#30463B]/60 text-[#D0C5AF]/80 hover:border-[#FFE9B0]/40'
+                disabled={m.disabled}
+                onClick={() => !m.disabled && setPaymentMethod(m.id)}
+                className={`p-2.5 rounded-sm border text-center font-medium transition-colors ${
+                  m.disabled
+                    ? 'bg-[#0B1713]/50 border-[#30463B]/30 text-[#D0C5AF]/40 cursor-not-allowed'
+                    : paymentMethod === m.id
+                    ? 'bg-[#FFE9B0]/15 border-[#FFE9B0] text-[#FFE9B0] cursor-pointer'
+                    : 'bg-[#0B1713] border-[#30463B]/60 text-[#D0C5AF]/80 hover:border-[#FFE9B0]/40 cursor-pointer'
                 }`}
               >
                 {m.label}
               </button>
             ))}
           </div>
+          {finalTotal > 60000 && (
+            <p className="text-[10px] text-[#D0C5AF]/60">
+              Cash on Delivery is available only for orders up to ₹60,000.
+            </p>
+          )}
         </div>
 
         <div className="p-3 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-1 text-xs">
