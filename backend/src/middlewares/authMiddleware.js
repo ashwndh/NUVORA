@@ -62,8 +62,9 @@ export const adminProtect = async (req, res, next) => {
 
   try {
 
-// Verify admin JWT using the correct secret.    let decoded;
-    try {
+    // Verify admin JWT using the correct secret.
+    let decoded;
+        try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {
       decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET);
