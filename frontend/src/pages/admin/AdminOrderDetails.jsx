@@ -511,11 +511,25 @@ const AdminOrderDetails = () => {
                     {order.shippingCharge === 0 ? 'Free' : `₹${order.shippingCharge}`}
                   </span>
                 </div>
-                <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
+                           <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
                   <span className="text-sm font-semibold text-white">Total</span>
                   <span className="text-lg font-bold text-[#FFE9B0]">
                     ₹{order.totalAmount?.toLocaleString('en-IN')}
                   </span>
+                </div>
+                <div className="pt-3 border-t border-[#30463B]/40 flex justify-between">
+                  <span>Payment Method</span>
+                  <span className="text-white font-medium">
+                    {order.paymentMethod === 'RAZORPAY'
+                      ? 'Razorpay (Online)'
+                      : order.paymentMethod === 'WALLET'
+                      ? 'NUVORA Wallet'
+                      : 'Cash on Delivery (COD)'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Payment Status</span>
+                  <span className="text-[#FFE9B0] font-medium">{order.paymentStatus}</span>
                 </div>
               </div>
             </div>
