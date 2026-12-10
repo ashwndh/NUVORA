@@ -57,6 +57,7 @@ const Checkout = () => {
   const [placingOrder, setPlacingOrder] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(false);
 
   // Add/Edit Address Modal States
   const [showAddressModal, setShowAddressModal] = useState(false);
@@ -151,16 +152,29 @@ const Checkout = () => {
         )
       : Math.min(appliedCoupon.value, subtotal)
     : 0;
-
-     const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
-  const isCodAllowed = finalTotal <= 60000;
+  const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
+  const canUsePartialWallet = walletBalance > 0 && walletBalance < finalTotal;
+  const walletDeduction =
+    canUsePartialWallet && useWallet ? Math.min(walletBalance, finalTotal) : 0;
+  const payableTotal = Math.max(0, finalTotal - walletDeduction);
+  const isCodAllowed = payableTotal <= 60000;
   const exceedsMaxOrderLimit = finalTotal > 500000;
+
+  useEffect(() => {
+    if (!canUsePartialWallet && useWallet) {
+      setUseWallet(false);
+    }
+  }, [canUsePartialWallet, useWallet]);
 
   useEffect(() => {
     if (paymentMethod === 'COD' && !isCodAllowed) {
       setPaymentMethod('RAZORPAY');
     }
-  }, [paymentMethod, isCodAllowed]);
+    if (paymentMethod === 'WALLET' && walletBalance < finalTotal) {
+      setPaymentMethod('RAZORPAY');
+    }
+  }, [paymentMethod, isCodAllowed, walletBalance, finalTotal]);
+
 
   const handleApplyCouponCode = async (codeToApply) => {
     if (appliedCoupon) {
@@ -367,8 +381,8 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
         navigate('/cart');
         return;
       }
-       if (paymentMethod === 'RAZORPAY') {
-        const { data } = await api.post('/payments/create-order', { amount: finalTotal });
+      if (paymentMethod === 'RAZORPAY') {
+        const { data } = await api.post('/payments/create-order', { amount: payableTotal });
         if (!data.success) throw new Error('Failed to initialize Razorpay');
 
         const options = {
@@ -386,12 +400,14 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
           theme: { color: '#FFE9B0' },
           handler: async (response) => {
             try {
-              const verifyRes = await api.post('/payments/verify', {
+                const verifyRes = await api.post('/payments/verify', {
                 ...response,
                 addressId: selectedAddressId,
                 couponCode: appliedCoupon?.code || '',
                 cartItemIds: targetIds,
+                useWallet: canUsePartialWallet && useWallet,
               });
+
               if (verifyRes.data.success) {
                 sessionStorage.removeItem('checkoutItemIds');
                 await dispatch(fetchCart());
@@ -458,12 +474,14 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
         return;
       }
 
-      const res = await api.post('/orders', {
+         const res = await api.post('/orders', {
         addressId: selectedAddressId,
         paymentMethod,
         couponCode: appliedCoupon?.code || '',
         cartItemIds: targetIds,
+        useWallet: canUsePartialWallet && useWallet,
       });
+
 
       if (res.data.success) {
         sessionStorage.removeItem('checkoutItemIds');
@@ -711,12 +729,39 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                       </p>
                     </div>
                   </div>
-                               {paymentMethod === 'WALLET' && (
+                                              {paymentMethod === 'WALLET' && (
                     <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
                       Selected
                     </span>
                   )}
                 </div>
+
+                {/* Partial Wallet Balance Checkbox (when wallet > 0 but < finalTotal) */}
+                {canUsePartialWallet && (
+                  <label className="p-3.5 rounded-sm border border-[#FFE9B0]/40 bg-[#141E19] flex items-center justify-between gap-3 cursor-pointer hover:border-[#FFE9B0]/70 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={useWallet}
+                        onChange={(e) => setUseWallet(e.target.checked)}
+                        className="w-4 h-4 accent-[#FFE9B0] cursor-pointer"
+                      />
+                      <div>
+                        <p className="text-xs font-semibold text-[#FFE9B0]">
+                          Use Wallet Balance (₹{walletBalance.toLocaleString('en-IN')})
+                        </p>
+                        <p className="text-[11px] text-[#D0C5AF]/70">
+                          Deduct ₹{walletBalance.toLocaleString('en-IN')} from your order total and pay the remaining ₹{(finalTotal - walletBalance).toLocaleString('en-IN')} via {isCodAllowed ? 'Razorpay or COD' : 'Razorpay'}.
+                        </p>
+                      </div>
+                    </div>
+                    {useWallet && (
+                      <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
+                        - ₹{walletDeduction.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </label>
+                )}
 
                 {/* Razorpay Online Payment */}
                 <div
@@ -871,14 +916,24 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                 )}
               </div>
 
-                   <div className="pt-4 border-t border-[#30463B]/60 flex justify-between items-baseline">
+                               {walletDeduction > 0 && (
+                <div className="pt-3 border-t border-[#30463B]/40 flex justify-between items-center text-xs">
+                  <span className="text-emerald-300">Wallet Balance Applied</span>
+                  <span className="font-mono font-semibold text-emerald-400">
+                    - ₹{walletDeduction.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+
+              <div className="pt-4 border-t border-[#30463B]/60 flex justify-between items-baseline">
                 <span className="text-sm font-medium uppercase tracking-wider text-white">
-                  Final Total
+                  {walletDeduction > 0 ? 'Payable Total' : 'Final Total'}
                 </span>
                 <span className="text-2xl font-bold text-[#FFE9B0]">
-                  ₹{finalTotal.toLocaleString('en-IN')}
+                  ₹{payableTotal.toLocaleString('en-IN')}
                 </span>
               </div>
+
 
               {exceedsMaxOrderLimit && (
                 <div className="p-3 rounded-sm bg-amber-950/50 border border-amber-500/40 text-amber-200 text-[11px] leading-relaxed">
@@ -909,9 +964,9 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                 ) : (
                   <>
                     <Lock size={14} />
-                                                <span>
-                      {paymentMethod === 'RAZORPAY'
-                        ? `Pay ₹${finalTotal.toLocaleString('en-IN')} Online (Razorpay)`
+                        <span>
+                         {paymentMethod === 'RAZORPAY'
+                        ? `Pay ₹${payableTotal.toLocaleString('en-IN')} Online (Razorpay)`
                         : paymentMethod === 'WALLET'
                         ? 'Pay & Place Order (NUVORA Wallet)'
                         : 'Place Order (Cash on Delivery)'}
@@ -1227,9 +1282,15 @@ if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 1
                     <span className="text-[#D0C5AF]/70">Payment Method</span>
                     <span className="text-white font-medium">Cash on Delivery (COD)</span>
                   </div>
+                                  {walletDeduction > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-[#D0C5AF]/70">Wallet Deducted</span>
+                      <span className="font-mono text-emerald-400">- ₹{walletDeduction.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
                   <div className="pt-2 border-t border-[#30463B]/50 flex justify-between font-semibold">
                     <span className="text-[#D0C5AF]">Payable on Delivery</span>
-                    <span className="font-mono text-[#FFE9B0]">₹{finalTotal.toLocaleString('en-IN')}</span>
+                    <span className="font-mono text-[#FFE9B0]">₹{payableTotal.toLocaleString('en-IN')}</span>
                   </div>
                 </>
               )}

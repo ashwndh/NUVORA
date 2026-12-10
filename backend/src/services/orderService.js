@@ -133,8 +133,9 @@ const recalculateRemainingOrderTotals = (order) => {
 
 
 // 1. Place Order (COD)
-export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null, paymentDetails = null) => {  const user = await User.findById(userId);
-  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null, paymentDetails = null, useWallet = false) => {
+  const user = await User.findById(userId);
+    if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
 
   const selectedAddress = user.addresses?.id(addressId);
   if (!selectedAddress) {
@@ -319,7 +320,16 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       { statusCode: 400 }
     );
   }
-  if (paymentMethod === 'COD' && finalTotalAmount > 60000) {
+  let walletAmountUsed = 0;
+  if (paymentMethod === 'WALLET') {
+    walletAmountUsed = finalTotalAmount;
+  } else if (useWallet && (user.walletBalance || 0) > 0) {
+    walletAmountUsed = Math.min(user.walletBalance, finalTotalAmount);
+  }
+
+  const remainingPayable = Math.max(0, finalTotalAmount - walletAmountUsed);
+
+  if (paymentMethod === 'COD' && remainingPayable > 60000) {
     for (const prev of deductedItems) {
       await adjustProductStock(prev.product, prev.color, prev.quantity);
     }
@@ -328,12 +338,15 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       { statusCode: 400 }
     );
   }
+
   const orderId = await generateOrderId();
   let initialPaymentStatus = 'Pending';
-  let walletAmountUsed = 0;
 
   if (paymentMethod === 'WALLET') {
     if ((user.walletBalance || 0) < finalTotalAmount) {
+      for (const prev of deductedItems) {
+        await adjustProductStock(prev.product, prev.color, prev.quantity);
+      }
       throw Object.assign(
         new Error(`Insufficient wallet balance. Available: ₹${(user.walletBalance || 0).toLocaleString('en-IN')}`),
         { statusCode: 400 }
@@ -348,18 +361,33 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     });
     await user.save();
     initialPaymentStatus = 'Paid';
-    walletAmountUsed = finalTotalAmount;
-  } else if (paymentMethod === 'RAZORPAY') {
-    initialPaymentStatus = 'Paid';
+  } else {
+    if (walletAmountUsed > 0) {
+      user.walletBalance -= walletAmountUsed;
+      user.walletTransactions.push({
+        amount: walletAmountUsed,
+        type: 'debit',
+        description: `Partial wallet payment for Order #${orderId}`,
+        orderId,
+      });
+      await user.save();
+    }
+    if (paymentMethod === 'RAZORPAY' || remainingPayable === 0) {
+      initialPaymentStatus = 'Paid';
+    }
   }
 
   const orderNote =
     paymentMethod === 'RAZORPAY'
-      ? 'Order placed via Razorpay (Online Payment)'
+      ? walletAmountUsed > 0
+        ? `Order placed via Razorpay + ₹${walletAmountUsed.toLocaleString('en-IN')} Wallet`
+        : 'Order placed via Razorpay (Online Payment)'
       : paymentMethod === 'WALLET'
       ? 'Order placed via NUVORA Wallet'
+      : walletAmountUsed > 0
+      ? `Order placed via COD + ₹${walletAmountUsed.toLocaleString('en-IN')} Wallet`
       : 'Order placed via Cash on Delivery';
-
+      
   const order = await Order.create({
     orderId,
     user: userId,

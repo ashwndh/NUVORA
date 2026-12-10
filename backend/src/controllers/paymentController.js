@@ -53,13 +53,14 @@ export const createRazorpayOrder = async (req, res, next) => {
 // POST /api/payments/verify
 export const verifyRazorpayPayment = async (req, res, next) => {
   try {
-    const {
+      const {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
       addressId,
       couponCode,
       cartItemIds,
+      useWallet,
     } = req.body;
 
     const sign = `${razorpay_order_id}|${razorpay_payment_id}`;
@@ -72,13 +73,14 @@ export const verifyRazorpayPayment = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Payment signature verification failed' });
     }
 
-    const order = await placeOrderService(
+       const order = await placeOrderService(
       req.user._id,
       addressId,
       'RAZORPAY',
       couponCode || '',
       cartItemIds || null,
-      { razorpay_order_id, razorpay_payment_id }
+      { razorpay_order_id, razorpay_payment_id },
+      Boolean(useWallet)
     );
 
     res.status(201).json({
