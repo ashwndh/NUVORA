@@ -900,6 +900,12 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     'Refunded',
   ];
 
+   if (prevStatus === 'Payment Failed') {
+    throw Object.assign(
+      new Error('Payment Failed orders cannot be updated by admin'),
+      { statusCode: 400 }
+    );
+  }
   if (prevStatus === 'Cancelled' && newStatus !== 'Cancelled') {
     throw Object.assign(new Error('Cancelled orders cannot be reverted'), { statusCode: 400 });
   }
