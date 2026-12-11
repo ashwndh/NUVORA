@@ -1,4 +1,5 @@
 import User from '../models/userModel.js'
+import { getSignedS3Url } from '../utils/s3Helper.js'
 
 // fetch users with search, sort, and pagination
 export const getUsersService = async ({ page, limit, search }) => {
@@ -20,11 +21,22 @@ export const getUsersService = async ({ page, limit, search }) => {
     .skip((page - 1) * limit)
     .limit(limit)
 
+  const signedUsers = await Promise.all(
+    users.map(async (u) => {
+      const obj = u.toObject()
+      if (obj.profileImage) {
+        obj.profileImage = await getSignedS3Url(obj.profileImage)
+      }
+      return obj
+    })
+  )
+
   return {
-    users,
+    users: signedUsers,
     totalUsers,
     totalPages: Math.ceil(totalUsers / limit)
   }
+  
 }
 
 // toggle block/unblock status

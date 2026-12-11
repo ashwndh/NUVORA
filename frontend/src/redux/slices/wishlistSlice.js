@@ -27,15 +27,21 @@ const formatItem = (item) => {
 };
 
 // 1. Fetches the wishlist from the backend
-export const fetchWishlist = createAsyncThunk('wishlist/fetchWishlist', async (_, { rejectWithValue }) => {
-  try {
-    const response = await api.get('/wishlist');
-    const items = response.data.wishlist?.items || [];
-    return items.map(formatItem);
-  } catch (err) {
-    return rejectWithValue(err.response?.data?.message || 'Failed to fetch wishlist');
+export const fetchWishlist = createAsyncThunk(
+  'wishlist/fetchWishlist',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get('/wishlist');
+      const items = response.data.wishlist?.items || [];
+      return items.map(formatItem);
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to fetch wishlist');
+    }
+  },
+  {
+    condition: (_, { getState }) => !getState().wishlist.loading,
   }
-});
+);
 
 // 2. Adds or removes a product from the wishlist (Toggle Wishlist - Used in ProductDetails.jsx)
 export const toggleWishlist = createAsyncThunk(
@@ -87,10 +93,18 @@ const wishlistSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // Fetch Wishlist
+      .addCase(fetchWishlist.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(fetchWishlist.fulfilled, (state, action) => {
         state.items = action.payload;
         state.loading = false;
         state.initialized = true;
+      })
+      .addCase(fetchWishlist.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
       })
       // Toggle Wishlist
       .addCase(toggleWishlist.fulfilled, (state, action) => {

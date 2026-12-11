@@ -139,14 +139,31 @@ export const getAllReviewsAdmin = async (req, res, next) => {
     const total = filtered.length;
     const totalPages = Math.ceil(total / perPage) || 1;
     const paginated = await Promise.all(
-    filtered.slice((currentPage - 1) * perPage, currentPage * perPage).map(async (r) => {
-      const obj = r.toObject();
-      if (Array.isArray(obj.images) && obj.images.length > 0) {
-        obj.images = await getSignedS3Urls(obj.images);
-      }
-      return obj;
-    })
-  );
+      filtered.slice((currentPage - 1) * perPage, currentPage * perPage).map(async (r) => {
+        const obj = r.toObject();
+        if (Array.isArray(obj.images) && obj.images.length > 0) {
+          obj.images = await getSignedS3Urls(obj.images);
+        }
+        if (obj.product) {
+          if (Array.isArray(obj.product.images) && obj.product.images.length > 0) {
+            obj.product.images = await getSignedS3Urls(obj.product.images);
+          }
+          if (Array.isArray(obj.product.variants)) {
+            obj.product.variants = await Promise.all(
+              obj.product.variants.map(async (v) => ({
+                ...v,
+                images:
+                  Array.isArray(v.images) && v.images.length > 0
+                    ? await getSignedS3Urls(v.images)
+                    : v.images,
+              }))
+            );
+          }
+        }
+        return obj;
+      })
+    );
+    
 
   res.json({
     success: true,

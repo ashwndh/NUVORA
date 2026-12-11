@@ -282,11 +282,12 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           )}
         </div>
 
-        <div className="p-3 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-1 text-xs">
-                   <div className="flex justify-between text-[#D0C5AF]/75">
-            <span>GST (18%) + Shipping</span>
-            <span>₹{(tax + shippingCharge).toLocaleString('en-IN')}</span>
+               <div className="p-3 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-1 text-xs">
+          <div className="flex justify-between text-[#D0C5AF]/75">
+            <span>Subtotal</span>
+            <span>₹{subtotal.toLocaleString('en-IN')}</span>
           </div>
+          
           {couponDiscount > 0 && (
             <div className="flex justify-between text-emerald-400">
               <span>Coupon ({retryData.couponCode || 'Applied'})</span>

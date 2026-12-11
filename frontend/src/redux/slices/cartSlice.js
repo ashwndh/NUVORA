@@ -3,14 +3,20 @@ import api from '../../api/axios';
 import { removeFromWishlist } from './wishlistSlice';
 
 // 1. Fetch Cart from Backend
-export const fetchCart = createAsyncThunk('cart/fetchCart', async (_, { rejectWithValue }) => {
-  try {
-    const response = await api.get('/cart');
-    return response.data.cart;
-  } catch (err) {
-    return rejectWithValue(err.response?.data?.message || 'Failed to fetch bag');
+export const fetchCart = createAsyncThunk(
+  'cart/fetchCart',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get('/cart');
+      return response.data.cart;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to fetch bag');
+    }
+  },
+  {
+    condition: (_, { getState }) => !getState().cart.loading,
   }
-});
+);
 
 // 2. Add Item to Cart (also removes from wishlist)
 export const addToCart = createAsyncThunk(
