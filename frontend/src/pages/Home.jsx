@@ -17,6 +17,7 @@ const Home = () => {
   const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [trendingProducts, setTrendingProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [heroVideoUrl, setHeroVideoUrl] = useState('');
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -86,23 +87,23 @@ const Home = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [user]);
 
-  // Fetch live products for trending section & load cart
+  // Fetch live products for trending section
   useEffect(() => {
-    if (user) {
-      dispatch(fetchCart());
-      dispatch(fetchWishlist());
-    }
-
     const loadHomeData = async () => {
+
       try {
-        const prodRes = await api.get('/products?limit=4&sort=best_selling');        if (prodRes.data.success) {
+        const [prodRes, filterRes] = await Promise.all([
+          api.get('/products?limit=4&sort=best_selling'),
+          api.get('/products/filters'),
+        ]);
+        if (prodRes.data.success) {
           setTrendingProducts(prodRes.data.products || []);
-                  // Fetch real active categories from MongoDB
-        const filterRes = await api.get('/products/filters');
+        }
         if (filterRes.data.success) {
           setCategories(filterRes.data.categories || []);
+          setHeroVideoUrl(filterRes.data.heroVideoUrl || '');
         }
-        }
+        
       } catch (err) {
         console.error('Failed to load trending products:', err);
       } finally {
@@ -336,15 +337,16 @@ const Home = () => {
       <section className="relative min-h-[92vh] flex items-center px-6 sm:px-16 pt-24 pb-16 overflow-hidden">
         {/* Video Background */}
         <div className="absolute inset-0 z-0 overflow-hidden">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="w-full h-full object-cover object-center brightness-[0.90] contrast-125"
-          >
-            <source src="https://nuvora-aswanth-bucket.s3.ap-southeast-2.amazonaws.com/videos/watch-hero.mp4" type="video/mp4" />
-          </video>
+               {heroVideoUrl && (
+            <video
+              src={heroVideoUrl}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover object-center brightness-[0.90] contrast-125"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/50 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0C0C0C] via-transparent to-black/60" />
         </div>

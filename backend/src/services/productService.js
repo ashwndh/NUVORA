@@ -2,6 +2,7 @@ import Product from '../models/productModel.js';
 import Category from '../models/categoryModel.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import s3Client from '../config/s3.js';
+import { getSignedS3Urls, signProductImages, stripS3Query } from '../utils/s3Helper.js';
 
 // Upload cropped images to S3 and return their URLs. 
 export const uploadProductImagesService = async (files) => {
@@ -25,8 +26,8 @@ export const uploadProductImagesService = async (files) => {
     return `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileName}`;
   });
 
-  const imageUrls = await Promise.all(uploadPromises);
-  return imageUrls;
+  const rawUrls = await Promise.all(uploadPromises);
+  return getSignedS3Urls(rawUrls);
 };
 
 // Create product and validate images, prices, stock & category. 
@@ -107,13 +108,18 @@ export const createProductService = async ({
     regularPrice: regPrice,
     salePrice: slPrice,
     offerPercentage: offerPct,
-    stock: stockQty,
-    variants: Array.isArray(variants) ? variants : [],
-    images,
+       stock: stockQty,
+    variants: Array.isArray(variants)
+      ? variants.map((v) => ({
+          ...v,
+          images: Array.isArray(v.images) ? v.images.map(stripS3Query) : [],
+        }))
+      : [],
+    images: images.map(stripS3Query),
     isDeleted: false,
   });
 
-  return product;
+  return signProductImages(product);
 };
 
 // Fetch admin products with search, filters & pagination.
@@ -151,9 +157,10 @@ export const getProductsAdminService = async ({
   ]);
 
   const totalPages = Math.ceil(totalProducts / limitNumber) || 1;
+  const signedProducts = await Promise.all(products.map(signProductImages));
 
   return {
-    products,
+    products: signedProducts,
     totalProducts,
     totalPages,
     currentPage: pageNumber,
@@ -161,10 +168,11 @@ export const getProductsAdminService = async ({
   };
 };
 
- //4. Get Single Product by ID
+// 4. Get Single Product by ID
 export const getProductByIdService = async (productId) => {
-  const product = await Product.findById(productId).populate('category', 'name isDeleted offerPercentage');  if (!product) throw new Error('Product not found');
-  return product;
+  const product = await Product.findById(productId).populate('category', 'name isDeleted offerPercentage');
+  if (!product) throw new Error('Product not found');
+  return signProductImages(product);
 };
 
  // 5. Update Product (Edit)
@@ -233,7 +241,12 @@ export const updateProductService = async (productId, updateData) => {
         throw new Error(`Each color edition must have at least 3 images ("${invalidVariant.color}" has ${invalidVariant.images?.length || 0})`);
       }
     }
-    product.variants = Array.isArray(updateData.variants) ? updateData.variants : [];
+      product.variants = Array.isArray(updateData.variants)
+      ? updateData.variants.map((v) => ({
+          ...v,
+          images: Array.isArray(v.images) ? v.images.map(stripS3Query) : [],
+        }))
+      : [];
     product.markModified('variants'); // Tells Mongoose to save updated variant numbers
   }
 
@@ -241,11 +254,11 @@ export const updateProductService = async (productId, updateData) => {
     if (!Array.isArray(updateData.images) || updateData.images.length < 3) {
       throw new Error('Product must have at least 3 images');
     }
-    product.images = updateData.images;
+    product.images = updateData.images.map(stripS3Query);
   }
 
   await product.save();
-  return product;
+  return signProductImages(product);
 };
 
  // 6. Soft Delete / Toggle Product Status (List - Unlist)

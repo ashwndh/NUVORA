@@ -75,11 +75,13 @@ const wishlistSlice = createSlice({
   initialState: {
     items: [],
     loading: false,
+    initialized: false,
     error: null,
   },
   reducers: {
     clearWishlist: (state) => {
       state.items = [];
+      state.initialized = false;
     },
   },
   extraReducers: (builder) => {
@@ -88,6 +90,7 @@ const wishlistSlice = createSlice({
       .addCase(fetchWishlist.fulfilled, (state, action) => {
         state.items = action.payload;
         state.loading = false;
+        state.initialized = true;
       })
       // Toggle Wishlist
       .addCase(toggleWishlist.fulfilled, (state, action) => {

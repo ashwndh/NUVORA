@@ -1,5 +1,6 @@
 import Wishlist from '../models/wishlistModel.js';
 import Product from '../models/productModel.js';
+import { getSignedS3Url, signProductImages } from '../utils/s3Helper.js';
 
 // 1. Get User Wishlist with Populated Product Details
 export const getWishlistService = async (userId) => {
@@ -17,10 +18,18 @@ export const getWishlistService = async (userId) => {
   }
 
   // Keep unlisted products as Unavailable; remove deleted products.
-  wishlist.items = wishlist.items.filter((item) => Boolean(item.product));
-  return wishlist;
+  const validItems = wishlist.items.filter((item) => Boolean(item.product));
+  const wishlistObj = wishlist.toObject();
+  wishlistObj.items = await Promise.all(
+    validItems.map(async (item) => {
+      const obj = item.toObject();
+      obj.product = await signProductImages(obj.product);
+      if (obj.image) obj.image = await getSignedS3Url(obj.image);
+      return obj;
+    })
+  );
+  return wishlistObj;
 };
-
 // 2. Add Item to Wishlist
 export const addToWishlistService = async (userId, productId, color = null, colorCode = null, image = null) => {
   const product = await Product.findById(productId);

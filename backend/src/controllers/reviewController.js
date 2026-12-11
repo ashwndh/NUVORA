@@ -2,6 +2,8 @@ import Review from '../models/reviewModel.js';
 import Order from '../models/orderModel.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import s3Client from '../config/s3.js';
+import { getSignedS3Urls, stripS3Query } from '../utils/s3Helper.js';
+
 
 // POST /api/reviews — Submit a review
 export const submitReview = async (req, res, next) => {
@@ -38,11 +40,12 @@ export const submitReview = async (req, res, next) => {
       });
       imageUrls = await Promise.all(uploadPromises);
     }
-    const keptImages = req.body.existingImages
+     const keptImages = (req.body.existingImages
       ? (Array.isArray(req.body.existingImages) ? req.body.existingImages : [req.body.existingImages])
-      : [];
+      : []
+    ).map(stripS3Query);
 
-      // Upsert — update if already reviewed
+    // Upsert — update if already reviewed
     const review = await Review.findOneAndUpdate(
       { product: productId, user: userId, order: orderId, variantColor: variantColor || '' },
       { variantColor: variantColor || '', rating, title, comment, images: [...keptImages, ...imageUrls] },
@@ -65,12 +68,22 @@ export const getProductReviews = async (req, res, next) => {
       .populate('user', 'name')
       .sort({ createdAt: -1 });
 
-    const avgRating =
-      reviews.length > 0
-        ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
-        : 0;
+  const avgRating =
+    reviews.length > 0
+      ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
+      : 0;
 
-    res.json({ success: true, reviews, avgRating: parseFloat(avgRating), total: reviews.length });
+  const signedReviews = await Promise.all(
+    reviews.map(async (r) => {
+      const obj = r.toObject();
+      if (Array.isArray(obj.images) && obj.images.length > 0) {
+        obj.images = await getSignedS3Urls(obj.images);
+      }
+      return obj;
+    })
+  );
+
+  res.json({ success: true, reviews: signedReviews, avgRating: parseFloat(avgRating), total: reviews.length });
   } catch (error) {
     next(error);
   }
@@ -125,11 +138,19 @@ export const getAllReviewsAdmin = async (req, res, next) => {
     const perPage = Math.max(1, parseInt(limit, 10) || 10);
     const total = filtered.length;
     const totalPages = Math.ceil(total / perPage) || 1;
-    const paginated = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+    const paginated = await Promise.all(
+    filtered.slice((currentPage - 1) * perPage, currentPage * perPage).map(async (r) => {
+      const obj = r.toObject();
+      if (Array.isArray(obj.images) && obj.images.length > 0) {
+        obj.images = await getSignedS3Urls(obj.images);
+      }
+      return obj;
+    })
+  );
 
-    res.json({
-      success: true,
-      reviews: paginated,
+  res.json({
+    success: true,
+    reviews: paginated,
       total,
       page: currentPage,
       totalPages,

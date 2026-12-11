@@ -1,6 +1,7 @@
 import Cart from '../models/cartModel.js';
 import Product from '../models/productModel.js';
 import { getActiveOffersMap, getBestSalePrice } from '../utils/offerHelper.js';
+import { getSignedS3Url } from '../utils/s3Helper.js';
 /**
  * 1. Get User's Cart with latest product details & stock validation
  */
@@ -31,8 +32,7 @@ export const getCartService = async (userId) => {
   let totalItems = 0;
   const offerMaps = await getActiveOffersMap();
 
-  const validItems = cart.items.map((item) => {
-    const prod = item.product;
+  const validItems = await Promise.all(cart.items.map(async (item) => {    const prod = item.product;
 
     const isProductUnlisted = !prod || prod.isDeleted || (prod.category && prod.category.isDeleted);
     
@@ -67,14 +67,14 @@ export const getCartService = async (userId) => {
       product: prod,
       color: item.color,
       colorCode: item.colorCode || variant?.colorCode,
-      image: variantImage,
+         image: variantImage ? await getSignedS3Url(variantImage) : variantImage,
       quantity: item.quantity,
       price: currentPrice,
       isProductUnlisted,
       isOutOfStock,
       availableStock: effectiveStock,
     };
-  });
+  }));
 
   return {
     _id: cart._id,

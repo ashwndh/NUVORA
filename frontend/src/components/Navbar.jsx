@@ -14,16 +14,16 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const dispatch = useDispatch();
-const { totalItems } = useSelector((state) => state.cart);
- const { items: wishlistItems } = useSelector((state) => state.wishlist);
-   const wishlistCount = wishlistItems?.length || 0;
-   
-useEffect(() => {
-  if (user) {
-    dispatch(fetchCart());
-     dispatch(fetchWishlist());
-  }
-}, [dispatch, user]);
+  const { totalItems, initialized: cartInitialized } = useSelector((state) => state.cart);
+  const { items: wishlistItems, initialized: wishlistInitialized } = useSelector((state) => state.wishlist);
+  const wishlistCount = wishlistItems?.length || 0;
+
+  useEffect(() => {
+    if (user) {
+      if (!cartInitialized) dispatch(fetchCart());
+      if (!wishlistInitialized) dispatch(fetchWishlist());
+    }
+  }, [dispatch, user, cartInitialized, wishlistInitialized]);
 
   const handleLogout = async () => {
     await logout();

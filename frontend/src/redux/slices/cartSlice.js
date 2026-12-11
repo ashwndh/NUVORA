@@ -70,6 +70,7 @@ const initialState = {
   hasUnlisted: false,
   loading: false,
   actionLoading: false,
+  initialized: false,
   error: null,
 };
 
@@ -86,8 +87,9 @@ const cartSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(fetchCart.fulfilled, (state, action) => {
+            .addCase(fetchCart.fulfilled, (state, action) => {
         state.loading = false;
+        state.initialized = true;
         state.items = action.payload.items || [];
         state.subtotal = action.payload.subtotal || 0;
         state.totalItems = action.payload.totalItems || 0;

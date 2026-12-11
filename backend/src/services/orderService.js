@@ -5,6 +5,7 @@ import User from '../models/userModel.js';
 import Coupon from '../models/couponModel.js';
 import GeneralSettings from '../models/generalSettingsModel.js';
 import { getActiveOffersMap, getBestSalePrice } from '../utils/offerHelper.js';
+import { signOrderImages, stripS3Query } from '../utils/s3Helper.js';
 
 // Generate unique sequential Order ID like NUV-2026-0001
 const generateOrderId = async () => {
@@ -205,7 +206,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       product: prod._id,
       name: prod.name,
       brand: prod.brand,
-      image: cartItem.image || variant?.images?.[0] || prod.images?.[0] || '',
+      image: stripS3Query(cartItem.image || variant?.images?.[0] || prod.images?.[0] || ''),
       color: cartItem.color || null,
       colorCode: cartItem.colorCode || variant?.colorCode || null,
       quantity: cartItem.quantity,
@@ -387,7 +388,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       : walletAmountUsed > 0
       ? `Order placed via COD + ₹${walletAmountUsed.toLocaleString('en-IN')} Wallet`
       : 'Order placed via Cash on Delivery';
-      
+
   const order = await Order.create({
     orderId,
     user: userId,
@@ -581,14 +582,15 @@ export const getUserOrdersService = async (userId, search = '') => {
     query.$or = [{ orderId: regex }, { 'items.name': regex }];
   }
 
-  return await Order.find(query).sort({ createdAt: -1 });
+  const orders = await Order.find(query).sort({ createdAt: -1 });
+  return Promise.all(orders.map(signOrderImages));
 };
 
 // 3. Get Single User Order
 export const getUserOrderByIdService = async (userId, orderId) => {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
-  return order;
+  return signOrderImages(order);
 };
 
 // 4. Cancel Entire Order or Specific Items (Only while Pending)
@@ -890,7 +892,7 @@ export const getAdminOrdersService = async ({
   ]);
 
   return {
-    orders,
+    orders: await Promise.all(orders.map(signOrderImages)),
     totalOrders,
     totalPages: Math.ceil(totalOrders / limitNum) || 1,
     currentPage: pageNum,
@@ -901,7 +903,7 @@ export const getAdminOrdersService = async ({
 export const getAdminOrderByIdService = async (orderId) => {
   const order = await Order.findById(orderId).populate('user', 'name email phone');
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
-  return order;
+  return signOrderImages(order);
 };
 
 // 8. Admin Update Order / Return Status

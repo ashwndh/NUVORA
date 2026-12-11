@@ -1,4 +1,5 @@
-import Product from '../models/productModel.js'
+import Product from '../models/productModel.js';
+import { getSignedS3Url, signProductImages } from '../utils/s3Helper.js';
 import { getActiveOffersMap, applyOffersToProduct } from '../utils/offerHelper.js';
 import Category from '../models/categoryModel.js'
 import Brand from '../models/brandModel.js';
@@ -94,8 +95,10 @@ export const getPublicProductsService=async({
       (a, b) => (soldMap.get(b._id.toString()) || 0) - (soldMap.get(a._id.toString()) || 0)
     );
 
-    const paginated = sorted.slice(skip, skip + limitNumber);
-    const products = paginated.map((p) => applyOffersToProduct(p, offerMaps));
+        const paginated = sorted.slice(skip, skip + limitNumber);
+    const products = await Promise.all(
+      paginated.map((p) => signProductImages(applyOffersToProduct(p, offerMaps)))
+    );
     return {
       products,
       totalProducts: sorted.length,
@@ -116,7 +119,9 @@ export const getPublicProductsService=async({
     getActiveOffersMap(),
   ]);
 
-  const products = rawProducts.map((p) => applyOffersToProduct(p, offerMaps));
+   const products = await Promise.all(
+    rawProducts.map((p) => signProductImages(applyOffersToProduct(p, offerMaps)))
+  );
   const totalPages = Math.ceil(totalProducts / limitNumber) || 1;
   return {
     products,
@@ -154,18 +159,21 @@ export const getPublicFilterMetadataService = async () => {
         .select('images')
         .sort({ createdAt: -1 });
 
-      return {
+        return {
         _id: cat._id,
         name: cat.name,
         description: cat.description,
-        image: firstProduct?.images?.[0] || null,
+        image: firstProduct?.images?.[0] ? await getSignedS3Url(firstProduct.images[0]) : null,
       };
     })
   );
 
+  const heroVideoUrl = await getSignedS3Url('videos/watch-hero.mp4');
+
   return {
     categories,
     brands,
+    heroVideoUrl,
   };
 };
 //3.get single product details
@@ -233,9 +241,13 @@ export const getPublicProductDetailsService = async (productId) => {
     : null;
 
   const offerMaps = await getActiveOffersMap();
+  const signedProduct = await signProductImages(applyOffersToProduct(product, offerMaps));
+  const signedRelated = await Promise.all(
+    relatedProducts.map((rp) => signProductImages(applyOffersToProduct(rp, offerMaps)))
+  );
   return {
-    product: applyOffersToProduct(product, offerMaps),
+    product: signedProduct,
     brandInfo,
-    relatedProducts: relatedProducts.map((rp) => applyOffersToProduct(rp, offerMaps)),
+    relatedProducts: signedRelated,
   };
 };

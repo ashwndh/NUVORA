@@ -6,6 +6,7 @@ import ReferralSettings from '../models/referralSettingsModel.js';
 import { sendOtpEmail } from './emailService.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import s3Client from '../config/s3.js';
+import { getSignedS3Url, stripS3Query } from '../utils/s3Helper.js';
 import { isValidIndianPhone } from '../utils/phoneValidator.js';
 
 //  6-digit OTP generator
@@ -93,6 +94,9 @@ export const getUserProfileService = async (userId) => {
   user = await User.findById(userId);
 
   const userObj = user.toObject();
+  if (userObj.profileImage) {
+    userObj.profileImage = await getSignedS3Url(userObj.profileImage);
+  }
   const hasPassword = Boolean(user.password);
   delete userObj.password;
 
@@ -519,18 +523,20 @@ export const uploadProfileImageService = async (userId, file) => {
   // Generate public S3 Image URL
   const s3Url = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileName}`;
 
-  user.profileImage = s3Url;
+  user.profileImage = stripS3Query(s3Url);
   await user.save();
 
+  const signedProfileImage = await getSignedS3Url(user.profileImage);
+
   return {
-    profileImage: s3Url,
+    profileImage: signedProfileImage,
     user: {
       _id: user._id,
       name: user.name,
       email: user.email,
       phone: user.phone,
       role: user.role,
-      profileImage: user.profileImage,
+      profileImage: signedProfileImage,
     },
   };
 };
