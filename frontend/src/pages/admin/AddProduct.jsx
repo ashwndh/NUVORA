@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   Upload,
   X,
   Image as ImageIcon,
   CheckCircle2,
-  AlertTriangle,
+  AlertTriangle
 } from 'lucide-react';
 import Cropper from 'react-easy-crop';
 import toast from 'react-hot-toast';
@@ -18,7 +18,7 @@ const AddProduct = () => {
   const navigate = useNavigate();
 
   // Categories list for dropdown
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState([])
 
 //brand list for dropdown
   const [brands, setBrands] = useState([]); 
@@ -31,10 +31,11 @@ const AddProduct = () => {
     description: '',
     regularPrice: '',
     salePrice: '',
+    offerPercentage: '',
     stock: '',
   });
 
-  const [formErrors, setFormErrors] = useState({});
+  const [formErrors, setFormErrors] = useState({})
   const [submitting, setSubmitting] = useState(false);
 
   // Selected & Cropped Images State (Stores File objects)
@@ -53,7 +54,7 @@ const AddProduct = () => {
   // Color Variants 
   const [variants, setVariants] = useState([]);
   const [newColorName, setNewColorName] = useState('');
-  const [newColorCode, setNewColorCode] = useState('#D4AF37');
+  const [newColorCode, setNewColorCode] = useState('#D4AF37')
   const [newColorStock, setNewColorStock] = useState('');
 
   // 1. Fetch Categories and brands for Dropdown
@@ -232,7 +233,7 @@ const AddProduct = () => {
     setFormData((prev) => ({ ...prev, stock: total }));
   };
 
-  // ✅ Toggle images for a specific color variant
+  //  Toggle images for a specific color variant
   const handleToggleVariantImage = (variantIndex, imagePreviewUrl) => {
     const updated = variants.map((v, idx) => {
       if (idx !== variantIndex) return v;
@@ -257,14 +258,157 @@ const AddProduct = () => {
     setFormData((prev) => ({ ...prev, stock: total }));
   };
 
-    // Update a single variant price
+        // Helper to recalculate ALL variants' Sale Prices from an Offer %
+  const applyOfferToVariantsList = (list, pct) =>
+    list.map((v) => {
+      if (!v.regularPrice || Number(v.regularPrice) <= 0) return v;
+      return {
+        ...v,
+        salePrice:
+          pct > 0 && pct <= 90
+            ? Math.round(Number(v.regularPrice) * (1 - pct / 100))
+            : null,
+      };
+    });
+
+  // Update a single variant price
   const handleVariantPriceChange = (index, field, value) => {
     const numVal = value === '' ? null : Math.max(0, Number(value));
-    const updated = variants.map((v, i) => (i === index ? { ...v, [field]: numVal } : v));
-    setVariants(updated);
+    const currentVar = variants[index];
+    const currentCatOffer =
+      Number(categories.find((c) => c._id === formData.category)?.offerPercentage) || 0;
+    const currentProdOffer = Number(formData.offerPercentage) || 0;
+    const activeOfferPct = Math.max(currentProdOffer, currentCatOffer);
+
+    if (field === 'regularPrice') {
+      const currentSale = currentVar?.salePrice ?? null;
+
+      // Auto-calculate Sale Price using the active offer percentage
+      if (activeOfferPct > 0 && activeOfferPct <= 90) {
+        const nextSale =
+          numVal && numVal > 0 ? Math.round(numVal * (1 - activeOfferPct / 100)) : null;
+        setVariants((prev) =>
+          prev.map((v, i) =>
+            i === index ? { ...v, regularPrice: numVal, salePrice: nextSale } : v
+          )
+        );
+        return;
+      }
+     //Update Offer % and variants from manual Sale Price
+      if (numVal > 0 && currentSale !== null && currentSale > 0 && currentSale < numVal) {
+        const calcPct = Math.round(((numVal - currentSale) / numVal) * 100);
+        if (calcPct >= 1 && calcPct <= 90) {
+          setFormData((prev) => ({ ...prev, offerPercentage: String(calcPct) }));
+          if (formErrors.offerPercentage) {
+            setFormErrors((p) => ({ ...p, offerPercentage: '' }));
+          }
+          const bestPct = Math.max(calcPct, currentCatOffer);
+          setVariants((prev) =>
+            prev.map((v, i) => {
+              if (i === index) return { ...v, regularPrice: numVal };
+              if (!v.regularPrice || Number(v.regularPrice) <= 0) return v;
+              return {
+                ...v,
+                salePrice: Math.round(Number(v.regularPrice) * (1 - bestPct / 100)),
+              };
+            })
+          );
+          return;
+        }
+      }
+
+      setVariants((prev) =>
+        prev.map((v, i) => (i === index ? { ...v, regularPrice: numVal } : v))
+      );
+      return;
+    }
+
+    // field === 'salePrice'
+    const reg = Number(currentVar?.regularPrice) || 0;
+
+    if (numVal === null || numVal === 0 || (reg > 0 && numVal >= reg)) {
+      setFormData((prev) => ({ ...prev, offerPercentage: '' }));
+      setVariants((prev) =>
+        prev.map((v, i) => {
+          if (i === index) return { ...v, salePrice: numVal };
+          if (!v.regularPrice || Number(v.regularPrice) <= 0) return v;
+          return {
+            ...v,
+            salePrice:
+              currentCatOffer > 0
+                ? Math.round(Number(v.regularPrice) * (1 - currentCatOffer / 100))
+                : null,
+          };
+        })
+      );
+      return;
+    }
+
+    if (reg > 0 && numVal > 0 && numVal < reg) {
+      const calcPct = Math.round(((reg - numVal) / reg) * 100);
+      if (calcPct >= 1 && calcPct <= 90) {
+        setFormData((prev) => ({ ...prev, offerPercentage: String(calcPct) }));
+        if (formErrors.offerPercentage) {
+          setFormErrors((p) => ({ ...p, offerPercentage: '' }));
+        }
+        const bestPct = Math.max(calcPct, currentCatOffer);
+        setVariants((prev) =>
+          prev.map((v, i) => {
+            if (i === index) return { ...v, salePrice: numVal };
+            if (!v.regularPrice || Number(v.regularPrice) <= 0) return v;
+            return {
+              ...v,
+              salePrice: Math.round(Number(v.regularPrice) * (1 - bestPct / 100)),
+            };
+          })
+        );
+        return;
+      } else if (calcPct === 0) {
+        setFormData((prev) => ({ ...prev, offerPercentage: '' }));
+      }
+    }
+
+    setVariants((prev) =>
+      prev.map((v, i) => (i === index ? { ...v, salePrice: numVal } : v))
+    );
   };
 
-  // Remove a variant
+  // Update Offer % & auto-calculate variant prices
+  const handleProductOfferChange = (rawVal) => {
+    setFormData((prev) => ({ ...prev, offerPercentage: rawVal }));
+    if (formErrors.offerPercentage) {
+      setFormErrors((p) => ({ ...p, offerPercentage: '' }));
+    }
+
+    const currentCatOffer =
+      Number(categories.find((c) => c._id === formData.category)?.offerPercentage) || 0;
+
+    if (rawVal === '') {
+      setVariants((prev) => applyOfferToVariantsList(prev, currentCatOffer));
+      return;
+    }
+
+    const pct = Number(rawVal);
+    if (!isNaN(pct) && pct >= 0 && pct <= 90) {
+      const bestPct = Math.max(pct, currentCatOffer);
+      setVariants((prev) => applyOfferToVariantsList(prev, bestPct));
+    }
+  };
+
+  // Update Category & recalculate all variant Sale Prices using the best offer.
+  const handleCategoryChange = (newCategoryId) => {
+    setFormData((prev) => ({ ...prev, category: newCategoryId }));
+    if (formErrors.category) {
+      setFormErrors((p) => ({ ...p, category: '' }));
+    }
+
+    const newCatOffer =
+      Number(categories.find((c) => c._id === newCategoryId)?.offerPercentage) || 0;
+    const currentProdOffer = Number(formData.offerPercentage) || 0;
+    const bestPct = Math.max(currentProdOffer, newCatOffer);
+
+    setVariants((prev) => applyOfferToVariantsList(prev, bestPct));
+  };  // Remove a variant
   const handleRemoveVariant = (index) => {
     const updated = variants.filter((_, i) => i !== index);
     setVariants(updated);
@@ -321,6 +465,13 @@ const AddProduct = () => {
         if (invalidSaleVariant) {
           errors.images = `Sale price must be less than regular price for "${invalidSaleVariant.color}"`;
         }
+            }
+    }
+
+    if (formData.offerPercentage !== '' && formData.offerPercentage !== null && formData.offerPercentage !== undefined) {
+      const pct = Number(formData.offerPercentage);
+      if (isNaN(pct) || pct < 0 || pct > 90) {
+        errors.offerPercentage = 'Offer percentage must be between 0% and 90%';
       }
     }
 
@@ -333,7 +484,7 @@ const AddProduct = () => {
     errors.stock = 'Stock quantity cannot exceed 100,000 units';
   }
 
-      // Specification: Minimum 3 images required (per variant if variants exist)
+      // Specification: Minimum 3 images required 
     if (variants.length > 0) {
       const invalidVariant = variants.find((v) => !v.images || v.images.length < 3);
       if (invalidVariant) {
@@ -392,13 +543,14 @@ const AddProduct = () => {
       toast.loading('Publishing product to catalog...', { id: toastId });
 
       const primaryVariant = finalVariants.find((v) => v.isDefault) || finalVariants[0];
-      const productPayload = {
+          const productPayload = {
         name: formData.name.trim(),
         brand: formData.brand.trim(),
         category: formData.category,
         description: formData.description.trim(),
         regularPrice: Number(primaryVariant?.regularPrice) || 0,
         salePrice: primaryVariant?.salePrice !== '' && primaryVariant?.salePrice != null ? Number(primaryVariant.salePrice) : null,
+        offerPercentage: formData.offerPercentage === '' ? 0 : Number(formData.offerPercentage),
         stock: Number(formData.stock),
         variants: finalVariants, 
         images: s3ImageUrls,
@@ -417,7 +569,12 @@ const AddProduct = () => {
     } finally {
       setSubmitting(false);
     }
-  };
+   };
+
+  const selectedCategoryObj = categories.find((c) => c._id === formData.category);
+  const categoryOfferPct = Number(selectedCategoryObj?.offerPercentage) || 0;
+  const productOfferPct = Number(formData.offerPercentage) || 0;
+  const effectiveOfferPct = Math.max(productOfferPct, categoryOfferPct);
 
   return (
     <AdminLayout>
@@ -509,12 +666,9 @@ const AddProduct = () => {
                   {/* Category */}
                   <div>
                     <label className="luxury-label-sm mb-1">Category *</label>
-                    <select
+                            <select
                       value={formData.category}
-                      onChange={(e) => {
-                        setFormData({ ...formData, category: e.target.value });
-                        if (formErrors.category) setFormErrors((p) => ({ ...p, category: '' }));
-                      }}
+                      onChange={(e) => handleCategoryChange(e.target.value)}
                       className={`luxury-input-sm bg-[#1C1B1B] cursor-pointer ${
                         formErrors.category ? 'border-red-500 focus:border-red-500' : ''
                       }`}
@@ -523,6 +677,7 @@ const AddProduct = () => {
                       {categories.map((cat) => (
                         <option key={cat._id} value={cat._id}>
                           {cat.name}
+                          {cat.offerPercentage > 0 ? ` (${cat.offerPercentage}% OFF)` : ''}
                         </option>
                       ))}
                     </select>
@@ -564,14 +719,52 @@ const AddProduct = () => {
                 </div>
               </div>
               {/* Pricing & Inventory Panel */}
-              <div className="luxury-panel space-y-5">
+             
+                           <div className="luxury-panel space-y-5">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-[#FFE9B0] border-b border-[#30463B]/60 pb-3">
                   Pricing & Inventory
                 </h2>
 
-         
+                {/* Product Offer (%) */}
+                <div className="bg-[#121C18] border border-[#30463B]/60 rounded-sm p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex-1">
+                      <label className="luxury-label-sm mb-1">Product Offer (%)</label>
+                                <input
+                        type="number"
+                        min="0"
+                        max="90"
+                        value={formData.offerPercentage}
+                        onChange={(e) => handleProductOfferChange(e.target.value)}
+                        placeholder="0 (No product offer)"
+                        className={`luxury-input-sm font-mono max-w-xs ${
+                          formErrors.offerPercentage ? 'border-red-500 focus:border-red-500' : ''
+                        }`}
+                      />
+                      {formErrors.offerPercentage && (
+                        <p className="text-red-400 text-[11px] mt-1 font-medium">
+                          {formErrors.offerPercentage}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="px-2.5 py-1 rounded bg-[#0B1713] border border-[#30463B] text-[#D0C5AF]">
+                        Category Offer:{' '}
+                        <strong className="text-[#FFE9B0] font-mono">{categoryOfferPct}%</strong>
+                      </span>
+                      <span className="px-2.5 py-1 rounded bg-[#FFE9B0]/10 border border-[#D4AF37]/40 text-[#FFE9B0] font-semibold">
+                        Applied Best Offer:{' '}
+                        <span className="font-mono">{effectiveOfferPct}%</span>
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-[#D0C5AF]/65">
+                    The largest discount between Product Offer (%) and Category Offer (%) is automatically applied on top of Regular Price (unless a lower manual Sale Price is set).
+                  </p>
+                </div>
 
                 {/* ================= COLOR EDITIONS & VARIANT STOCK ================= */}
+
                 <div className="pt-4 border-t border-[#30463B]/40 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
@@ -730,11 +923,21 @@ const AddProduct = () => {
                                     type="number"
                                     min="0"
                                     value={v.stock}
-                                    onChange={(e) => handleVariantStockChange(idx, e.target.value)}
+                                                                  onChange={(e) => handleVariantStockChange(idx, e.target.value)}
                                     className="w-full px-2.5 py-1.5 bg-[#121212] border border-[#30463B] rounded text-xs font-mono text-[#FFE9B0]"
                                   />
                                 </div>
                               </div>
+
+                              {effectiveOfferPct > 0 && Number(v.regularPrice) > 0 && (
+                                <p className="text-[11px] text-emerald-400 font-mono">
+                                  Offer Price ({effectiveOfferPct}% OFF): ₹
+                                  {Math.round(Number(v.regularPrice) * (1 - effectiveOfferPct / 100)).toLocaleString('en-IN')}
+                                  {v.salePrice && Number(v.salePrice) < Math.round(Number(v.regularPrice) * (1 - effectiveOfferPct / 100))
+                                    ? ` (Manual Sale Price ₹${Number(v.salePrice).toLocaleString('en-IN')} is lower, so it takes priority)`
+                                    : ''}
+                                </p>
+                              )}
 
                                                   {/* Per-Variant Separate Image Uploader */}
                               <div className="pt-2.5 border-t border-[#30463B]/40 space-y-2">
@@ -831,7 +1034,7 @@ const AddProduct = () => {
               </div>
             </div>
 
-            {/* Right Column: Multiple Images Upload & Cropping (Minimum 3) */}
+            {/*Right Column: Upload & Crop Multiple Images (Min. 3) */}
             <div className="space-y-6">
               <div className="luxury-panel space-y-4">
                 <div className="flex items-center justify-between border-b border-[#30463B]/60 pb-3">
@@ -854,7 +1057,7 @@ const AddProduct = () => {
                   square ratio before upload.
                 </p>
 
-                              {/* Upload Trigger Dropzone (Only shown if no color variants added) */}
+                              {/*Show Upload Dropzone Only When No Color Variants Exist.*/}
                 {variants.length === 0 ? (
                   <label className="border-2 border-dashed border-[#30463B] hover:border-[#FFE9B0]/60 bg-[#1C1B1B]/60 rounded-sm p-6 flex flex-col items-center justify-center cursor-pointer transition-all group text-center">
                     <div className="w-12 h-12 rounded-full bg-[#FFE9B0]/10 flex items-center justify-center text-[#FFE9B0] group-hover:scale-110 transition-transform mb-3">

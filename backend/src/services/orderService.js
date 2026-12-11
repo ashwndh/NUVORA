@@ -2,6 +2,10 @@ import Order from '../models/orderModel.js';
 import Cart from '../models/cartModel.js';
 import Product from '../models/productModel.js';
 import User from '../models/userModel.js';
+import Coupon from '../models/couponModel.js';
+import GeneralSettings from '../models/generalSettingsModel.js';
+import { getActiveOffersMap, getBestSalePrice } from '../utils/offerHelper.js';
+import { signOrderImages, stripS3Query } from '../utils/s3Helper.js';
 
 // Generate unique sequential Order ID like NUV-2026-0001
 const generateOrderId = async () => {
@@ -45,7 +49,7 @@ const adjustProductStock = async (productId, color, delta) => {
 };
 
 // Helper: calculate totals from active items
-const calculateTotals = (items) => {
+const calculateTotals = (items, shippingConfig = { deliveryCharge: 150, freeShippingThreshold: 2999 }) => {
   const activeItems = items.filter((i) => i.itemStatus !== 'Cancelled');
   if (activeItems.length === 0) {
     return { subtotal: 0, discount: 0, tax: 0, shippingCharge: 0, totalAmount: 0 };
@@ -62,25 +66,77 @@ const calculateTotals = (items) => {
   });
 
   const tax = Math.round(subtotal * 0.18); // 18% GST
-  const shippingCharge = subtotal > 2999 ? 0 : 150;
+  const threshold = shippingConfig.freeShippingThreshold ?? 2999;
+  const charge = shippingConfig.deliveryCharge ?? 150;
+  const shippingCharge = subtotal > threshold ? 0 : charge;
   const totalAmount = subtotal + tax + shippingCharge;
 
   return { subtotal, discount, tax, shippingCharge, totalAmount };
 };
 
+// Helper: recalculate remaining totals & exact refund delta after partial cancel or return refund
+const recalculateRemainingOrderTotals = (order) => {
+  const prevTotal = order.totalAmount || 0;
+  const prevSubtotal = order.subtotal || 0;
+  const prevCouponDiscount = order.couponDiscount || 0;
+  const prevShippingCharge = order.shippingCharge || 0;
 
-const AVAILABLE_COUPONS = [
-  { code: 'WELCOME10', type: 'percentage', value: 10, minOrder: 0, maxDiscount: 5000 },
-  { code: 'ELITE15', type: 'percentage', value: 15, minOrder: 25000, maxDiscount: 10000 },
-  { code: 'LUXURY20', type: 'percentage', value: 20, minOrder: 50000, maxDiscount: 15000 },
-  { code: 'NUVORA500', type: 'flat', value: 500, minOrder: 5000 },
-  { code: 'FLAT2000', type: 'flat', value: 2000, minOrder: 15000 },
-];
+  const keptItems = (order.items || []).filter(
+    (i) => !['Cancelled', 'Refunded'].includes(i.itemStatus)
+  );
+
+  if (keptItems.length === 0) {
+    order.subtotal = 0;
+    order.discount = 0;
+    order.tax = 0;
+    order.shippingCharge = 0;
+    order.couponDiscount = 0;
+    order.totalAmount = 0;
+    return { refundAmount: Math.max(0, prevTotal), remainingCount: 0 };
+  }
+
+  let newSubtotal = 0;
+  let newDiscount = 0;
+  keptItems.forEach((item) => {
+    newSubtotal += item.price * item.quantity;
+    if (item.regularPrice > item.price) {
+      newDiscount += (item.regularPrice - item.price) * item.quantity;
+    }
+  });
+
+  const newTax = Math.round(newSubtotal * 0.18);
+  const newShippingCharge = prevShippingCharge;
+  const newCouponDiscount =
+    prevCouponDiscount > 0 && prevSubtotal > 0
+      ? Math.min(
+          newSubtotal + newTax,
+          Math.round((prevCouponDiscount * newSubtotal) / prevSubtotal)
+        )
+      : 0;
+  const newTotalAmount = Math.max(
+    0,
+    newSubtotal + newTax + newShippingCharge - newCouponDiscount
+  );
+
+  order.subtotal = newSubtotal;
+  order.discount = newDiscount;
+  order.tax = newTax;
+  order.shippingCharge = newShippingCharge;
+  order.couponDiscount = newCouponDiscount;
+  order.totalAmount = newTotalAmount;
+
+  return {
+    refundAmount: Math.max(0, prevTotal - newTotalAmount),
+    remainingCount: keptItems.length,
+  };
+};
+
+
 
 // 1. Place Order (COD)
-export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null) => {
+export const placeOrderService = async (userId, addressId, paymentMethod = 'COD', couponCode = '', cartItemIds = null, paymentDetails = null, useWallet = false) => {
   const user = await User.findById(userId);
-  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+    if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
 
   const selectedAddress = user.addresses?.id(addressId);
   if (!selectedAddress) {
@@ -105,6 +161,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     throw Object.assign(new Error('Please select at least one available item to order'), { statusCode: 400 });
   }
 
+    const offerMaps = await getActiveOffersMap();
   const orderItems = [];
 
   for (const cartItem of itemsToOrder) {
@@ -134,7 +191,14 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     }
 
     const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod.regularPrice;
-    const activeSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const rawSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const { salePrice: activeSalePrice } = getBestSalePrice(
+      activeRegPrice,
+      rawSalePrice,
+      prod._id,
+      prod.category,
+      offerMaps
+    );
     const effectivePrice =
       activeSalePrice && activeSalePrice < activeRegPrice ? activeSalePrice : activeRegPrice;
 
@@ -142,7 +206,7 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       product: prod._id,
       name: prod.name,
       brand: prod.brand,
-      image: cartItem.image || variant?.images?.[0] || prod.images?.[0] || '',
+      image: stripS3Query(cartItem.image || variant?.images?.[0] || prod.images?.[0] || ''),
       color: cartItem.color || null,
       colorCode: cartItem.colorCode || variant?.colorCode || null,
       quantity: cartItem.quantity,
@@ -196,17 +260,41 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     throw err;
   }
 
-  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems);
-
+  const generalSettings = (await GeneralSettings.findOne().lean()) || {
+    deliveryCharge: 150,
+    freeShippingThreshold: 2999,
+  };
+  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems, generalSettings);
+  
   let appliedCouponCode = '';
   let couponDiscount = 0;
 
+  let appliedCouponDoc = null;
   if (couponCode && couponCode.trim() !== '') {
-    const found = AVAILABLE_COUPONS.find(
-      (c) => c.code === couponCode.trim().toUpperCase()
-    );
-    if (!found) {
-      throw Object.assign(new Error('Invalid coupon code'), { statusCode: 400 });
+    const found = await Coupon.findOne({ code: couponCode.trim().toUpperCase() });
+    if (!found || !found.isActive) {
+      throw Object.assign(new Error('Invalid or inactive coupon code'), { statusCode: 400 });
+    }
+    if (new Date(found.expiryDate) < new Date()) {
+      throw Object.assign(new Error('This coupon has expired'), { statusCode: 400 });
+    }
+    if (found.usageLimit !== null && found.usedCount >= found.usageLimit) {
+      throw Object.assign(new Error('Coupon usage limit reached'), { statusCode: 400 });
+    }
+    if (
+      found.usageLimit !== null &&
+      found.usedBy.some((u) => u.toString() === userId.toString())
+    ) {
+      throw Object.assign(new Error('You have already used this coupon'), { statusCode: 400 });
+    }
+    if (found.firstOrderOnly) {
+      const priorOrderCount = await Order.countDocuments({
+        user: userId,
+        orderStatus: { $nin: ['Cancelled', 'Payment Failed'] },
+      });
+      if (priorOrderCount > 0) {
+        throw Object.assign(new Error('This welcome coupon is valid only on your first order'), { statusCode: 400 });
+      }
     }
     if (subtotal < found.minOrder) {
       throw Object.assign(
@@ -214,12 +302,228 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
         { statusCode: 400 }
       );
     }
+    appliedCouponDoc = found;
     appliedCouponCode = found.code;
     if (found.type === 'percentage') {
       const raw = Math.round((subtotal * found.value) / 100);
       couponDiscount = found.maxDiscount ? Math.min(raw, found.maxDiscount) : raw;
     } else {
       couponDiscount = Math.min(found.value, subtotal);
+    }
+  }
+    const finalTotalAmount = Math.max(0, totalAmount - couponDiscount);
+  if (finalTotalAmount > 500000) {
+    for (const prev of deductedItems) {
+      await adjustProductStock(prev.product, prev.color, prev.quantity);
+    }
+    throw Object.assign(
+      new Error('Only ₹5,00,000 per order is allowed. Please select prioritized products within ₹5,00,000.'),
+      { statusCode: 400 }
+    );
+  }
+  let walletAmountUsed = 0;
+  if (paymentMethod === 'WALLET') {
+    walletAmountUsed = finalTotalAmount;
+  } else if (useWallet && (user.walletBalance || 0) > 0) {
+    walletAmountUsed = Math.min(user.walletBalance, finalTotalAmount);
+  }
+
+  const remainingPayable = Math.max(0, finalTotalAmount - walletAmountUsed);
+
+  if (paymentMethod === 'COD' && remainingPayable > 60000) {
+    for (const prev of deductedItems) {
+      await adjustProductStock(prev.product, prev.color, prev.quantity);
+    }
+    throw Object.assign(
+      new Error('Cash on Delivery is available only for orders up to ₹60,000'),
+      { statusCode: 400 }
+    );
+  }
+
+  const orderId = await generateOrderId();
+  let initialPaymentStatus = 'Pending';
+
+  if (paymentMethod === 'WALLET') {
+    if ((user.walletBalance || 0) < finalTotalAmount) {
+      for (const prev of deductedItems) {
+        await adjustProductStock(prev.product, prev.color, prev.quantity);
+      }
+      throw Object.assign(
+        new Error(`Insufficient wallet balance. Available: ₹${(user.walletBalance || 0).toLocaleString('en-IN')}`),
+        { statusCode: 400 }
+      );
+    }
+    user.walletBalance -= finalTotalAmount;
+    user.walletTransactions.push({
+      amount: finalTotalAmount,
+      type: 'debit',
+      description: `Payment for Order #${orderId}`,
+      orderId,
+    });
+    await user.save();
+    initialPaymentStatus = 'Paid';
+  } else {
+    if (walletAmountUsed > 0) {
+      user.walletBalance -= walletAmountUsed;
+      user.walletTransactions.push({
+        amount: walletAmountUsed,
+        type: 'debit',
+        description: `Partial wallet payment for Order #${orderId}`,
+        orderId,
+      });
+      await user.save();
+    }
+    if (paymentMethod === 'RAZORPAY' || remainingPayable === 0) {
+      initialPaymentStatus = 'Paid';
+    }
+  }
+
+  const orderNote =
+    paymentMethod === 'RAZORPAY'
+      ? walletAmountUsed > 0
+        ? `Order placed via Razorpay + ₹${walletAmountUsed.toLocaleString('en-IN')} Wallet`
+        : 'Order placed via Razorpay (Online Payment)'
+      : paymentMethod === 'WALLET'
+      ? 'Order placed via NUVORA Wallet'
+      : walletAmountUsed > 0
+      ? `Order placed via COD + ₹${walletAmountUsed.toLocaleString('en-IN')} Wallet`
+      : 'Order placed via Cash on Delivery';
+
+  const order = await Order.create({
+    orderId,
+    user: userId,
+    items: orderItems,
+    shippingAddress: {
+      fullName: selectedAddress.fullName,
+      phone: selectedAddress.phone,
+      streetAddress: selectedAddress.streetAddress,
+      city: selectedAddress.city,
+      state: selectedAddress.state,
+      pincode: selectedAddress.pincode,
+    },
+    paymentMethod,
+    paymentStatus: initialPaymentStatus,
+    walletAmountUsed,
+    razorpayOrderId: paymentDetails?.razorpay_order_id || '',
+    razorpayPaymentId: paymentDetails?.razorpay_payment_id || '',
+    subtotal,
+    discount,
+    couponCode: appliedCouponCode,
+    couponDiscount,
+    tax,
+    shippingCharge,
+    totalAmount: finalTotalAmount,
+    orderStatus: 'Pending',
+    statusHistory: [{ status: 'Pending', note: orderNote }],
+  });
+
+    if (appliedCouponDoc) {
+    appliedCouponDoc.usedCount += 1;
+    appliedCouponDoc.usedBy.push(userId);
+    await appliedCouponDoc.save();
+  }
+
+  // Remove only the ordered items from cart (keep unselected/unlisted items)
+
+  if (targetIds) {
+    cart.items = cart.items.filter((i) => !targetIds.includes(i._id.toString()));
+  } else {
+    cart.items = [];
+  }
+  await cart.save();
+
+    return order;
+};
+
+// Record a Payment Failed Razorpay Order WITHOUT deducting stock
+export const createFailedRazorpayOrderService = async (
+  userId,
+  addressId,
+  couponCode = '',
+  cartItemIds = null,
+  errorReason = 'Payment failed or cancelled'
+) => {
+  const user = await User.findById(userId);
+  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+
+  const selectedAddress = user.addresses?.id(addressId);
+  if (!selectedAddress) {
+    throw Object.assign(new Error('Please select a valid delivery address'), { statusCode: 400 });
+  }
+
+  const cart = await Cart.findOne({ user: userId }).populate({
+    path: 'items.product',
+    populate: { path: 'category', select: 'isDeleted' },
+  });
+  if (!cart || cart.items.length === 0) {
+    throw Object.assign(new Error('Your bag is empty'), { statusCode: 400 });
+  }
+
+  const targetIds = Array.isArray(cartItemIds) && cartItemIds.length > 0 ? cartItemIds.map(String) : null;
+  const itemsToOrder = targetIds
+    ? cart.items.filter((i) => targetIds.includes(i._id.toString()))
+    : cart.items;
+
+  if (itemsToOrder.length === 0) {
+    throw Object.assign(new Error('No items found to record order'), { statusCode: 400 });
+  }
+
+  const offerMaps = await getActiveOffersMap();
+  const orderItems = [];
+
+  for (const cartItem of itemsToOrder) {
+    const prod = cartItem.product;
+    if (!prod || prod.isDeleted) continue;
+
+    let variant = null;
+    if (cartItem.color && prod.variants?.length > 0) {
+      variant = prod.variants.find((v) => v.color === cartItem.color);
+    } else if (prod.variants?.length > 0) {
+      variant = prod.variants[0];
+    }
+
+       const activeRegPrice = variant?.regularPrice > 0 ? variant.regularPrice : prod.regularPrice;
+    const rawSalePrice = variant?.regularPrice > 0 ? variant.salePrice : prod.salePrice;
+    const { salePrice: activeSalePrice } = getBestSalePrice(
+      activeRegPrice,
+      rawSalePrice,
+      prod._id,
+      prod.category,
+      offerMaps
+    );
+    const unitPrice =
+      activeSalePrice && activeSalePrice < activeRegPrice ? activeSalePrice : activeRegPrice;
+    const itemImage = variant?.images?.[0] || prod.images?.[0] || '';
+
+    orderItems.push({
+      product: prod._id,
+      name: prod.name,
+      brand: prod.brand,
+      color: variant?.color || cartItem.color || '',
+      image: itemImage,
+      price: unitPrice,
+      regularPrice: activeRegPrice,
+      quantity: cartItem.quantity,
+      itemStatus: 'Active',
+    });
+  }
+
+  const generalSettings = (await GeneralSettings.findOne().lean()) || {
+    deliveryCharge: 150,
+    freeShippingThreshold: 2999,
+  };
+  const { subtotal, discount, tax, shippingCharge, totalAmount } = calculateTotals(orderItems, generalSettings);
+
+  let appliedCouponCode = '';
+  let couponDiscount = 0;
+  if (couponCode && couponCode.trim() !== '') {
+    const found = await Coupon.findOne({ code: couponCode.trim().toUpperCase(), isActive: true });
+    if (found && subtotal >= found.minOrder) {
+      appliedCouponCode = found.code;
+      couponDiscount =
+        found.type === 'percentage'
+          ? Math.min(Math.round((subtotal * found.value) / 100), found.maxDiscount || Infinity)
+          : Math.min(found.value, subtotal);
     }
   }
 
@@ -238,8 +542,8 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
       state: selectedAddress.state,
       pincode: selectedAddress.pincode,
     },
-    paymentMethod,
-    paymentStatus: 'Pending',
+    paymentMethod: 'RAZORPAY',
+    paymentStatus: 'Failed',
     subtotal,
     discount,
     couponCode: appliedCouponCode,
@@ -247,11 +551,10 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
     tax,
     shippingCharge,
     totalAmount: finalTotalAmount,
-    orderStatus: 'Pending',
-    statusHistory: [{ status: 'Pending', note: 'Order placed via Cash on Delivery' }],
+    orderStatus: 'Payment Failed',
+    statusHistory: [{ status: 'Payment Failed', note: errorReason }],
   });
 
-   // Remove only the ordered items from cart (keep unselected/unlisted items)
   if (targetIds) {
     cart.items = cart.items.filter((i) => !targetIds.includes(i._id.toString()));
   } else {
@@ -262,22 +565,32 @@ export const placeOrderService = async (userId, addressId, paymentMethod = 'COD'
   return order;
 };
 
+const cleanupExpiredFailedOrders = async () => {
+  const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await Order.deleteMany({
+    orderStatus: 'Payment Failed',
+    createdAt: { $lte: cutoff24h },
+  });
+};
+
 // 2. Get User Orders (with Search)
 export const getUserOrdersService = async (userId, search = '') => {
+  await cleanupExpiredFailedOrders();
   const query = { user: userId };
   if (search && search.trim() !== '') {
     const regex = { $regex: search.trim(), $options: 'i' };
     query.$or = [{ orderId: regex }, { 'items.name': regex }];
   }
 
-  return await Order.find(query).sort({ createdAt: -1 });
+  const orders = await Order.find(query).sort({ createdAt: -1 });
+  return Promise.all(orders.map(signOrderImages));
 };
 
 // 3. Get Single User Order
 export const getUserOrderByIdService = async (userId, orderId) => {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
-  return order;
+  return signOrderImages(order);
 };
 
 // 4. Cancel Entire Order or Specific Items (Only while Pending)
@@ -322,13 +635,26 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
       throw Object.assign(new Error('No active items selected to cancel'), { statusCode: 400 });
     }
 
-    const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
-    const totals = calculateTotals(order.items);
-    order.subtotal = totals.subtotal;
-    order.discount = totals.discount;
-    order.tax = totals.tax;
-    order.shippingCharge = totals.shippingCharge;
-    order.totalAmount = totals.totalAmount;
+        const { refundAmount: refundAmt, remainingCount } = recalculateRemainingOrderTotals(order);
+    const remainingActive = remainingCount > 0;
+
+    if (order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') {
+      if (refundAmt > 0) {
+        order.refundedAmount = (order.refundedAmount || 0) + refundAmt;
+        const orderUser = await User.findById(order.user);
+        if (orderUser) {
+          orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmt;
+          orderUser.walletTransactions.push({
+            amount: refundAmt,
+            type: 'credit',
+            description: `Direct refund for cancelled item(s) in Order #${order.orderId}`,
+            orderId: order.orderId,
+          });
+          await orderUser.save();
+        }
+      }
+      if (!remainingActive) order.paymentStatus = 'Refunded';
+    }
 
     if (!remainingActive) {
       order.orderStatus = 'Cancelled';
@@ -337,7 +663,8 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
     } else {
       order.statusHistory.push({
         status: 'Pending',
-        note: `Cancelled: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,      });
+        note: `Cancelled: ${cancelledNames.join(', ')}${reason?.trim() ? ` (${reason.trim()})` : ''}`,
+      });
     }
   } else {
     for (const item of order.items) {
@@ -347,6 +674,23 @@ export const cancelOrderService = async (userId, orderId, reason = '', itemIds =
         await adjustProductStock(item.product, item.color, item.quantity);
       }
     }
+    if ((order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') && order.totalAmount > 0) {
+      const fullRefundAmt = order.totalAmount;
+      order.refundedAmount = (order.refundedAmount || 0) + fullRefundAmt;
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + fullRefundAmt;
+        orderUser.walletTransactions.push({
+          amount: fullRefundAmt,
+          type: 'credit',
+          description: `Direct refund for cancelled Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
+      order.paymentStatus = 'Refunded';
+    }
+
     order.orderStatus = 'Cancelled';
     order.cancelReason = reason?.trim() || 'Cancelled by customer';
     order.statusHistory.push({ status: 'Cancelled', note: order.cancelReason });
@@ -365,6 +709,7 @@ export const requestReturnService = async (userId, orderId, reason, itemIds = nu
     'Delivered',
     'Return Requested',
     'Return Approved',
+    'Return Rejected',
     'Return in Transit',
     'Returned',
     'Refund Processing',
@@ -477,6 +822,7 @@ export const getAdminOrdersService = async ({
   month = '',
   year = '',
 }) => {
+  await cleanupExpiredFailedOrders();
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, parseInt(limit, 10) || 10);
   const skip = (pageNum - 1) * limitNum;
@@ -546,7 +892,7 @@ export const getAdminOrdersService = async ({
   ]);
 
   return {
-    orders,
+    orders: await Promise.all(orders.map(signOrderImages)),
     totalOrders,
     totalPages: Math.ceil(totalOrders / limitNum) || 1,
     currentPage: pageNum,
@@ -557,7 +903,7 @@ export const getAdminOrdersService = async ({
 export const getAdminOrderByIdService = async (orderId) => {
   const order = await Order.findById(orderId).populate('user', 'name email phone');
   if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
-  return order;
+  return signOrderImages(order);
 };
 
 // 8. Admin Update Order / Return Status
@@ -584,6 +930,12 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     'Refunded',
   ];
 
+   if (prevStatus === 'Payment Failed') {
+    throw Object.assign(
+      new Error('Payment Failed orders cannot be updated by admin'),
+      { statusCode: 400 }
+    );
+  }
   if (prevStatus === 'Cancelled' && newStatus !== 'Cancelled') {
     throw Object.assign(new Error('Cancelled orders cannot be reverted'), { statusCode: 400 });
   }
@@ -624,15 +976,7 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     }
   }
 
-  const RETURN_FLOW_STATUSES = [
-    'Return Requested',
-    'Return Approved',
-    'Return in Transit',
-    'Returned',
-    'Refund Processing',
-  ];
-
-  if (newStatus === 'Returned' && prevStatus !== 'Returned') {
+    if (newStatus === 'Returned' && prevStatus !== 'Returned') {
     for (const item of order.items) {
       if (['Return Requested', 'Return Approved', 'Return in Transit'].includes(item.itemStatus)) {
         item.itemStatus = 'Returned';
@@ -641,15 +985,23 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     }
   }
 
-  // Sync item statuses only for items in return lifecycle (keep Active/Cancelled untouched)
+  // Allow only forward status updates.
   if (
     ['Return Approved', 'Return Rejected', 'Return in Transit', 'Refund Processing', 'Refunded'].includes(
       newStatus
     )
   ) {
+    const targetIdx = RETURN_FLOW.indexOf(newStatus);
     order.items.forEach((item) => {
-      if (RETURN_FLOW_STATUSES.includes(item.itemStatus)) {
-        item.itemStatus = newStatus;
+      if (newStatus === 'Return Rejected') {
+        if (item.itemStatus === 'Return Requested') {
+          item.itemStatus = 'Return Rejected';
+        }
+      } else if (RETURN_FLOW.includes(item.itemStatus)) {
+        const currIdx = RETURN_FLOW.indexOf(item.itemStatus);
+        if (currIdx < targetIdx) {
+          item.itemStatus = newStatus;
+        }
       }
     });
   }
@@ -662,22 +1014,27 @@ export const updateAdminOrderStatusService = async (orderId, newStatus, adminNot
     order.paymentStatus = 'Paid';
   }
   if (newStatus === 'Refunded' && prevStatus !== 'Refunded') {
-    order.paymentStatus = 'Refunded';
-    const activeTotals = calculateTotals(order.items.filter((i) => i.itemStatus === 'Active'));
-    const refundAmount = Math.max(0, order.totalAmount - activeTotals.totalAmount);
-    const orderUser = await User.findById(order.user);
-    if (orderUser && refundAmount > 0) {
-      orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
-      orderUser.walletTransactions.push({
-        amount: refundAmount,
-        type: 'credit',
-        description: `Refund for returned item(s) in Order #${order.orderId}`,
-        orderId: order.orderId,
-      });
-      await orderUser.save();
+    const { refundAmount, remainingCount } = recalculateRemainingOrderTotals(order);
+    order.paymentStatus = remainingCount === 0 ? 'Refunded' : 'Paid';
+    if (refundAmount > 0) {
+      order.refundedAmount = (order.refundedAmount || 0) + refundAmount;
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
+        orderUser.walletTransactions.push({
+          amount: refundAmount,
+          type: 'credit',
+          description: `Refund for returned item(s) in Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
     }
   } else if (newStatus === 'Refunded') {
-    order.paymentStatus = 'Refunded';
+    const remainingCount = order.items.filter(
+      (i) => !['Cancelled', 'Refunded'].includes(i.itemStatus)
+    ).length;
+    order.paymentStatus = remainingCount === 0 ? 'Refunded' : 'Paid';
   }
   order.orderStatus = newStatus;
   order.statusHistory.push({
@@ -710,13 +1067,26 @@ export const cancelOrderItemAdminService = async (orderId, itemId, reason = '') 
   targetItem.cancelReason = reason?.trim() || 'Cancelled by Admin';
   await adjustProductStock(targetItem.product, targetItem.color, targetItem.quantity);
 
-  const remainingActive = order.items.some((i) => i.itemStatus === 'Active');
-  const totals = calculateTotals(order.items);
-  order.subtotal = totals.subtotal;
-  order.discount = totals.discount;
-  order.tax = totals.tax;
-  order.shippingCharge = totals.shippingCharge;
-  order.totalAmount = totals.totalAmount;
+  const { refundAmount, remainingCount } = recalculateRemainingOrderTotals(order);
+  const remainingActive = remainingCount > 0;
+
+  if (order.paymentStatus === 'Paid' || order.paymentMethod === 'RAZORPAY' || order.paymentMethod === 'WALLET') {
+    if (refundAmount > 0) {
+      order.refundedAmount = (order.refundedAmount || 0) + refundAmount;
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + refundAmount;
+        orderUser.walletTransactions.push({
+          amount: refundAmount,
+          type: 'credit',
+          description: `Direct refund for cancelled item(s) in Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
+    }
+    if (!remainingActive) order.paymentStatus = 'Refunded';
+  }
 
   if (!remainingActive) {
     order.orderStatus = 'Cancelled';

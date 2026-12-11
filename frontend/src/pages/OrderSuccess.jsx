@@ -52,8 +52,14 @@ const OrderSuccess = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-[#D0C5AF]/60">Payment Method</span>
-                <span className="text-white">{order.paymentMethod} (Cash on Delivery)</span>
-              </div>
+                <span className="text-white">
+                  {order.paymentMethod === 'RAZORPAY'
+                    ? 'Razorpay (Paid Online)'
+                    : order.paymentMethod === 'WALLET'
+                    ? 'NUVORA Wallet (Paid)'
+                    : 'Cash on Delivery (COD)'}
+                </span>
+          </div>
               <div className="flex justify-between">
                 <span className="text-[#D0C5AF]/60">Total Payable</span>
                 <span className="text-white font-bold">

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
-import {
+import api from '../api/axios';import {
   fetchCart,
   updateCartQuantity,
   removeFromCart,
@@ -32,6 +32,7 @@ const Cart = () => {
     useSelector((state) => state.cart);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [shippingConfig, setShippingConfig] = useState({ deliveryCharge: 150, freeShippingThreshold: 2999 });
 
   // Auto-select all available items when cart loads
   useEffect(() => {
@@ -52,13 +53,25 @@ const Cart = () => {
   );
   const selectedSubtotal = selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const gstAmount = Math.round(selectedSubtotal * 0.18);
-  const shippingCharge = selectedSubtotal > 2999 || selectedSubtotal === 0 ? 0 : 150;
+  const shippingCharge =
+    selectedSubtotal > shippingConfig.freeShippingThreshold || selectedSubtotal === 0
+      ? 0
+      : shippingConfig.deliveryCharge;
   const estimatedTotal = selectedSubtotal + gstAmount + shippingCharge;
-
+  const MAX_ORDER_AMOUNT = 500000;
+  const exceedsOrderLimit = estimatedTotal > MAX_ORDER_AMOUNT;
   useEffect(() => {
     if (user) {
       dispatch(fetchCart());
     }
+    api.get('/settings/public').then((res) => {
+      if (res.data?.success && res.data.settings) {
+        setShippingConfig({
+          deliveryCharge: res.data.settings.deliveryCharge ?? 150,
+          freeShippingThreshold: res.data.settings.freeShippingThreshold ?? 2999,
+        });
+      }
+    }).catch(() => {});
   }, [dispatch, user]);
 
     const handleUpdateQuantity = async (itemId, newQty, availableStock, color) => {
@@ -394,11 +407,26 @@ const Cart = () => {
                   </span>
                 </div>
 
+                             {exceedsOrderLimit && (
+                  <div className="p-3 rounded-sm bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs leading-relaxed">
+                    <p className="font-semibold uppercase tracking-wider text-[11px] text-amber-300">
+                      ₹5,00,000 Per Order Limit Exceeded
+                    </p>
+                    <p className="mt-1 text-[11px] text-amber-100/85">
+                      Only ₹5,00,000 per order is allowed. Please use the checkboxes to select your prioritized products within ₹5,00,000 to proceed.
+                    </p>
+                  </div>
+                )}
+
                 {/* Requirement: Disable out of stock products and restrict checkout */}
                           <button
                   type="button"
-                  disabled={selectedItems.length === 0}
+                  disabled={selectedItems.length === 0 || exceedsOrderLimit}
                   onClick={async () => {
+                    if (exceedsOrderLimit) {
+                      toast.error('Only ₹5,00,000 per order is allowed. Please select prioritized products within ₹5,00,000.');
+                      return;
+                    }
                     try {
                       const latestCart = await dispatch(fetchCart()).unwrap();
                       const chosenLatest = (latestCart.items || []).filter((i) =>
@@ -418,7 +446,7 @@ const Cart = () => {
                     }
                   }}
                   className={`w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] transition-all flex items-center justify-center gap-2 shadow-md ${
-                    selectedItems.length === 0
+                    selectedItems.length === 0 || exceedsOrderLimit
                       ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700 opacity-60'
                       : 'luxury-btn-primary cursor-pointer'
                   }`}
@@ -426,6 +454,8 @@ const Cart = () => {
                   <span>
                     {selectedItems.length === 0
                       ? 'Select Items to Checkout'
+                      : exceedsOrderLimit
+                      ? 'Max ₹5,00,000 Per Order Allowed'
                       : `Proceed to Checkout (${selectedItems.length})`}
                   </span>
                   <ArrowRight size={14} />

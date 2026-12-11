@@ -11,7 +11,6 @@ import {
   Star,
   BarChart3,
   Ticket,
-  Tag,
   Gift,
   Settings,
   LogOut,
@@ -52,11 +51,10 @@ const AdminLayout = ({ children }) => {
     { name: 'Users', path: '/admin/users', icon: <Users size={18} />, enabled: true }, // ACTIVE LINK
     { name: 'Brands', path: '/admin/brands', icon: <Award size={18} />, enabled: true },
     { name: 'Reviews', path: '/admin/reviews', icon: <Star size={18} />, enabled: true },
-    { name: 'Sales & Revenue', path: '/admin/sales', icon: <BarChart3 size={18} />, enabled: false },
-    { name: 'Coupons', path: '/admin/coupons', icon: <Ticket size={18} />, enabled: false },
-    { name: 'Offers', path: '/admin/offers', icon: <Tag size={18} />, enabled: false },
-    { name: 'Referrals', path: '/admin/referrals', icon: <Gift size={18} />, enabled: false },
-    { name: 'Settings', path: '/admin/settings', icon: <Settings size={18} />, enabled: false },
+    { name: 'Sales & Revenue', path: '/admin/sales', icon: <BarChart3 size={18} />, enabled: true },
+    { name: 'Coupons', path: '/admin/coupons', icon: <Ticket size={18} />, enabled: true },
+    { name: 'Referrals', path: '/admin/referrals', icon: <Gift size={18} />, enabled: true },
+    { name: 'Settings', path: '/admin/settings', icon: <Settings size={18} />, enabled: true }
   ];
 
   return (
@@ -78,8 +76,7 @@ const AdminLayout = ({ children }) => {
         <div className="flex-1 flex flex-col min-h-0">
           {/* Brand Header */}
           <div className="h-20 px-6 border-b border-[#30463B]/60 flex items-center justify-between shrink-0">
-            <Link to="/" className="flex flex-col">
-              <span className="text-xl font-heading font-medium tracking-[0.25em] text-[#E5E2E1]">
+            <Link to="/admin/dashboard" className="flex flex-col">              <span className="text-xl font-heading font-medium tracking-[0.25em] text-[#E5E2E1]">
                 NUVORA
               </span>
               <span className="text-[9px] uppercase tracking-[0.3em] text-[#D0C5AF]/70">
@@ -97,8 +94,9 @@ const AdminLayout = ({ children }) => {
           {/* Navigation Links (Scrollable if screen is short) */}
           <nav className="p-3 space-y-1 overflow-y-auto flex-1 custom-scrollbar">
             {menuItems.map((item) => {
-              const isActive = location.pathname === item.path;
-
+              const isActive =
+                location.pathname === item.path ||
+                location.pathname.startsWith(`${item.path}/`);
               if (item.enabled) {
                 return (
                   <Link

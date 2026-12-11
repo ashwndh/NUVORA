@@ -8,11 +8,17 @@ import mongoose from 'mongoose'
       unique: true,
       maxlength: [50, 'Category name cannot exceed 50 characters'],
     },
-     description: {
+         description: {
       type: String,
       trim: true,
       default: '',
       maxlength: [300, 'Description cannot exceed 500 characters'],
+    },
+    offerPercentage: {
+      type: Number,
+      default: 0,
+      min: [0, 'Offer percentage cannot be negative'],
+      max: [90, 'Offer percentage cannot exceed 90%'],
     },
     // Soft delete / List-Unlist status
     isDeleted: {
@@ -21,7 +27,7 @@ import mongoose from 'mongoose'
     },
  },
   {
-    timestamps: true, // creates createdAt and updatedAt automatically (useful for descending sort)
+    timestamps: true, // Auto-manage timestamps for latest-first sorting.
   }
 )
 

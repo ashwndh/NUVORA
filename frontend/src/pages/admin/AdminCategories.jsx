@@ -27,8 +27,7 @@ const AdminCategories=()=>{
     const [showAddModal,setShowAddModal]=useState(false);
     const [showEditModal,setShowEditModal]=useState(false)
     const [editingCategory,setEditingCategory]=useState(null)
-    const [formData,setFormData]=useState({name:'',description:''});
-    const [formErrors,setFormErrors]=useState({});
+    const [formData,setFormData]=useState({name:'',description:'',offerPercentage:''});    const [formErrors,setFormErrors]=useState({});
     const [submitting,setSubmitting]=useState(false);
 
     //soft delete
@@ -100,8 +99,15 @@ const AdminCategories=()=>{
       errors.name = 'Category name must contain letters (cannot be only numbers or symbols)';
     }
 
-    if (formData.description && formData.description.length > 300) {
+       if (formData.description && formData.description.length > 300) {
       errors.description = 'Description cannot exceed 300 characters';
+    }
+
+    if (formData.offerPercentage !== '' && formData.offerPercentage !== null && formData.offerPercentage !== undefined) {
+      const pct = Number(formData.offerPercentage);
+      if (isNaN(pct) || pct < 0 || pct > 90) {
+        errors.offerPercentage = 'Offer percentage must be between 0% and 90%';
+      }
     }
 
     setFormErrors(errors);
@@ -109,7 +115,7 @@ const AdminCategories=()=>{
   };
     //4.open add modal
     const openAddModal=()=>{
-        setFormData({name:'',description:''});
+        setFormData({name:'',description:'',offerPercentage:''});
         setFormErrors({});
         setShowAddModal(true);
     };
@@ -119,12 +125,16 @@ const AdminCategories=()=>{
         e.preventDefault();
         if(!validateForm())return;
         setSubmitting(true);
-        try {
-            const response=await api.post('/admin/categories',formData);
+                try {
+            const payload = {
+              ...formData,
+              offerPercentage: formData.offerPercentage === '' ? 0 : Number(formData.offerPercentage),
+            };
+            const response=await api.post('/admin/categories',payload);
             if(response.data.success){
                 toast.success(response.data.message||'category created successfully')
                 setShowAddModal(false);
-                setFormData({name:'',description:''});
+                setFormData({name:'',description:'',offerPercentage:''});
 
                 setPage(1)
                 fetchCategories(1,search);
@@ -141,7 +151,11 @@ const AdminCategories=()=>{
     // 6. Open Edit Modal
   const openEditModal = (cat) => {
     setEditingCategory(cat);
-    setFormData({ name: cat.name, description: cat.description || '' });
+    setFormData({
+      name: cat.name,
+      description: cat.description || '',
+      offerPercentage: cat.offerPercentage > 0 ? String(cat.offerPercentage) : '',
+    });
     setFormErrors({});
     setShowEditModal(true);
   };
@@ -153,7 +167,11 @@ const AdminCategories=()=>{
     if (!validateForm()) return;
     setSubmitting(true);
     try {
-      const response = await api.put(`/admin/categories/${editingCategory._id}`, formData);
+      const payload = {
+        ...formData,
+        offerPercentage: formData.offerPercentage === '' ? 0 : Number(formData.offerPercentage),
+      };
+      const response = await api.put(`/admin/categories/${editingCategory._id}`, payload);
       if (response.data.success) {
         toast.success(response.data.message || 'Category updated successfully');
         setShowEditModal(false);
@@ -257,7 +275,9 @@ const AdminCategories=()=>{
             <table className="w-full text-left text-xs border-collapse">
             <thead className="admin-table-head">                <tr className="border-b border-[#30463B]/80 bg-[#101713] text-[#D0C5AF]/70 uppercase tracking-wider text-[11px]">
                   <th className="py-3.5 px-4 font-medium">Category Name</th>
-<th className="py-3.5 px-4 font-medium text-center">Products</th>                  <th className="py-3.5 px-4 font-medium">Created Date</th>
+<th className="py-3.5 px-4 font-medium text-center">Products</th>
+                  <th className="py-3.5 px-4 font-medium text-center">Offer</th>
+                  <th className="py-3.5 px-4 font-medium">Created Date</th>
                   <th className="py-3.5 px-4 font-medium">Status</th>
                   <th className="py-3.5 px-4 font-medium text-right">Actions</th>
                 </tr>
@@ -265,13 +285,13 @@ const AdminCategories=()=>{
               <tbody className="divide-y divide-[#30463B]/40">
                 {loading ? (
                   <tr>
-                    <td colSpan="5" className="py-12 text-center text-[#D0C5AF]/50">
+                    <td colSpan="6" className="py-12 text-center text-[#D0C5AF]/50">
                       Loading categories...
                     </td>
                   </tr>
                 ) : categories.length === 0 ? (
                   <tr>
-                    <td colSpan="5" className="py-12 text-center text-[#D0C5AF]/50">
+                    <td colSpan="6" className="py-12 text-center text-[#D0C5AF]/50">
                       No categories found.
                     </td>
                   </tr>
@@ -289,6 +309,15 @@ const AdminCategories=()=>{
     {cat.productCount || 0} {cat.productCount === 1 ? 'Product' : 'Products'}
   </span>
 </td>
+                      <td className="py-3.5 px-4 text-center">
+                        {cat.offerPercentage > 0 ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#D4AF37]/15 text-[#FFE9B0] border border-[#D4AF37]/40">
+                            {cat.offerPercentage}% OFF
+                          </span>
+                        ) : (
+                          <span className="text-[#D0C5AF]/40">—</span>
+                        )}
+                      </td>
                       <td className="py-3.5 px-4 text-[#D0C5AF]/70 font-mono text-[11px]">
                         {new Date(cat.createdAt).toLocaleDateString('en-GB', {
                           day: '2-digit',
@@ -414,9 +443,32 @@ const AdminCategories=()=>{
                   placeholder="Short description of this luxury category..."
                   className="luxury-input-sm"
                 />
-                <span>{formData.description.length}/200</span>
+                            <span>{formData.description.length}/200</span>
                 {formErrors.description && (
                   <p className="text-red-400 text-[10px] mt-1">{formErrors.description}</p>
+                )}
+              </div>
+              <div>
+                <label className="luxury-label-sm">
+                  Category Offer (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="90"
+                  value={formData.offerPercentage}
+                  onChange={(e) => {
+                    setFormData({ ...formData, offerPercentage: e.target.value });
+                    if (formErrors.offerPercentage) setFormErrors((prev) => ({ ...prev, offerPercentage: '' }));
+                  }}
+                  placeholder="0 (No category offer)"
+                  className={`luxury-input-sm font-mono ${formErrors.offerPercentage ? 'border-red-500 focus:border-red-500' : ''}`}
+                />
+                <p className="text-[10px] text-[#D0C5AF]/60 mt-1">
+                  Applies to all watches in this category when higher than the product offer (0–90%).
+                </p>
+                {formErrors.offerPercentage && (
+                  <p className="text-red-400 text-[11px] mt-1 font-medium">{formErrors.offerPercentage}</p>
                 )}
               </div>
               <div className="flex justify-end gap-3 pt-2">
@@ -499,9 +551,34 @@ const AdminCategories=()=>{
                   }}
                   className="luxury-input-sm resize-none"
                 />
-                {formErrors.description && (
+                    {formErrors.description && (
                   <p className="text-red-400 text-[11px] mt-1 font-medium">
                     {formErrors.description}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="luxury-label-sm">
+                  Category Offer (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="90"
+                  value={formData.offerPercentage}
+                  onChange={(e) => {
+                    setFormData({ ...formData, offerPercentage: e.target.value });
+                    if (formErrors.offerPercentage) setFormErrors((prev) => ({ ...prev, offerPercentage: '' }));
+                  }}
+                  placeholder="0 (No category offer)"
+                  className={`luxury-input-sm font-mono ${formErrors.offerPercentage ? 'border-red-500 focus:border-red-500' : ''}`}
+                />
+                <p className="text-[10px] text-[#D0C5AF]/60 mt-1">
+                  Applies to all watches in this category when higher than the product offer (0–90%).
+                </p>
+                {formErrors.offerPercentage && (
+                  <p className="text-red-400 text-[11px] mt-1 font-medium">
+                    {formErrors.offerPercentage}
                   </p>
                 )}
               </div>

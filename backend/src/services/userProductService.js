@@ -1,8 +1,11 @@
-import Product from '../models/productModel.js'
+import Product from '../models/productModel.js';
+import { getSignedS3Url, signProductImages } from '../utils/s3Helper.js';
+import { getActiveOffersMap, applyOffersToProduct } from '../utils/offerHelper.js';
 import Category from '../models/categoryModel.js'
 import Brand from '../models/brandModel.js';
+import Order from '../models/orderModel.js';
 
-//1.get public products with combined search,sort,filter&pagination also hide unlisted prod & cat
+// Fetch products with search, sort, filter & pagination; hide unlisted items.
 export const getPublicProductsService=async({
     page = 1,
     limit = 9,
@@ -74,18 +77,53 @@ export const getPublicProductsService=async({
                         break;
   }
 
+  if (sort === 'best_selling') {
+    const [salesAgg, allMatched, offerMaps] = await Promise.all([
+      Order.aggregate([
+        { $match: { orderStatus: { $ne: 'Cancelled' } } },
+        { $unwind: '$items' },
+        { $match: { 'items.itemStatus': 'Active' } },
+        { $group: { _id: '$items.product', totalSold: { $sum: '$items.quantity' } } },
+        { $sort: { totalSold: -1 } },
+      ]),
+      Product.find(query).populate('category', 'name').sort({ createdAt: -1 }),
+      getActiveOffersMap(),
+    ]);
+
+    const soldMap = new Map(salesAgg.map((s) => [s._id?.toString(), s.totalSold]));
+    const sorted = [...allMatched].sort(
+      (a, b) => (soldMap.get(b._id.toString()) || 0) - (soldMap.get(a._id.toString()) || 0)
+    );
+
+        const paginated = sorted.slice(skip, skip + limitNumber);
+    const products = await Promise.all(
+      paginated.map((p) => signProductImages(applyOffersToProduct(p, offerMaps)))
+    );
+    return {
+      products,
+      totalProducts: sorted.length,
+      totalPages: Math.ceil(sorted.length / limitNumber) || 1,
+      currentPage: pageNumber,
+      limit: limitNumber,
+    };
+  }
+
   //4.execute queries
-  const [products,totalProducts]=await Promise.all([
+  const [rawProducts, totalProducts, offerMaps] = await Promise.all([
     Product.find(query)
-    .populate('category','name')
-    .sort(sortOption)
-    .skip(skip)
-    .limit(limitNumber),
+      .populate('category', 'name')
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limitNumber),
     Product.countDocuments(query),
+    getActiveOffersMap(),
   ]);
 
-  const totalPages=Math.ceil(totalProducts/limitNumber)||1;
-  return{
+   const products = await Promise.all(
+    rawProducts.map((p) => signProductImages(applyOffersToProduct(p, offerMaps)))
+  );
+  const totalPages = Math.ceil(totalProducts / limitNumber) || 1;
+  return {
     products,
     totalProducts,
     totalPages,
@@ -94,7 +132,7 @@ export const getPublicProductsService=async({
   }
 }
 
-// 2. Get active categories (with first product's image) and brands with description
+// Fetch active categories with product images and brand descriptions.
 export const getPublicFilterMetadataService = async () => {
   const [rawCategories, rawProductBrands, brandDocs] = await Promise.all([
     Category.find({ isDeleted: false }).select('_id name description').sort({ createdAt: -1 }),
@@ -121,18 +159,21 @@ export const getPublicFilterMetadataService = async () => {
         .select('images')
         .sort({ createdAt: -1 });
 
-      return {
+        return {
         _id: cat._id,
         name: cat.name,
         description: cat.description,
-        image: firstProduct?.images?.[0] || null,
+        image: firstProduct?.images?.[0] ? await getSignedS3Url(firstProduct.images[0]) : null,
       };
     })
   );
 
+  const heroVideoUrl = await getSignedS3Url('videos/watch-hero.mp4');
+
   return {
     categories,
     brands,
+    heroVideoUrl,
   };
 };
 //3.get single product details
@@ -150,10 +191,10 @@ export const getPublicProductDetailsService = async (productId) => {
     error.statusCode = 404;
     throw error;
   }
-  // Smart Recommendations (Brand-First -> Category -> Vault Fallback)
+// Recommendations: Brand -> Category -> Vault.
   let relatedProducts = [];
 
-  // 1. Priority 1: Same Brand (e.g. Viewing a Rolex recommends other Rolex timepieces first!)
+// Priority 1: Recommend products from the same brand.
   if (product.brand && product.brand.trim() !== '') {
     const brandRegex = new RegExp(`^${product.brand.trim()}$`, 'i');
     relatedProducts = await Product.find({
@@ -165,7 +206,7 @@ export const getPublicProductDetailsService = async (productId) => {
       .select('name brand regularPrice salePrice images stock');
   }
 
-  // 2. Priority 2: Same Category (if fewer than 4 brand matches exist)
+// Priority 2: Fill with same-category products.
   if (relatedProducts.length < 4 && product.category?._id) {
     const existingIds = [product._id, ...relatedProducts.map((p) => p._id)];
     const categoryMatches = await Product.find({
@@ -178,8 +219,8 @@ export const getPublicProductDetailsService = async (productId) => {
 
     relatedProducts = [...relatedProducts, ...categoryMatches];
   }
-
-  // 3. Fallback: Fill remaining slots with other active timepieces from vault
+  
+// Fill remaining slots with other active products.
   if (relatedProducts.length < 4) {
     const existingIds = [product._id, ...relatedProducts.map((p) => p._id)];
     const fallbackMatches = await Product.find({
@@ -199,9 +240,14 @@ export const getPublicProductDetailsService = async (productId) => {
       }).select('name description')
     : null;
 
+  const offerMaps = await getActiveOffersMap();
+  const signedProduct = await signProductImages(applyOffersToProduct(product, offerMaps));
+  const signedRelated = await Promise.all(
+    relatedProducts.map((rp) => signProductImages(applyOffersToProduct(rp, offerMaps)))
+  );
   return {
-    product,
+    product: signedProduct,
     brandInfo,
-    relatedProducts,
+    relatedProducts: signedRelated,
   };
 };

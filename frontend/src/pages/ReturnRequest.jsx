@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Watch,
   CheckCircle2,
@@ -32,8 +32,9 @@ const RETURN_STEPS = [
 ];
 
 const ReturnRequest = () => {
-  const { id } = useParams();
+   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -60,11 +61,14 @@ const ReturnRequest = () => {
           });
           setItemSelections(initial);
 
-          const returnStatuses = [
+              const returnStatuses = [
             'Return Requested', 'Return Approved', 'Return in Transit',
-            'Returned', 'Refund Processing', 'Refunded'
+            'Returned', 'Refund Processing', 'Refunded', 'Return Rejected'
           ];
-          if (returnStatuses.includes(res.data.order.orderStatus) && actives.length === 0) {
+          if (
+            searchParams.get('view') === 'status' ||
+            (returnStatuses.includes(res.data.order.orderStatus) && actives.length === 0)
+          ) {
             setSubmitted(true);
           }
         }
@@ -121,9 +125,10 @@ const ReturnRequest = () => {
     setSubmitting(true);
     try {
       const res = await api.patch(`/orders/${id}/return`, { items: payloadItems });
-      if (res.data.success) {
+       if (res.data.success) {
         setOrder(res.data.order);
         setSubmitted(true);
+        setSearchParams({ view: 'status' }, { replace: true });
         toast.success('Return request submitted successfully');
       }
     } catch (error) {
@@ -146,24 +151,61 @@ const ReturnRequest = () => {
 
   if (!order) return null;
 
-  const activeItems = order.items?.filter((i) => i.itemStatus === 'Active') || [];
+
+    const activeItems = order.items?.filter((i) => i.itemStatus === 'Active') || [];
   const selectedReturnItems = activeItems.filter((i) => itemSelections[i._id]?.checked);
+  const unrefundedItems = (order.items || []).filter(
+    (i) => !['Cancelled', 'Refunded'].includes(i.itemStatus)
+  );
+  const orderItemsSubtotal = unrefundedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const selectedSubtotal = selectedReturnItems.reduce(
     (sum, i) => sum + i.price * (itemSelections[i._id]?.quantity || i.quantity),
     0
-  );  const orderItemsSubtotal = (order.items || []).filter((i) => i.itemStatus !== 'Cancelled').reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const estimatedRefund = selectedReturnItems.length === 0
-    ? 0
-    : orderItemsSubtotal > 0
-    ? Math.round((selectedSubtotal / orderItemsSubtotal) * order.totalAmount)
-    : 0;
+  );
+  const remainingSubtotal = Math.max(0, orderItemsSubtotal - selectedSubtotal);
+  let estimatedRefund = 0;
+  if (selectedReturnItems.length > 0) {
+    if (remainingSubtotal === 0) {
+      estimatedRefund = order.totalAmount || 0;
+    } else {
+      const remainingTax = Math.round(remainingSubtotal * 0.18);
+      const remainingCoupon =
+        (order.couponDiscount || 0) > 0 && orderItemsSubtotal > 0
+          ? Math.min(
+              remainingSubtotal + remainingTax,
+              Math.round(((order.couponDiscount || 0) * remainingSubtotal) / orderItemsSubtotal)
+            )
+          : 0;
+      const remainingTotal = Math.max(
+        0,
+        remainingSubtotal + remainingTax + (order.shippingCharge || 0) - remainingCoupon
+      );
+      estimatedRefund = Math.max(0, (order.totalAmount || 0) - remainingTotal);
+    }
+  }
+  
   const deliveredDate = order.deliveredAt ? new Date(order.deliveredAt) : new Date(order.createdAt);
   const lastReturnDate = new Date(deliveredDate.getTime() + 24 * 60 * 60 * 1000);
 
-  // ================= VIEW 2: RETURN REQUEST SUBMITTED (FIGMA DESIGN) =================
+  // ================= VIEW 2: RETURN REQUEST SUBMITTED  =================
   if (submitted) {
-    const estimatedPickup = new Date();
+    const estimatedPickup = new Date(order.updatedAt || order.createdAt);
     estimatedPickup.setDate(estimatedPickup.getDate() + 2);
+
+    const RETURN_FLOW_ORDER = [
+      'Return Requested',
+      'Return Approved',
+      'Return in Transit',
+      'Returned',
+      'Refund Processing',
+      'Refunded',
+    ];
+    const currentReturnStepIdx = Math.max(0, RETURN_FLOW_ORDER.indexOf(order.orderStatus));
+    const returnedSummaryItems = (order.items || []).filter(
+      (i) => i.itemStatus !== 'Active' && i.itemStatus !== 'Cancelled'
+    );
+    const displayItems =
+      returnedSummaryItems.length > 0 ? returnedSummaryItems : order.items || [];
 
     return (
       <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
@@ -175,22 +217,41 @@ const ReturnRequest = () => {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-heading font-medium text-[#E5E2E1] uppercase tracking-[0.15em]">
-            Return Request Submitted
+            {order.orderStatus === 'Refunded'
+              ? 'Return & Refund Completed'
+              : order.orderStatus === 'Return Rejected'
+              ? 'Return Request Rejected'
+              : 'Return Request Submitted'}
           </h1>
           <p className="text-xs text-[#D0C5AF]/75 max-w-md mt-3 leading-relaxed">
-            Your return request for Order <span className="text-[#FFE9B0] font-mono">#{order.orderId}</span> has been
-            submitted successfully. We will review your request and notify you with the next steps.
+            {order.orderStatus === 'Refunded' ? (
+              <>
+                Your return for Order <span className="text-[#FFE9B0] font-mono">#{order.orderId}</span> has been
+                processed and refunded to your <span className="text-[#FFE9B0]">NUVORA Wallet</span>.
+              </>
+            ) : order.orderStatus === 'Return Rejected' ? (
+              <>
+                Your return request for Order <span className="text-[#FFE9B0] font-mono">#{order.orderId}</span> was
+                rejected. {order.returnAdminNote ? `Reason: ${order.returnAdminNote}` : ''}
+              </>
+            ) : (
+              <>
+                Your return request for Order <span className="text-[#FFE9B0] font-mono">#{order.orderId}</span> has been
+                submitted successfully. Current status:{' '}
+                <span className="text-[#FFE9B0] font-semibold">{order.orderStatus}</span>.
+              </>
+            )}
           </p>
-              <p className="text-[11px] text-[#D0C5AF]/60 mt-2">
+          <p className="text-[11px] text-[#D0C5AF]/60 mt-2">
             Refunds are credited directly to your <span className="text-[#FFE9B0]">NUVORA Wallet</span> after pickup &amp; quality inspection.
           </p>
           {/* Product Summary Card */}
           <div className="luxury-panel p-5 w-full max-w-lg mt-8 flex items-center gap-4 text-left">
             <div className="w-20 h-20 rounded-sm bg-black overflow-hidden shrink-0 border border-[#30463B]/60">
-              {activeItems[0]?.image ? (
+              {displayItems[0]?.image ? (
                 <img
-                  src={activeItems[0].image}
-                  alt={activeItems[0].name}
+                  src={displayItems[0].image}
+                  alt={displayItems[0].name}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -199,14 +260,14 @@ const ReturnRequest = () => {
             </div>
             <div className="flex-1 space-y-2">
               <p className="text-sm font-medium text-white">
-                {activeItems[0]?.name}
-                {activeItems.length > 1 ? ` + ${activeItems.length - 1} more` : ''}
+                {displayItems[0]?.name}
+                {displayItems.length > 1 ? ` + ${displayItems.length - 1} more` : ''}
               </p>
               <div className="grid grid-cols-2 gap-2 text-[10px] text-[#D0C5AF]/70">
                 <div>
                   <span className="block uppercase text-[#D0C5AF]/50">Return Requested On</span>
                   <span className="text-white">
-                    {new Date().toLocaleDateString('en-IN', {
+                    {new Date(order.updatedAt || order.createdAt).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',
                       year: 'numeric',
@@ -225,7 +286,7 @@ const ReturnRequest = () => {
                 </div>
               </div>
               <span className="inline-block text-[9px] uppercase tracking-widest font-bold px-2.5 py-0.5 rounded-sm bg-[#FFE9B0]/15 text-[#FFE9B0] border border-[#FFE9B0]/40">
-                Under Review
+                {order.orderStatus === 'Return Requested' ? 'Under Review' : order.orderStatus}
               </span>
             </div>
           </div>
@@ -236,12 +297,17 @@ const ReturnRequest = () => {
               Return Process Timeline
             </p>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-              {RETURN_STEPS.map((step, idx) => (
+              {RETURN_STEPS.map((step, idx) => {
+                const isCurrent = idx === currentReturnStepIdx;
+                const isDone = idx <= currentReturnStepIdx;
+                return (
                 <div key={step} className="flex flex-col items-center gap-2">
                   <div
                     className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border ${
-                      idx === 0
+                      isCurrent
                         ? 'bg-[#FFE9B0] text-[#0B1713] border-[#FFE9B0]'
+                        : isDone
+                        ? 'bg-[#172A21] text-[#FFE9B0] border-[#FFE9B0]/70'
                         : 'bg-[#121C18] text-[#D0C5AF]/50 border-[#30463B]'
                     }`}
                   >
@@ -249,21 +315,34 @@ const ReturnRequest = () => {
                   </div>
                   <span
                     className={`text-[10px] leading-tight ${
-                      idx === 0 ? 'text-[#FFE9B0] font-semibold' : 'text-[#D0C5AF]/60'
+                      isDone ? 'text-[#FFE9B0] font-semibold' : 'text-[#D0C5AF]/60'
                     }`}
                   >
-                    {step}
+                     {step}
                   </span>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
-          {/* Action Buttons */}
+             {/* Action Buttons */}
           <div className="flex flex-wrap justify-center gap-3 mt-10">
             <Link to={`/orders/${order._id}`} className="luxury-btn-gold !px-6 text-xs">
               View Order Details
             </Link>
+            {activeItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitted(false);
+                  setSearchParams({}, { replace: true });
+                }}
+                className="luxury-btn-outline !px-6 text-xs"
+              >
+                Return Another Item
+              </button>
+            )}
             <Link to="/shop" className="luxury-btn-outline !px-6 text-xs">
               Continue Shopping
             </Link>
@@ -273,7 +352,7 @@ const ReturnRequest = () => {
     );
   }
 
-  // ================= VIEW 1: RETURN REQUEST FORM (FIGMA DESIGN - COD) =================
+  // ================= VIEW 1: RETURN REQUEST FORM =================
   return (
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
       <Navbar />

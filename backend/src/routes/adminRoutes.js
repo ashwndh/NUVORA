@@ -32,7 +32,23 @@ import {
   cancelOrderItemAdmin,
 } from '../controllers/orderController.js';
 import { getAllReviewsAdmin } from '../controllers/reviewController.js';
-
+import {
+  getAdminReferrals,
+  getReferralSettings,
+  updateReferralSettings,
+} from '../controllers/referralController.js';
+import {
+  getAdminGeneralSettings,
+  updateAdminGeneralSettings,
+} from '../controllers/settingsController.js';
+import {
+  createCoupon,
+  getAllCouponsAdmin,
+  updateCoupon,
+  toggleCouponStatus,
+  deleteCoupon
+} from '../controllers/couponController.js';
+import { getSalesReport, getDashboardAnalytics } from '../controllers/reportController.js';
 const router = express.Router();
 
 // admin Logout endpoint
@@ -92,5 +108,25 @@ router.patch('/orders/:id/items/:itemId/cancel', cancelOrderItemAdmin);
 
 // Review Management (Read-only)
 router.get('/reviews', getAllReviewsAdmin);
+
+// Coupon Management
+router.get('/coupons', getAllCouponsAdmin);
+router.post('/coupons', createCoupon);
+router.put('/coupons/:id', updateCoupon);
+router.patch('/coupons/:id/toggle', toggleCouponStatus);
+router.delete('/coupons/:id', deleteCoupon);
+
+// Sales Reports & Dashboard Analytics
+router.get('/sales-report', getSalesReport);
+router.get('/dashboard', getDashboardAnalytics);
+
+// Referrals & Settings
+router.get('/referrals', getAdminReferrals);
+router.get('/referral-settings', getReferralSettings);
+router.put('/referral-settings', updateReferralSettings);
+
+// General Settings
+router.get('/settings', getAdminGeneralSettings);
+router.put('/settings', updateAdminGeneralSettings);
 
 export default router;

@@ -18,11 +18,14 @@ import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 
-const ReviewsSection = ({ productId }) => {
+const ReviewsSection = ({ productId, onStatsLoaded }) => {
   const [reviews, setReviews] = useState([]);
   const [avgRating, setAvgRating] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [selectedStar, setSelectedStar] = useState(null);
+  const [showAll, setShowAll] = useState(false);
   const [page, setPage] = useState(1);
+  const [previewImage, setPreviewImage] = useState(null);
   const PER_PAGE = 5;
 
   useEffect(() => {
@@ -30,8 +33,13 @@ const ReviewsSection = ({ productId }) => {
       try {
         const res = await api.get(`/reviews/${productId}`);
         if (res.data.success) {
-          setReviews(res.data.reviews);
-          setAvgRating(res.data.avgRating);
+          const fetchedReviews = res.data.reviews || [];
+          const computedAvg = res.data.avgRating || 0;
+          setReviews(fetchedReviews);
+          setAvgRating(computedAvg);
+          if (onStatsLoaded) {
+            onStatsLoaded({ avgRating: computedAvg, total: res.data.total ?? fetchedReviews.length });
+          }
         }
       } catch {
         // silent
@@ -41,6 +49,7 @@ const ReviewsSection = ({ productId }) => {
     };
     if (productId) fetchReviews();
   }, [productId]);
+
 
   const renderStars = (count, size = 14) =>
     [1, 2, 3, 4, 5].map((s) => (
@@ -56,8 +65,14 @@ const ReviewsSection = ({ productId }) => {
     count: reviews.filter((r) => Math.round(r.rating) === star).length,
   }));
 
-  const totalPages = Math.ceil(reviews.length / PER_PAGE);
-  const paginated = reviews.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const filteredReviews = selectedStar
+    ? reviews.filter((r) => Math.round(r.rating) === selectedStar)
+    : reviews;
+
+  const totalPages = Math.ceil(filteredReviews.length / PER_PAGE);
+  const paginated = showAll
+    ? filteredReviews.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+    : filteredReviews.slice(0, 3);
 
   const timeAgo = (dateStr) => {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -92,10 +107,20 @@ const ReviewsSection = ({ productId }) => {
                 Based on {reviews.length} review{reviews.length !== 1 ? 's' : ''}
               </p>
             </div>
-            {/* Star bars */}
+                   {/* Star bars (clickable filter) */}
             <div className="space-y-2">
               {ratingCounts.map(({ star, count }) => (
-                <div key={star} className="flex items-center gap-2">
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => {
+                    setSelectedStar((prev) => (prev === star ? null : star));
+                    setPage(1);
+                  }}
+                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-sm transition-colors cursor-pointer ${
+                    selectedStar === star ? 'bg-[#1E2E28] border border-[#FFE9B0]/40' : 'hover:bg-[#1E2E28]/50'
+                  }`}
+                >
                   <span className="text-[11px] text-[#D0C5AF]/60 w-6 text-right shrink-0">{star}</span>
                   <Star size={10} className="text-[#FFE9B0] fill-[#FFE9B0] shrink-0" />
                   <div className="flex-1 h-1.5 bg-[#1E2E28] rounded-full overflow-hidden">
@@ -105,15 +130,64 @@ const ReviewsSection = ({ productId }) => {
                     />
                   </div>
                   <span className="text-[11px] text-[#D0C5AF]/40 w-5 shrink-0">{count}</span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
 
           {/* RIGHT — Review List */}
           <div className="flex-1 space-y-5">
-            {paginated.map((r) => (
+            {/* Star Filter Pills */}
+            <div className="flex flex-wrap items-center gap-2 pb-2">
+              <button
+                type="button"
+                onClick={() => { setSelectedStar(null); setPage(1); }}
+                className={`px-3 py-1.5 rounded-sm text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+                  selectedStar === null
+                    ? 'bg-[#FFE9B0] text-[#0B1713]'
+                    : 'bg-[#121C18] text-[#D0C5AF]/70 border border-[#30463B]/50 hover:border-[#FFE9B0]/40'
+                }`}
+              >
+                All ({reviews.length})
+              </button>
+              {[5, 4, 3, 2, 1].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => {
+                    setSelectedStar((prev) => (prev === star ? null : star));
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-sm text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                    selectedStar === star
+                      ? 'bg-[#FFE9B0] text-[#0B1713]'
+                      : 'bg-[#121C18] text-[#D0C5AF]/70 border border-[#30463B]/50 hover:border-[#FFE9B0]/40'
+                  }`}
+                >
+                  <span>{star}</span>
+                  <Star
+                    size={11}
+                    className={selectedStar === star ? 'fill-[#0B1713] text-[#0B1713]' : 'fill-[#FFE9B0] text-[#FFE9B0]'}
+                  />
+                </button>
+              ))}
+            </div>
+
+            {paginated.length === 0 ? (
+              <div className="p-6 rounded-sm bg-[#121C18] border border-[#30463B]/40 text-center space-y-2">
+                <p className="text-xs text-[#D0C5AF]/60">No {selectedStar}-star reviews yet.</p>
+                <button
+                  type="button"
+                  onClick={() => { setSelectedStar(null); setPage(1); }}
+                  className="text-[11px] uppercase tracking-wider text-[#FFE9B0] underline cursor-pointer"
+                >
+                  Show All Reviews
+                </button>
+              </div>
+                   ) : (
+              paginated.map((r) => (
               <div key={r._id} className="p-5 rounded-sm bg-[#121C18] border border-[#30463B]/40 space-y-3">
+
                 {/* Top row: stars + date */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex">{renderStars(r.rating, 13)}</div>
@@ -128,10 +202,16 @@ const ReviewsSection = ({ productId }) => {
                   <p className="text-xs text-[#D0C5AF]/75 leading-relaxed">{r.comment}</p>
                 )}
                 {/* Images */}
-                {r.images?.length > 0 && (
+                             {r.images?.length > 0 && (
                   <div className="flex gap-2 flex-wrap">
                     {r.images.map((img, i) => (
-                      <img key={i} src={img} alt="review" className="w-16 h-16 rounded-sm object-cover border border-[#30463B]/40" />
+                      <img
+                        key={i}
+                        src={img}
+                        alt="review"
+                        onClick={() => setPreviewImage(img)}
+                        className="w-16 h-16 rounded-sm object-cover border border-[#30463B]/40 cursor-zoom-in hover:border-[#FFE9B0]/70 transition-colors"
+                      />
                     ))}
                   </div>
                 )}
@@ -149,10 +229,26 @@ const ReviewsSection = ({ productId }) => {
                   </span>
                 </div>
               </div>
-            ))}
+            )))}
 
-            {/* Pagination */}
-            {totalPages > 1 && (
+                   {/* View All Reviews / Show Less Toggle */}
+            {filteredReviews.length > 3 && (
+              <div className="flex items-center justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAll((prev) => !prev);
+                    setPage(1);
+                  }}
+                  className="px-5 py-2 rounded-sm border border-[#FFE9B0]/40 text-[#FFE9B0] hover:bg-[#FFE9B0] hover:text-[#0B1713] text-xs font-semibold uppercase tracking-widest transition-all cursor-pointer"
+                >
+                  {showAll ? 'Show Less' : `View All Reviews (${filteredReviews.length})`}
+                </button>
+              </div>
+            )}
+
+            {/* Pagination (Only when View All is expanded) */}
+            {showAll && totalPages > 1 && (
               <div className="flex items-center justify-center gap-2 pt-4">
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                   <button
@@ -169,7 +265,30 @@ const ReviewsSection = ({ productId }) => {
                 ))}
               </div>
             )}
-          </div>
+
+               </div>
+        </div>
+      )}
+
+      {previewImage && (
+        <div
+          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 sm:p-8 backdrop-blur-md cursor-zoom-out"
+          onClick={() => setPreviewImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewImage(null)}
+            className="absolute top-6 right-6 text-gray-400 hover:text-[#FFE9B0] p-2 bg-[#161616] border border-[#30463B] rounded-full transition-colors z-50 text-sm font-bold w-9 h-9 flex items-center justify-center"
+            title="Close Preview"
+          >
+            ✕
+          </button>
+          <img
+            src={previewImage}
+            alt="Review preview"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85vh] object-contain rounded shadow-2xl cursor-default"
+          />
         </div>
       )}
     </div>
@@ -191,6 +310,7 @@ const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [reviewStats, setReviewStats] = useState({ avgRating: 0, total: 0 });
   const [isUnavailable, setIsUnavailable] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState(null);
@@ -511,15 +631,25 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
               {product.name}
             </h1>
 
-            {/* Rating & Reviews Placeholder */}
+                    {/* Dynamic Product Rating & Reviews */}
             <div className="flex items-center gap-3 mb-6 pb-6 border-b border-[#30463B]/40">
               <div className="flex items-center text-[#FFE9B0]">
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <Star key={star} size={14} className="fill-[#FFE9B0]" />
+                  <Star
+                    key={star}
+                    size={14}
+                    className={
+                      star <= Math.round(reviewStats.avgRating)
+                        ? 'fill-[#FFE9B0] text-[#FFE9B0]'
+                        : 'fill-[#30463B] text-[#30463B]'
+                    }
+                  />
                 ))}
               </div>
               <span className="text-xs text-[#D0C5AF]/70 font-medium tracking-wider">
-                4.9 / 5.0 (24 Client Reviews)
+                {reviewStats.total > 0
+                  ? `${Number(reviewStats.avgRating).toFixed(1)} / 5.0 (${reviewStats.total} Client Review${reviewStats.total !== 1 ? 's' : ''})`
+                  : 'No reviews yet'}
               </span>
             </div>
 
@@ -842,7 +972,7 @@ const [isLightboxOpen, setIsLightboxOpen] = useState(false);
           </div>
         )}
         {/* Reviews Section */}
-<ReviewsSection productId={id} />
+<ReviewsSection productId={id} onStatsLoaded={setReviewStats} />
     </div>
   );
 };

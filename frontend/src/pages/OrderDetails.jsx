@@ -19,6 +19,8 @@ import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
+import RetryPaymentModal, { openRazorpayForRetry } from "./RetryPaymentModal";
+import { useAuth } from '../context/AuthContext';
 
 const SHIPPING_STEPS = [
   { key: 'Pending', label: 'PLACED' },
@@ -47,9 +49,26 @@ const QUICK_CANCEL_REASONS = [
 const OrderDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [retryModalData, setRetryModalData] = useState(null);
+
+  const handleRetryPayment = async () => {
+    if (!order) return;
+    try {
+      const res = await api.get(`/payments/retry-check/${order._id}`);
+           if (res.data.success) {
+        if (!res.data.allInStock) {
+          toast.error('Some items are out of stock. Please review and select available items.');
+        }
+        setRetryModalData(res.data);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to retry payment');
+    }
+  };
 
   // Figma Cancel Modal State (Select entire order or specific piece + Reason)
    const [showCancelModal, setShowCancelModal] = useState(false);
@@ -255,8 +274,17 @@ const handleConfirmCancel = async (e) => {
               </button>
             )}
 
-            {order.orderStatus === 'Pending' && activeItems.length > 0 && (
+            {(order.orderStatus === 'Payment Failed' || order.paymentStatus === 'Failed') && (
               <button
+                type="button"
+                onClick={handleRetryPayment}
+                className="luxury-btn-gold !py-2.5 !px-5 text-xs font-semibold cursor-pointer"
+              >
+                Retry Payment
+              </button>
+            )}
+
+            {order.orderStatus === 'Pending' && activeItems.length > 0 && (              <button
                 type="button"
                 onClick={() => {
                   setSelectedCancelIds(activeItems.map((i) => i._id));
@@ -270,8 +298,7 @@ const handleConfirmCancel = async (e) => {
             )}
 
              
-                      {(order.orderStatus === 'Delivered' || isReturnFlow) && activeItems.length > 0 && isWithinReturnWindow && (
-              <button
+                      {(order.orderStatus === 'Delivered' || isReturnFlow || order.orderStatus === 'Return Rejected') && activeItems.length > 0 && isWithinReturnWindow && (              <button
                 type="button"
                 onClick={() => navigate(`/orders/${order._id}/return`)}
                 className="luxury-btn-gold !py-2.5 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
@@ -279,8 +306,38 @@ const handleConfirmCancel = async (e) => {
                 <RotateCcw size={14} /> Request Return
               </button>
             )}
-          </div>
+                    </div>
         </div>
+
+        {/* Payment Retry Deadline Banner */}
+        {(order.orderStatus === 'Payment Failed' || order.paymentStatus === 'Failed') && (() => {
+          const deadline = new Date(new Date(order.createdAt).getTime() + 24 * 60 * 60 * 1000);
+          const diffMs = deadline.getTime() - Date.now();
+          const hoursLeft = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
+          const minsLeft = Math.max(0, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
+          return (
+            <div className="p-4 rounded-sm bg-amber-950/30 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Clock size={18} className="text-[#FFE9B0] shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[#FFE9B0]">
+                    Payment Pending — Retry Before Deadline
+                  </h4>
+                  <p className="text-xs text-[#D0C5AF]/85 mt-1">
+                    Complete payment before{' '}
+                    <span className="text-white font-semibold">
+                      {deadline.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </span>{' '}
+                    or this failed order will be automatically removed.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-mono font-bold px-3 py-1 rounded-sm bg-[#FFE9B0]/10 border border-[#FFE9B0]/40 text-[#FFE9B0] shrink-0 self-start sm:self-center">
+                {diffMs > 0 ? `${hoursLeft}h ${minsLeft}m left` : 'Expired'}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Return Rejected Banner */}
         {order.orderStatus === 'Return Rejected' && (
@@ -498,10 +555,16 @@ const handleConfirmCancel = async (e) => {
                     ₹{order.subtotal?.toLocaleString('en-IN')}
                   </span>
                 </div>
-                {order.discount > 0 && (
+                   {order.discount > 0 && (
                   <div className="flex justify-between text-emerald-400">
                     <span>Discount</span>
                     <span className="font-mono">- ₹{order.discount?.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                {order.couponDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Coupon ({order.couponCode || 'Applied'})</span>
+                    <span className="font-mono">- ₹{order.couponDiscount?.toLocaleString('en-IN')}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
@@ -522,6 +585,12 @@ const handleConfirmCancel = async (e) => {
                     ₹{order.totalAmount?.toLocaleString('en-IN')}
                   </span>
                 </div>
+                {order.refundedAmount > 0 && (
+                  <div className="flex justify-between text-emerald-400 pt-1">
+                    <span>Refunded to Wallet</span>
+                    <span className="font-mono">+ ₹{order.refundedAmount?.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -530,8 +599,13 @@ const handleConfirmCancel = async (e) => {
                 <Banknote size={15} className="text-[#FFE9B0]" />
                 <h3 className="text-[11px] uppercase tracking-wider font-semibold">Payment Method</h3>
               </div>
-              <p className="text-xs font-medium text-white">Cash on Delivery (COD)</p>
-            </div>
+              <p className="text-xs font-medium text-white">
+                {order.paymentMethod === 'RAZORPAY'
+                  ? 'Razorpay (Paid Online)'
+                  : order.paymentMethod === 'WALLET'
+                  ? 'NUVORA Wallet (Paid)'
+                  : 'Cash on Delivery (COD)'}
+              </p>            </div>
 
             <div className="luxury-panel p-5 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">
@@ -803,7 +877,9 @@ const handleConfirmCancel = async (e) => {
             </form>
           </div>
         </div>
-      )}
+           )}
+
+      <RetryPaymentModal retryData={retryModalData} onClose={() => setRetryModalData(null)} />
     </div>
   );
 };

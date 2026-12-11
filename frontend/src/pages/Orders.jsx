@@ -4,7 +4,6 @@ import { useDispatch } from 'react-redux';
 import {
   User,
   Package,
-  Heart,
   MapPin,
   LogOut,
   Search,
@@ -12,12 +11,15 @@ import {
   ChevronRight,
   Watch,
   ArrowLeft,
+    Wallet,
+  Gift
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { addToCart } from '../redux/slices/cartSlice';
+import RetryPaymentModal, { openRazorpayForRetry } from "./RetryPaymentModal";
 import { generateInvoicePDF } from '../utils/invoiceGenerator';
 
 const FILTER_TABS = [
@@ -111,6 +113,22 @@ const Orders = () => {
     navigate('/login', { replace: true });
   };
 
+    const [retryModalData, setRetryModalData] = useState(null);
+
+  const handleRetryClick = async (order) => {
+    try {
+      const res = await api.get(`/payments/retry-check/${order._id}`);
+      if (res.data.success) {
+        if (!res.data.allInStock) {
+          toast.error('Some items are out of stock. Please review and select available items.');
+        }
+        setRetryModalData(res.data);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to retry payment');
+    }
+  };
+
   const filteredOrders = orders.filter((order) => {
     if (activeTab === 'all') return true;
     if (activeTab === 'Shipped') {
@@ -176,13 +194,26 @@ const Orders = () => {
                 <Package size={15} /> My Orders
               </Link>
            
-              <Link
+                     <Link
                 to="/profile?tab=addresses"
                 className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
               >
                 <MapPin size={15} /> Saved Addresses
               </Link>
+              <Link
+                to="/profile?tab=wallet"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
+              >
+                <Wallet size={15} /> My Wallet
+              </Link>
+              <Link
+                to="/profile?tab=referrals"
+                className="flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-[#D0C5AF]/80 hover:bg-[#172A21]/40 hover:text-[#FFE9B0] transition-colors"
+              >
+                <Gift size={15} /> Referrals
+              </Link>
               <div className="pt-2 mt-2 border-t border-[#30463B]/40">
+              
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -297,13 +328,24 @@ const Orders = () => {
                                 .toUpperCase()}
                             </span>
                           </div>
-                          <div>
+                                                   <div>
                             <span className="text-[10px] uppercase tracking-wider text-[#D0C5AF]/60 block">
-                              TOTAL
+                              {order.totalAmount === 0 && order.refundedAmount > 0
+                                ? 'REFUNDED TOTAL'
+                                : 'TOTAL'}
                             </span>
                             <span className="text-xs font-bold text-[#FFE9B0]">
-                              ₹{order.totalAmount?.toLocaleString('en-IN')}
+                              ₹
+                              {(order.totalAmount === 0 && order.refundedAmount > 0
+                                ? order.refundedAmount
+                                : order.totalAmount
+                              )?.toLocaleString('en-IN')}
                             </span>
+                            {order.totalAmount > 0 && order.refundedAmount > 0 && (
+                              <span className="block text-[10px] text-emerald-400 font-mono">
+                                (Refunded: ₹{order.refundedAmount.toLocaleString('en-IN')})
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -321,45 +363,51 @@ const Orders = () => {
                         </div>
                       </div>
 
-                      {/* Card Body: First Product + Count */}
-                      {firstItem && (
-                        <div className="flex items-center justify-between gap-4 py-1">
-                          <div className="flex items-center gap-4">
-                            <div className="w-16 h-16 rounded-sm bg-[#0C0C0C] border border-[#30463B]/50 overflow-hidden shrink-0">
-                              {firstItem.image ? (
-                                <img
-                                  src={firstItem.image}
-                                  alt={firstItem.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <Watch size={22} className="m-auto mt-5 text-gray-600" />
-                              )}
-                            </div>
-                            <div>
-                              <span className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">
-                                {firstItem.brand}
-                              </span>
-                              <h3 className="text-sm font-medium text-white">
-                                {firstItem.name}
-                                {order.items.length > 1 && (
-                                  <span className="text-xs text-[#FFE9B0] ml-2">
-                                    (+{order.items.length - 1} more)
-                                  </span>
-                                )}
-                              </h3>
-                              <p className="text-[11px] text-[#D0C5AF]/70 mt-0.5">
-                                {firstItem.color ? `${firstItem.color} • ` : ''}QTY: {firstItem.quantity}
-                              </p>
-                            </div>
-                          </div>
+                      {/* Card Body: All Products & Individual Prices */}
+                      {order.items?.length > 0 && (
+                        <div className="space-y-3 py-1">
+                          {order.items.map((item, idx) => (
+                            <div
+                              key={item._id || idx}
+                              className="flex items-center justify-between gap-4"
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className="w-16 h-16 rounded-sm bg-[#0C0C0C] border border-[#30463B]/50 overflow-hidden shrink-0">
+                                  {item.image ? (
+                                    <img
+                                      src={item.image}
+                                      alt={item.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <Watch size={22} className="m-auto mt-5 text-gray-600" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">
+                                      {item.brand}
+                                    </span>
+                                    {item.itemStatus && item.itemStatus !== 'Active' && (
+                                      <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded-sm bg-red-950/60 text-red-300 border border-red-500/30">
+                                        {item.itemStatus}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h3 className="text-sm font-medium text-white">{item.name}</h3>
+                                  <p className="text-[11px] text-[#D0C5AF]/70 mt-0.5">
+                                    {item.color ? `${item.color} • ` : ''}QTY: {item.quantity}
+                                  </p>
+                                </div>
+                              </div>
 
-                          <div className="text-right font-mono text-sm font-semibold text-white">
-                            ₹{(firstItem.price * firstItem.quantity).toLocaleString('en-IN')}
-                          </div>
+                              <div className="text-right font-mono text-sm font-semibold text-white shrink-0">
+                                ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
-
                       {/* Card Footer: VIEW DETAILS, VIEW INVOICE, BUY AGAIN */}
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#30463B]/40">
                         <div className="flex items-center gap-2.5">
@@ -369,13 +417,22 @@ const Orders = () => {
                           >
                             VIEW DETAILS
                           </Link>
-                          {order.orderStatus !== 'Cancelled' && (
+                                                   {order.orderStatus !== 'Cancelled' && order.orderStatus !== 'Payment Failed' && (
                             <button
                               type="button"
                               onClick={() => generateInvoicePDF(order)}
                               className="luxury-btn-outline !py-2 !px-4 text-[11px] uppercase tracking-wider cursor-pointer"
                             >
                                DOWNLOAD INVOICE
+                            </button>
+                          )}
+                          {(order.orderStatus === 'Payment Failed' || order.paymentStatus === 'Failed') && (
+                            <button
+                              type="button"
+                              onClick={() => handleRetryClick(order)}
+                              className="luxury-btn-gold !py-2 !px-4 text-[11px] uppercase tracking-wider cursor-pointer"
+                            >
+                              RETRY PAYMENT
                             </button>
                           )}
                         </div>
@@ -398,6 +455,7 @@ const Orders = () => {
           </div>
         </div>
       </main>
+     <RetryPaymentModal retryData={retryModalData} onClose={() => setRetryModalData(null)} />
     </div>
   );
 };

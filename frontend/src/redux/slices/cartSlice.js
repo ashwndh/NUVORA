@@ -3,14 +3,20 @@ import api from '../../api/axios';
 import { removeFromWishlist } from './wishlistSlice';
 
 // 1. Fetch Cart from Backend
-export const fetchCart = createAsyncThunk('cart/fetchCart', async (_, { rejectWithValue }) => {
-  try {
-    const response = await api.get('/cart');
-    return response.data.cart;
-  } catch (err) {
-    return rejectWithValue(err.response?.data?.message || 'Failed to fetch bag');
+export const fetchCart = createAsyncThunk(
+  'cart/fetchCart',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get('/cart');
+      return response.data.cart;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || 'Failed to fetch bag');
+    }
+  },
+  {
+    condition: (_, { getState }) => !getState().cart.loading,
   }
-});
+);
 
 // 2. Add Item to Cart (also removes from wishlist)
 export const addToCart = createAsyncThunk(
@@ -70,6 +76,7 @@ const initialState = {
   hasUnlisted: false,
   loading: false,
   actionLoading: false,
+  initialized: false,
   error: null,
 };
 
@@ -86,8 +93,9 @@ const cartSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(fetchCart.fulfilled, (state, action) => {
+            .addCase(fetchCart.fulfilled, (state, action) => {
         state.loading = false;
+        state.initialized = true;
         state.items = action.payload.items || [];
         state.subtotal = action.payload.subtotal || 0;
         state.totalItems = action.payload.totalItems || 0;

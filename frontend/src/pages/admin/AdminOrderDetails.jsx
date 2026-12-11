@@ -55,8 +55,9 @@ const getStatusBadge = (status) => {
   }
 };
 
-const isOrderStatusDisabled = (currentStatus, targetStatus) => {  if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';
-  if (currentStatus === 'Delivered') return targetStatus !== 'Delivered';
+const isOrderStatusDisabled = (currentStatus, targetStatus) => {
+  if (currentStatus === 'Payment Failed') return true;
+  if (currentStatus === 'Cancelled') return targetStatus !== 'Cancelled';  if (currentStatus === 'Delivered') return targetStatus !== 'Delivered';
   if (ORDER_FLOW.includes(currentStatus) && ORDER_FLOW.includes(targetStatus)) {
     return ORDER_FLOW.indexOf(targetStatus) !== ORDER_FLOW.indexOf(currentStatus) + 1;
   }
@@ -242,7 +243,17 @@ const AdminOrderDetails = () => {
           <div className="lg:col-span-8 space-y-6">
 
 
-                       {/* 1. Order Status Form (Normal Order Lifecycle Only) */}
+               {/* 1. Order Status Form (Normal Order Lifecycle Only) */}
+            {order.orderStatus === 'Payment Failed' ? (
+              <div className="luxury-panel p-6 border border-amber-500/30 bg-amber-950/20">
+                <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-[#FFE9B0] pb-3 border-b border-[#30463B]/40">
+                  Update Order Status
+                </h2>
+                <p className="text-xs text-[#D0C5AF]/80 mt-3">
+                  This order has <span className="text-amber-300 font-semibold">Payment Failed</span> status. Order status cannot be changed until the customer completes payment.
+                </p>
+              </div>
+            ) : (
             <form onSubmit={handleUpdateOrderStatus} className="luxury-panel p-6 space-y-4">
               <h2 className="text-sm font-heading font-semibold uppercase tracking-wider text-[#FFE9B0] pb-3 border-b border-[#30463B]/40">
                 Update Order Status
@@ -256,8 +267,7 @@ const AdminOrderDetails = () => {
                     onChange={(e) => setSelectedOrderStatus(e.target.value)}
                     className="luxury-input-sm w-full"
                   >
-                   
-                                       {ORDER_STATUSES.map((st) => {
+                    {ORDER_STATUSES.map((st) => {
                       const isDisabled = isOrderStatusDisabled(order.orderStatus, st);
                       return (
                         <option
@@ -289,9 +299,8 @@ const AdminOrderDetails = () => {
                   </button>
                 </div>
               </div>
-
-           
             </form>
+            )}
 
             {/* 2. Return Status Form (ONLY shown when user has requested a return) */}
             {(Boolean(order.returnReason) || RETURN_STATUSES.includes(order.orderStatus)) && (
@@ -511,11 +520,25 @@ const AdminOrderDetails = () => {
                     {order.shippingCharge === 0 ? 'Free' : `₹${order.shippingCharge}`}
                   </span>
                 </div>
-                <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
+                           <div className="pt-3 border-t border-[#30463B]/50 flex justify-between items-baseline">
                   <span className="text-sm font-semibold text-white">Total</span>
                   <span className="text-lg font-bold text-[#FFE9B0]">
                     ₹{order.totalAmount?.toLocaleString('en-IN')}
                   </span>
+                </div>
+                <div className="pt-3 border-t border-[#30463B]/40 flex justify-between">
+                  <span>Payment Method</span>
+                  <span className="text-white font-medium">
+                    {order.paymentMethod === 'RAZORPAY'
+                      ? 'Razorpay (Online)'
+                      : order.paymentMethod === 'WALLET'
+                      ? 'NUVORA Wallet'
+                      : 'Cash on Delivery (COD)'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Payment Status</span>
+                  <span className="text-[#FFE9B0] font-medium">{order.paymentStatus}</span>
                 </div>
               </div>
             </div>

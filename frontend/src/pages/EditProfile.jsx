@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
+import { isValidIndianPhone } from '../utils/phoneValidator';
+
 
 const EditProfile = () => {
   const { user, setUser } = useAuth();
@@ -127,8 +129,7 @@ const EditProfile = () => {
 
     // Phone validation: optional, but if entered must be 10 digits starting with 6-9
     const trimmedPhone = formData.phone.trim();
-    if (trimmedPhone && !/^[6-9]\d{9}$/.test(trimmedPhone)) {
-      errs.phone = 'Enter a valid 10-digit mobile number (starts with 6-9)';
+if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Enter a valid 10-digit mobile number (starts with 6-9)';
     }
 
     setErrors(errs);
@@ -230,9 +231,9 @@ const EditProfile = () => {
       toast.error('Enter a valid email (at least 3 characters before @)');
       return;
     }
-    if (cleanEmail.toLowerCase().endsWith('@gmail.com') && (localPart.length < 6 || localPart.length > 30)) {
-      setNewEmailError('Gmail address must have 6 to 30 characters before @');
-      toast.error('Gmail address must have 6 to 30 characters before @');
+     if (cleanEmail.toLowerCase().endsWith('@gmail.com') && (localPart.length < 3 || localPart.length > 30)) {
+      setNewEmailError('Gmail address must have 3 to 30 characters before @');
+      toast.error('Gmail address must have 3 to 30 characters before @');
       return;
     }
 

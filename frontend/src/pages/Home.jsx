@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Star, Watch, Heart, Package, LogOut, AlertCircle } from 'lucide-react';import { useSelector, useDispatch } from 'react-redux';
+import { Search, ShoppingBag, User, Star, Watch, Heart, Package, LogOut, AlertCircle, Wallet, Gift } from 'lucide-react';
+import { useSelector, useDispatch } from 'react-redux';
 import toast from 'react-hot-toast';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { fetchWishlist } from '../redux/slices/wishlistSlice'; 
@@ -16,7 +17,8 @@ const Home = () => {
   const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [trendingProducts, setTrendingProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-    const [loadingProducts, setLoadingProducts] = useState(true);
+  const [heroVideoUrl, setHeroVideoUrl] = useState('');
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -85,24 +87,23 @@ const Home = () => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [user]);
 
-  // Fetch live products for trending section & load cart
+  // Fetch live products for trending section
   useEffect(() => {
-    if (user) {
-      dispatch(fetchCart());
-      dispatch(fetchWishlist());
-    }
-
     const loadHomeData = async () => {
+
       try {
-        const prodRes = await api.get('/products?limit=4&sort=newest');
+        const [prodRes, filterRes] = await Promise.all([
+          api.get('/products?limit=4&sort=best_selling'),
+          api.get('/products/filters'),
+        ]);
         if (prodRes.data.success) {
           setTrendingProducts(prodRes.data.products || []);
-                  // Fetch real active categories from MongoDB
-        const filterRes = await api.get('/products/filters');
+        }
         if (filterRes.data.success) {
           setCategories(filterRes.data.categories || []);
+          setHeroVideoUrl(filterRes.data.heroVideoUrl || '');
         }
-        }
+        
       } catch (err) {
         console.error('Failed to load trending products:', err);
       } finally {
@@ -123,8 +124,8 @@ const Home = () => {
     }
   };
 
-    // Select Curated Categories with Priority: Luxury (1st) -> Chronograph (2nd) -> Skeleton (3rd)
-  // If any of these 3 are deleted/missing, fills with the next active category
+// Select categories by priority: Luxury -> Chronograph -> Skeleton.
+// Replace missing categories with the next active category.
   const curatedCategories = (() => {
     const priorityKeywords = ['luxury', 'chronograph', 'skeleton'];
     const result = [];
@@ -161,8 +162,7 @@ const Home = () => {
           NUVORA
         </Link>
 
-        {/* Center Pill Search Bar (Functional) */}
-               {/* Center Pill Search Bar (Clickable Search Icon & Enter) */}
+        {/* Center Search Bar with Click & Enter functionality */}
               <form
           ref={searchRef}
           onSubmit={handleSearchSubmit}
@@ -280,13 +280,29 @@ const Home = () => {
                     <User size={14} />
                     <span>My Profile</span>
                   </Link>
-                  <Link
+                   <Link
                     to="/orders"
                     onClick={() => setShowAccountMenu(false)}
                     className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
                   >
                     <Package size={14} />
                     <span>My Orders</span>
+                  </Link>
+                  <Link
+                    to="/profile?tab=wallet"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
+                  >
+                    <Wallet size={14} />
+                    <span>My Wallet</span>
+                  </Link>
+                  <Link
+                    to="/profile?tab=referrals"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
+                  >
+                    <Gift size={14} />
+                    <span>Referrals</span>
                   </Link>
                             <div className="border-t border-[#30463B]/50 mt-1 pt-1">
                     <button
@@ -320,17 +336,17 @@ const Home = () => {
       {/* ---------------- 2. HERO SECTION (Clear Video, No Excessive Darkness) ---------------- */}
       <section className="relative min-h-[92vh] flex items-center px-6 sm:px-16 pt-24 pb-16 overflow-hidden">
         {/* Video Background */}
-                {/* Video Background - Restored Original Luxury Darkness */}
         <div className="absolute inset-0 z-0 overflow-hidden">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="w-full h-full object-cover object-center brightness-[0.90] contrast-125"
-          >
-            <source src="https://nuvora-aswanth-bucket.s3.ap-southeast-2.amazonaws.com/videos/watch-hero.mp4" type="video/mp4" />
-          </video>
+               {heroVideoUrl && (
+            <video
+              src={heroVideoUrl}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover object-center brightness-[0.90] contrast-125"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/50 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0C0C0C] via-transparent to-black/60" />
         </div>
@@ -561,35 +577,6 @@ const Home = () => {
           )}
         </div>
       </section>
-
-      {/* ---------------- 5. FOOTER---------------- */}
-      <footer className="home-footer">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8 pb-10 border-b border-gray-400/60">
-          <div className="space-y-2 max-w-sm">
-            <h4 className="text-xl font-serif font-bold tracking-[0.2em] text-[#111]">
-              NUVORA
-            </h4>
-         <p className="text-xs text-gray-700 leading-relaxed font-light">
-            Curators of fine horology. Delivering exceptional timepieces for discerning gentlemen.
-        </p>
-          </div>
-
-          <div className="flex flex-wrap gap-8 text-xs font-semibold tracking-wider text-gray-800 uppercase">
-            <Link to="/shop" className="hover:text-black cursor-pointer">
-              SHOP
-            </Link>
-            <Link to="/shop" className="hover:text-black cursor-pointer">
-              CATEGORIES
-            </Link>
-            <span className="hover:text-black cursor-pointer">PRIVACY POLICY</span>
-            <span className="hover:text-black cursor-pointer">CONTACT US</span>
-          </div>
-        </div>
-
-        <div className="max-w-7xl mx-auto pt-6 text-center text-xs text-gray-600">
-          © 2026 NUVORA. All rights reserved.
-        </div>
-          </footer>
 
       {showLogoutModal && (
         <div className="luxury-modal-backdrop">

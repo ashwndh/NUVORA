@@ -14,64 +14,21 @@ import {
   Loader2,
   Ticket,
   X,
+  Wallet,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import api from '../api/axios';
 import { fetchCart } from '../redux/slices/cartSlice';
 import { useAuth } from '../context/AuthContext';
+import { isValidIndianPhone } from '../utils/phoneValidator';
 
-const AVAILABLE_COUPONS = [
-  {
-    code: 'WELCOME10',
-    type: 'percentage',
-    value: 10,
-    minOrder: 0,
-    maxDiscount: 5000,
-    title: '10% OFF on your order',
-    subtitle: 'Up to ₹5,000 instant savings',
-  },
-  {
-    code: 'ELITE15',
-    type: 'percentage',
-    value: 15,
-    minOrder: 25000,
-    maxDiscount: 10000,
-    title: '15% OFF on orders above ₹25,000',
-    subtitle: 'Up to ₹10,000 savings on luxury timepieces',
-  },
-  {
-    code: 'LUXURY20',
-    type: 'percentage',
-    value: 20,
-    minOrder: 50000,
-    maxDiscount: 15000,
-    title: '20% OFF on orders above ₹50,000',
-    subtitle: 'Up to ₹15,000 savings on flagship pieces',
-  },
-  {
-    code: 'NUVORA500',
-    type: 'flat',
-    value: 500,
-    minOrder: 5000,
-    title: 'Flat ₹500 OFF',
-    subtitle: 'Minimum order ₹5,000 (Non-% Flat Discount)',
-  },
-  {
-    code: 'FLAT2000',
-    type: 'flat',
-    value: 2000,
-    minOrder: 15000,
-    title: 'Flat ₹2,000 OFF',
-    subtitle: 'Minimum order ₹15,000 (Non-% Flat Discount)',
-  },
-];
 
 const Checkout = () => {
-   const navigate = useNavigate();
+  const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { items: rawCartItems, loading: cartLoading } = useSelector(
     (state) => state.cart
   );
@@ -95,9 +52,12 @@ const Checkout = () => {
 
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const [addresses, setAddresses] = useState([]);
-  const [selectedAddressId, setSelectedAddressId] = useState('');
+   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(false);
 
   // Add/Edit Address Modal States
   const [showAddressModal, setShowAddressModal] = useState(false);
@@ -116,25 +76,47 @@ const Checkout = () => {
   const [cityOptions, setCityOptions] = useState([]);
 
   // Coupon States
+  const [availableCoupons, setAvailableCoupons] = useState([]);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+
+  const fetchCoupons = async () => {
+    try {
+      const res = await api.get('/coupons');
+      if (res.data.success) setAvailableCoupons(res.data.coupons || []);
+    } catch {
+      // silent
+    }
+  };
+
   // Redirect if not logged in
-  useEffect(() => {
+   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       toast.error('Please sign in to proceed with checkout');
       navigate('/login', { state: { from: '/checkout' } });
       return;
     }
-    dispatch(fetchCart());
-  }, [user, dispatch, navigate]);
+      dispatch(fetchCart());
+    fetchCoupons();
+    api.get('/settings/public').then((res) => {
+      if (res.data?.success && res.data.settings) {
+        setShippingConfig({
+          deliveryCharge: res.data.settings.deliveryCharge ?? 150,
+          freeShippingThreshold: res.data.settings.freeShippingThreshold ?? 2999,
+        });
+      }
+    }).catch(() => {});
+  }, [user, authLoading, dispatch, navigate]);
 
   // Fetch User Addresses
   const fetchAddresses = async () => {
     try {
       setLoadingAddresses(true);
       const res = await api.get('/users/profile');
-      if (res.data.success) {
+          if (res.data.success) {
+        setWalletBalance(res.data.user.walletBalance || 0);
         const list = res.data.user.addresses || [];
         setAddresses(list);
         const def = list.find((a) => a.isDefault) || list[0];
@@ -147,6 +129,8 @@ const Checkout = () => {
     }
   };
 
+    const [shippingConfig, setShippingConfig] = useState({ deliveryCharge: 150, freeShippingThreshold: 2999 });
+    const [showWalletConfirmModal, setShowWalletConfirmModal] = useState(false);
   useEffect(() => {
     if (user) fetchAddresses();
   }, [user]);
@@ -158,8 +142,8 @@ const Checkout = () => {
   }, 0);
 
   const taxAmount = Math.round(subtotal * 0.18);
-  const shippingCharge = subtotal > 2999 ? 0 : 150;
-
+  const shippingCharge =
+    subtotal > shippingConfig.freeShippingThreshold ? 0 : shippingConfig.deliveryCharge;
   const couponDiscount = appliedCoupon
     ? appliedCoupon.type === 'percentage'
       ? Math.min(
@@ -168,28 +152,51 @@ const Checkout = () => {
         )
       : Math.min(appliedCoupon.value, subtotal)
     : 0;
-
   const finalTotal = Math.max(0, subtotal + taxAmount + shippingCharge - couponDiscount);
+  const canUsePartialWallet = walletBalance > 0 && walletBalance < finalTotal;
+  const walletDeduction =
+    canUsePartialWallet && useWallet ? Math.min(walletBalance, finalTotal) : 0;
+  const payableTotal = Math.max(0, finalTotal - walletDeduction);
+  const isCodAllowed = payableTotal <= 60000;
+  const exceedsMaxOrderLimit = finalTotal > 500000;
 
-  const handleApplyCouponCode = (codeToApply) => {
+  useEffect(() => {
+    if (!canUsePartialWallet && useWallet) {
+      setUseWallet(false);
+    }
+  }, [canUsePartialWallet, useWallet]);
+
+  useEffect(() => {
+    if (paymentMethod === 'COD' && !isCodAllowed) {
+      setPaymentMethod('RAZORPAY');
+    }
+    if (paymentMethod === 'WALLET' && walletBalance < finalTotal) {
+      setPaymentMethod('RAZORPAY');
+    }
+  }, [paymentMethod, isCodAllowed, walletBalance, finalTotal]);
+
+
+  const handleApplyCouponCode = async (codeToApply) => {
+    if (appliedCoupon) {
+      toast.error('Only one coupon can be applied per order. Remove the current coupon first.');
+      return;
+    }
     const clean = (codeToApply || '').trim().toUpperCase();
     if (!clean) {
       toast.error('Please enter a coupon code');
       return;
     }
-    const found = AVAILABLE_COUPONS.find((c) => c.code === clean);
-    if (!found) {
-      toast.error('Invalid coupon code');
-      return;
+    try {
+      const res = await api.post('/coupons/apply', { code: clean, subtotal });
+      if (res.data.success) {
+        setAppliedCoupon(res.data.coupon);
+        setCouponInput('');
+        setShowCouponModal(false);
+        toast.success(`Coupon ${res.data.coupon.code} applied!`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to apply coupon');
     }
-    if (subtotal < found.minOrder) {
-      toast.error(`Minimum order of ₹${found.minOrder.toLocaleString('en-IN')} required for ${found.code}`);
-      return;
-    }
-    setAppliedCoupon(found);
-    setCouponInput('');
-    setShowCouponModal(false);
-    toast.success(`Coupon ${found.code} applied!`);
   };
 
   // Address Modal Handlers
@@ -283,8 +290,7 @@ const Checkout = () => {
   const validateAddress = () => {
     const errs = {};
     if (!addressForm.fullName.trim()) errs.fullName = 'Full name is required';
-    if (!/^[6-9]\d{9}$/.test(addressForm.phone.trim())) errs.phone = 'Enter valid 10-digit mobile';
-    if (!addressForm.streetAddress.trim() || addressForm.streetAddress.trim().length < 5)
+if (!isValidIndianPhone(addressForm.phone)) errs.phone = 'Enter a valid Indian 10-digit mobile';    if (!addressForm.streetAddress.trim() || addressForm.streetAddress.trim().length < 5)
       errs.streetAddress = 'Enter complete street address';
     if (!addressForm.city.trim()) errs.city = 'City is required';
     if (!addressForm.state.trim()) errs.state = 'State is required';
@@ -337,9 +343,28 @@ const Checkout = () => {
   };
 
   // Place Order (COD)
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (skipWalletConfirm = false) => {
     if (!selectedAddressId) {
       toast.error('Please select or add a delivery address');
+      return;
+    }
+
+       if (exceedsMaxOrderLimit) {
+      toast.error('Only ₹5,00,000 per order is allowed. Please return to cart and select prioritized products.');
+      return;
+    }
+
+    if (paymentMethod === 'COD' && !isCodAllowed) {
+      toast.error('Cash on Delivery is available only for orders up to ₹60,000');
+      return;
+    }
+
+     if ((paymentMethod === 'WALLET' || paymentMethod === 'COD') && skipWalletConfirm !== true) {
+      if (paymentMethod === 'WALLET' && walletBalance < finalTotal) {
+        toast.error(`Insufficient wallet balance. Available: ₹${walletBalance.toLocaleString('en-IN')}`);
+        return;
+      }
+      setShowWalletConfirmModal(true);
       return;
     }
 
@@ -356,12 +381,107 @@ const Checkout = () => {
         navigate('/cart');
         return;
       }
-      const res = await api.post('/orders', {
+      if (paymentMethod === 'RAZORPAY') {
+        const { data } = await api.post('/payments/create-order', { amount: payableTotal });
+        if (!data.success) throw new Error('Failed to initialize Razorpay');
+
+        const options = {
+          key: data.key,
+          amount: data.order.amount,
+          currency: data.order.currency,
+          name: 'NUVORA',
+          description: 'Haute Horlogerie Acquisition',
+          order_id: data.order.id,
+          prefill: {
+            name: user?.name || '',
+            email: user?.email || '',
+            contact: user?.phone || '',
+          },
+          theme: { color: '#FFE9B0' },
+          handler: async (response) => {
+            try {
+                const verifyRes = await api.post('/payments/verify', {
+                ...response,
+                addressId: selectedAddressId,
+                couponCode: appliedCoupon?.code || '',
+                cartItemIds: targetIds,
+                useWallet: canUsePartialWallet && useWallet,
+              });
+
+              if (verifyRes.data.success) {
+                sessionStorage.removeItem('checkoutItemIds');
+                await dispatch(fetchCart());
+                navigate(`/order-success/${verifyRes.data.order._id}`, {
+                  state: { order: verifyRes.data.order },
+                  replace: true,
+                });
+              }
+            } catch (verifyErr) {
+              navigate('/payment-failed', {
+                state: {
+                  amount: finalTotal,
+                  addressId: selectedAddressId,
+                  couponCode: appliedCoupon?.code || '',
+                  cartItemIds: targetIds,
+                  errorReason: verifyErr.response?.data?.message || 'Payment verification failed',
+                },
+                replace: true,
+              });
+            }
+          },
+                modal: {
+            ondismiss: async () => {
+              const reason = 'Payment popup was closed before completing the transaction.';
+              let failedOrder = null;
+              try {
+                const failRes = await api.post('/payments/failed', {
+                  addressId: selectedAddressId,
+                  couponCode: appliedCoupon?.code || '',
+                  cartItemIds: targetIds,
+                  errorReason: reason,
+                });
+                failedOrder = failRes.data?.order || null;
+                await dispatch(fetchCart());
+              } catch {}
+              navigate('/payment-failed', {
+                state: { errorReason: reason, failedOrder, amount: finalTotal },
+                replace: true,
+              });
+            },
+          },
+        };
+
+        const rzp = new window.Razorpay(options);
+        rzp.on('payment.failed', async (resp) => {
+          const reason = resp.error?.description || 'Online payment failed.';
+          let failedOrder = null;
+          try {
+            const failRes = await api.post('/payments/failed', {
+              addressId: selectedAddressId,
+              couponCode: appliedCoupon?.code || '',
+              cartItemIds: targetIds,
+              errorReason: reason,
+            });
+            failedOrder = failRes.data?.order || null;
+            await dispatch(fetchCart());
+          } catch {}
+          navigate('/payment-failed', {
+            state: { errorReason: reason, failedOrder, amount: finalTotal },
+            replace: true,
+          });
+        });
+        rzp.open();
+        return;
+      }
+
+         const res = await api.post('/orders', {
         addressId: selectedAddressId,
-        paymentMethod: 'COD',
+        paymentMethod,
         couponCode: appliedCoupon?.code || '',
         cartItemIds: targetIds,
+        useWallet: canUsePartialWallet && useWallet,
       });
+
 
       if (res.data.success) {
         sessionStorage.removeItem('checkoutItemIds');
@@ -533,22 +653,150 @@ const Checkout = () => {
                 </h2>
               </div>
 
-              <div className="p-4 rounded-sm border border-[#FFE9B0] bg-[#172A21]/50 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="w-4 h-4 rounded-full bg-[#FFE9B0] text-[#131313] flex items-center justify-center">
-                    <Check size={10} strokeWidth={3} />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Cash on Delivery (COD)</p>
-                    <p className="text-[11px] text-[#D0C5AF]/70">
-                      Pay in cash or UPI upon armored courier delivery
-                    </p>
+                   <div className="space-y-3">
+                          {/* COD */}
+                <div
+                  onClick={() => {
+                    if (isCodAllowed) setPaymentMethod('COD');
+                  }}
+                  className={`p-4 rounded-sm border flex items-center justify-between transition-all ${
+                    !isCodAllowed
+                      ? 'border-[#30463B]/30 bg-[#101613] opacity-60 cursor-not-allowed'
+                      : paymentMethod === 'COD'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50 cursor-pointer'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        paymentMethod === 'COD'
+                          ? 'bg-[#FFE9B0] text-[#131313]'
+                          : 'border border-gray-500'
+                      }`}
+                    >
+                      {paymentMethod === 'COD' && <Check size={10} strokeWidth={3} />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-white">Cash on Delivery (COD)</p>
+                      <p className="text-[11px] text-[#D0C5AF]/70">
+                        {isCodAllowed
+                          ? 'Pay in cash or UPI upon armored courier delivery (up to ₹60,000)'
+                          : 'Available only for orders up to ₹60,000'}
+                      </p>
+                    </div>
                   </div>
+                  {paymentMethod === 'COD' && isCodAllowed && (
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                      Selected
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
-                  Selected
-                </span>
+
+                {/* NUVORA Wallet */}
+                <div
+                  onClick={() => {
+                    if (walletBalance >= finalTotal) setPaymentMethod('WALLET');
+                  }}
+                  className={`p-4 rounded-sm border flex items-center justify-between transition-all ${
+                    walletBalance < finalTotal
+                      ? 'border-[#30463B]/30 bg-[#101613] opacity-60 cursor-not-allowed'
+                      : paymentMethod === 'WALLET'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50 cursor-pointer'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        paymentMethod === 'WALLET'
+                          ? 'bg-[#FFE9B0] text-[#131313]'
+                          : 'border border-gray-500'
+                      }`}
+                    >
+                      {paymentMethod === 'WALLET' && <Check size={10} strokeWidth={3} />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-white flex items-center gap-2">
+                        <Wallet size={14} className="text-[#FFE9B0]" /> NUVORA Wallet
+                      </p>
+                      <p className="text-[11px] text-[#D0C5AF]/70">
+                        Available Balance:{' '}
+                        <strong className="text-[#FFE9B0] font-mono">
+                          ₹{walletBalance.toLocaleString('en-IN')}
+                        </strong>
+                        {walletBalance < finalTotal ? ' (Insufficient balance)' : ''}
+                      </p>
+                    </div>
+                  </div>
+                                              {paymentMethod === 'WALLET' && (
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                      Selected
+                    </span>
+                  )}
+                </div>
+
+                {/* Partial Wallet Balance Checkbox (when wallet > 0 but < finalTotal) */}
+                {canUsePartialWallet && (
+                  <label className="p-3.5 rounded-sm border border-[#FFE9B0]/40 bg-[#141E19] flex items-center justify-between gap-3 cursor-pointer hover:border-[#FFE9B0]/70 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={useWallet}
+                        onChange={(e) => setUseWallet(e.target.checked)}
+                        className="w-4 h-4 accent-[#FFE9B0] cursor-pointer"
+                      />
+                      <div>
+                        <p className="text-xs font-semibold text-[#FFE9B0]">
+                          Use Wallet Balance (₹{walletBalance.toLocaleString('en-IN')})
+                        </p>
+                        <p className="text-[11px] text-[#D0C5AF]/70">
+                          Deduct ₹{walletBalance.toLocaleString('en-IN')} from your order total and pay the remaining ₹{(finalTotal - walletBalance).toLocaleString('en-IN')} via {isCodAllowed ? 'Razorpay or COD' : 'Razorpay'}.
+                        </p>
+                      </div>
+                    </div>
+                    {useWallet && (
+                      <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
+                        - ₹{walletDeduction.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </label>
+                )}
+
+                {/* Razorpay Online Payment */}
+                <div
+                  onClick={() => setPaymentMethod('RAZORPAY')}
+                  className={`p-4 rounded-sm border flex items-center justify-between cursor-pointer transition-all ${
+                    paymentMethod === 'RAZORPAY'
+                      ? 'border-[#FFE9B0] bg-[#172A21]/50'
+                      : 'border-[#30463B]/50 bg-[#121212] hover:border-[#FFE9B0]/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                        paymentMethod === 'RAZORPAY'
+                          ? 'bg-[#FFE9B0] text-[#131313]'
+                          : 'border border-gray-500'
+                      }`}
+                    >
+                      {paymentMethod === 'RAZORPAY' && <Check size={10} strokeWidth={3} />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-white">Razorpay (UPI / Card / NetBanking)</p>
+                      <p className="text-[11px] text-[#D0C5AF]/70">
+                        Instant &amp; secure online payment via Razorpay
+                      </p>
+                    </div>
+                  </div>
+                  {paymentMethod === 'RAZORPAY' && (
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                      Selected
+                    </span>
+                  )}
+                </div>
               </div>
+
             </div>
           </div>
 
@@ -668,18 +916,44 @@ const Checkout = () => {
                 )}
               </div>
 
+                               {walletDeduction > 0 && (
+                <div className="pt-3 border-t border-[#30463B]/40 flex justify-between items-center text-xs">
+                  <span className="text-emerald-300">Wallet Balance Applied</span>
+                  <span className="font-mono font-semibold text-emerald-400">
+                    - ₹{walletDeduction.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+
               <div className="pt-4 border-t border-[#30463B]/60 flex justify-between items-baseline">
                 <span className="text-sm font-medium uppercase tracking-wider text-white">
-                  Final Total
+                  {walletDeduction > 0 ? 'Payable Total' : 'Final Total'}
                 </span>
                 <span className="text-2xl font-bold text-[#FFE9B0]">
-                  ₹{finalTotal.toLocaleString('en-IN')}
+                  ₹{payableTotal.toLocaleString('en-IN')}
                 </span>
               </div>
 
+
+              {exceedsMaxOrderLimit && (
+                <div className="p-3 rounded-sm bg-amber-950/50 border border-amber-500/40 text-amber-200 text-[11px] leading-relaxed">
+                  Only ₹5,00,000 per order is allowed. Please return to{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigate('/cart')}
+                    className="underline text-[#FFE9B0] font-semibold cursor-pointer"
+                  >
+                    Cart
+                  </button>{' '}
+                  to select prioritized products within ₹5,00,000.
+                </div>
+              )}
+
               <button
                 type="button"
-                disabled={placingOrder || items.length === 0}                onClick={handlePlaceOrder}
+                disabled={placingOrder || items.length === 0 || exceedsMaxOrderLimit}
+                onClick={handlePlaceOrder}
+
                 className="w-full py-4 rounded-sm text-xs font-semibold uppercase tracking-[0.15em] luxury-btn-primary flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {placingOrder ? (
@@ -690,8 +964,15 @@ const Checkout = () => {
                 ) : (
                   <>
                     <Lock size={14} />
-                    <span>Place Order (Cash on Delivery)</span>
-                  </>
+                        <span>
+                         {paymentMethod === 'RAZORPAY'
+                        ? `Pay ₹${payableTotal.toLocaleString('en-IN')} Online (Razorpay)`
+                        : paymentMethod === 'WALLET'
+                        ? 'Pay & Place Order (NUVORA Wallet)'
+                        : 'Place Order (Cash on Delivery)'}
+                    </span>
+           
+                          </>
                 )}
               </button>
 
@@ -849,7 +1130,7 @@ const Checkout = () => {
         </div>
       )}
 
-      {/* APPLY COUPON MODAL (Figma Design: % & Non-% Flat Discounts) */}
+      {/* APPLY COUPON MODAL */}
       {showCouponModal && (
         <div className="luxury-modal-backdrop">
           <div className="luxury-modal-box max-w-md w-full space-y-5">
@@ -898,52 +1179,142 @@ const Checkout = () => {
                 Available Offers
               </p>
 
-              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                {AVAILABLE_COUPONS.map((coupon) => {
-                  const eligible = subtotal >= coupon.minOrder;
-                  return (
-                    <div
-                      key={coupon.code}
-                      className={`p-3.5 rounded-sm border flex items-center justify-between gap-3 transition-colors ${
-                        eligible
-                          ? 'bg-[#121C18] border-[#30463B]/70 hover:border-[#FFE9B0]/40'
-                          : 'bg-[#101613] border-[#30463B]/30 opacity-60'
-                      }`}
-                    >
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#FFE9B0] tracking-wider">
-                            {coupon.code}
-                          </span>
-                          <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#FFE9B0]/10 text-[#FFE9B0] border border-[#FFE9B0]/30">
-                            {coupon.type === 'percentage' ? '% Discount' : 'Flat ₹ Off'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-white font-medium">{coupon.title}</p>
-                        <p className="text-[10px] text-[#D0C5AF]/60">{coupon.subtitle}</p>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={!eligible}
-                        onClick={() => handleApplyCouponCode(coupon.code)}
-                        className={`px-3 py-1.5 rounded-sm text-[10px] font-semibold uppercase tracking-wider border transition-colors shrink-0 ${
+                          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {availableCoupons.length === 0 ? (
+                  <p className="text-xs text-[#D0C5AF]/50 text-center py-6">
+                    No active coupons available right now.
+                  </p>
+                ) : (
+                  availableCoupons.map((coupon) => {
+                    const eligible = subtotal >= (coupon.minOrder || 0);
+                    return (
+                      <div
+                        key={coupon._id || coupon.code}
+                        className={`p-3.5 rounded-sm border flex items-center justify-between gap-3 transition-colors ${
                           eligible
-                            ? 'border-[#FFE9B0]/50 text-[#FFE9B0] hover:bg-[#FFE9B0] hover:text-[#0B1713] cursor-pointer'
-                            : 'border-gray-700 text-gray-500 cursor-not-allowed'
+                            ? 'bg-[#121C18] border-[#30463B]/70 hover:border-[#FFE9B0]/40'
+                            : 'bg-[#101613] border-[#30463B]/30 opacity-60'
                         }`}
                       >
-                        Apply
-                      </button>
-                    </div>
-                  );
-                })}
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#FFE9B0] tracking-wider">
+                              {coupon.code}
+                            </span>
+                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#FFE9B0]/10 text-[#FFE9B0] border border-[#FFE9B0]/30">
+                              {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `₹${coupon.value} OFF`}
+                            </span>
+                          </div>
+                          <p className="text-xs text-white font-medium">
+                            {coupon.description ||
+                              (coupon.type === 'percentage'
+                                ? `${coupon.value}% OFF${coupon.maxDiscount ? ` up to ₹${coupon.maxDiscount.toLocaleString('en-IN')}` : ''}`
+                                : `Flat ₹${coupon.value.toLocaleString('en-IN')} OFF`)}
+                          </p>
+                          <p className="text-[10px] text-[#D0C5AF]/60">
+                            Min order: ₹{(coupon.minOrder || 0).toLocaleString('en-IN')} • Expires{' '}
+                            {new Date(coupon.expiryDate).toLocaleDateString('en-IN')}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!eligible}
+                          onClick={() => handleApplyCouponCode(coupon.code)}
+                          className={`px-3 py-1.5 rounded-sm text-[10px] font-semibold uppercase tracking-wider border transition-colors shrink-0 ${
+                            eligible
+                              ? 'border-[#FFE9B0]/50 text-[#FFE9B0] hover:bg-[#FFE9B0] hover:text-[#0B1713] cursor-pointer'
+                              : 'border-gray-700 text-gray-500 cursor-not-allowed'
+                          }`}
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 
             <p className="text-[10px] text-center text-[#D0C5AF]/50 pt-2 border-t border-[#30463B]/40">
               Only one coupon can be applied per order
             </p>
+                   </div>
+        </div>
+      )}
+
+        {/* Order Confirmation Modal (Wallet & COD) */}
+      {showWalletConfirmModal && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-md space-y-5">
+            <div className="text-center space-y-1.5">
+              <h3 className="luxury-modal-title !mb-1">
+                {paymentMethod === 'WALLET' ? 'CONFIRM WALLET PAYMENT' : 'CONFIRM COD ORDER'}
+              </h3>
+              <p className="text-xs text-[#D0C5AF]/75">
+                {paymentMethod === 'WALLET'
+                  ? 'Please confirm deducting the order amount from your NUVORA Wallet.'
+                  : 'Please confirm placing your Cash on Delivery order.'}
+              </p>
+            </div>
+
+            <div className="p-4 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-2.5 text-xs">
+              {paymentMethod === 'WALLET' ? (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-[#D0C5AF]/70">Available Wallet Balance</span>
+                    <span className="font-mono text-white">₹{walletBalance.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#D0C5AF]/70">Order Total</span>
+                    <span className="font-mono font-bold text-[#FFE9B0]">- ₹{finalTotal.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="pt-2 border-t border-[#30463B]/50 flex justify-between font-semibold">
+                    <span className="text-[#D0C5AF]">Remaining Balance</span>
+                    <span className="font-mono text-emerald-400">
+                      ₹{Math.max(0, walletBalance - finalTotal).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-[#D0C5AF]/70">Payment Method</span>
+                    <span className="text-white font-medium">Cash on Delivery (COD)</span>
+                  </div>
+                                  {walletDeduction > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-[#D0C5AF]/70">Wallet Deducted</span>
+                      <span className="font-mono text-emerald-400">- ₹{walletDeduction.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                  <div className="pt-2 border-t border-[#30463B]/50 flex justify-between font-semibold">
+                    <span className="text-[#D0C5AF]">Payable on Delivery</span>
+                    <span className="font-mono text-[#FFE9B0]">₹{payableTotal.toLocaleString('en-IN')}</span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowWalletConfirmModal(false)}
+                className="luxury-btn-outline !py-2 !px-4 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWalletConfirmModal(false);
+                  handlePlaceOrder(true);
+                }}
+                className="luxury-btn-gold !py-2 !px-5 text-xs font-semibold"
+              >
+                {paymentMethod === 'WALLET' ? 'Confirm & Pay' : 'Confirm Order'}
+              </button>
+            </div>
           </div>
         </div>
       )}

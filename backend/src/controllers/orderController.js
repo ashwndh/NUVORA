@@ -15,13 +15,15 @@ import {
 // 1. Place Order (COD)
 export const placeOrder = async (req, res, next) => {
   try {
-         const { addressId, paymentMethod, couponCode, cartItemIds } = req.body;
+        const { addressId, paymentMethod, couponCode, cartItemIds, useWallet } = req.body;
     const order = await placeOrderService(
       req.user._id,
       addressId,
       paymentMethod || 'COD',
       couponCode || '',
-      cartItemIds || null
+      cartItemIds || null,
+      null,
+      Boolean(useWallet)
     );
     res.status(201).json({
       success: true,

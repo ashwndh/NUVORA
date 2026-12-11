@@ -14,6 +14,7 @@ import {
 } from "../controllers/userController.js"
 import {protect} from "../middlewares/authMiddleware.js"
 import { upload } from '../middlewares/uploadMiddleware.js';
+import { getUserReferrals } from '../controllers/referralController.js';
 
 const router=express.Router();
 
@@ -25,7 +26,7 @@ router.route('/profile')
 .get(getUserProfile)
 .put(updateUserProfile);
 
-// Upload profile image to Cloudinary
+// Upload profile image to AWS S3
 router.post('/upload-image', upload.single('image'), uploadProfileImage);
 
 //change password
@@ -42,5 +43,8 @@ router.post('/address',addAddress);
 router.route('/address/:addressId')
 .put(updateAddress)
 .delete(deleteAddress);
+
+// referrals tracking & history
+router.get('/referrals', getUserReferrals);
 
 export default router;

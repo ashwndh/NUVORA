@@ -134,8 +134,8 @@ body {
   @apply bg-[#121212] border border-gray-800/80 rounded-sm overflow-hidden flex flex-col hover:border-[#D4AF37]/50 transition-all duration-300;
 }
 
-  .home-footer {
-    @apply bg-[#BDBDBD] text-[#1A1A1A] pt-14 pb-10 px-6 sm:px-16 mt-16;
+    .home-footer {
+    @apply bg-[#BDBDBD] text-[#1A1A1A] pt-14 pb-10 px-6 sm:px-16;
   }
 
   /* Admin Table Classes */

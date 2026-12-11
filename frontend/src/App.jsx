@@ -1,6 +1,6 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -23,6 +23,7 @@ import Wishlist from './pages/Wishlist';
 import NotFound from './pages/NotFound';
 import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
+import PaymentFailure from './pages/PaymentFailure';
 import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import AdminOrders from './pages/admin/AdminOrders';
@@ -30,8 +31,25 @@ import AdminOrderDetails from './pages/admin/AdminOrderDetails';
 import AdminReturns from './pages/admin/AdminReturns';
 import AdminReturnDetails from './pages/admin/AdminReturnDetails';
 import AdminReviews from './pages/admin/AdminReviews';
+import AdminCoupons from './pages/admin/AdminCoupons';
+import AdminSales from './pages/admin/AdminSales';
 import ReturnRequest from './pages/ReturnRequest';
 import WriteReview from './pages/WriteReview';
+import AdminReferrals from './pages/admin/AdminReferrals';
+import AdminSettings from './pages/admin/AdminSettings';
+import AdminReferralSettings from './pages/admin/AdminReferralSettings';
+import Footer from './components/Footer';
+import { Services, Terms, PrivacyPolicy, ContactUs } from './pages/InfoPages';
+
+
+const AdminUserSideBlocker = () => {
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  if (!loading && user?.role === 'admin' && !pathname.startsWith('/admin')) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  return null;
+};
 
 function App() {
   return (
@@ -73,13 +91,14 @@ function App() {
           }}
         />
 
-        <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+                <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
+          <AdminUserSideBlocker />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/shop" element={<Shop />} />
             <Route path="/product/:id" element={<ProductDetails />} />
             <Route path="/cart" element={<Cart />} />
-                <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-otp" element={<VerifyOtp />} />
@@ -88,11 +107,15 @@ function App() {
             <Route path="/profile/edit" element={<EditProfile />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/order-success/:id" element={<OrderSuccess />} />
+            <Route path="/payment-failed" element={<PaymentFailure />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/orders/:id" element={<OrderDetails />} />
             <Route path="/orders/:id/return" element={<ReturnRequest />} />
             <Route path="/review/:productId" element={<WriteReview />} />
-            
+            <Route path="/services" element={<Services />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/contact" element={<ContactUs />} />            
 
             {/* Admin Routes */}
             <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
@@ -107,8 +130,14 @@ function App() {
             <Route path="/admin/returns" element={<AdminRoute><AdminReturns /></AdminRoute>} />
             <Route path="/admin/returns/:id" element={<AdminRoute><AdminReturnDetails /></AdminRoute>} />
             <Route path="/admin/reviews" element={<AdminRoute><AdminReviews /></AdminRoute>} />
+            <Route path="/admin/coupons" element={<AdminRoute><AdminCoupons /></AdminRoute>} />
+            <Route path="/admin/sales" element={<AdminRoute><AdminSales /></AdminRoute>} />
+            <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
+            <Route path="/admin/referrals/settings" element={<AdminRoute><AdminReferralSettings /></AdminRoute>} />
+            <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <Footer />
         </div>
       </Router>
     </AuthProvider>

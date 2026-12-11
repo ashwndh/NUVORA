@@ -3,13 +3,21 @@ import Product from "../models/productModel.js";
 
 //1.create new category
 
-export const createCategoryService = async ({name,description})=>{
+export const createCategoryService = async ({name,description,offerPercentage=0})=>{
     const cleanName=name?.trim();
     if(!cleanName){
         throw new Error('Category name is required');    
     }
 
-    // Case-insensitive duplicate check (e.g. 'Watches' and 'watches' should not duplicate)
+    const offerPct =
+      offerPercentage === '' || offerPercentage === undefined || offerPercentage === null
+        ? 0
+        : Number(offerPercentage);
+    if (isNaN(offerPct) || offerPct < 0 || offerPct > 90) {
+        throw new Error('Offer percentage must be between 0 and 90');
+    }
+
+    // Case-insensitive duplicate check
     const existingCategory=await Category.findOne({
         name:{$regex:new RegExp(`^${cleanName}$`, 'i')},
 
@@ -22,6 +30,7 @@ export const createCategoryService = async ({name,description})=>{
     const category=await Category.create({
         name:cleanName,
         description:description?.trim() || '',
+        offerPercentage: offerPct,
         isDeleted:false,
     })
 
@@ -95,7 +104,7 @@ export const getCategoryByIdService=async (categoryId)=>{
 
 
 //4.update category 
-export const updateCategoryService=async(categoryId,{name,description})=>{
+export const updateCategoryService=async(categoryId,{name,description,offerPercentage})=>{
     const category=await Category.findById(categoryId);
     if(!category){
         throw new Error('category not found');
@@ -118,6 +127,17 @@ export const updateCategoryService=async(categoryId,{name,description})=>{
 
     if(description!==undefined){
         category.description=description?.trim() || '';
+    }
+
+    if(offerPercentage !== undefined){
+        const offerPct =
+          offerPercentage === '' || offerPercentage === null
+            ? 0
+            : Number(offerPercentage);
+        if (isNaN(offerPct) || offerPct < 0 || offerPct > 90) {
+            throw new Error('Offer percentage must be between 0 and 90');
+        }
+        category.offerPercentage = offerPct;
     }
 
     await category.save();

@@ -2,9 +2,9 @@ import Product from '../models/productModel.js';
 import Category from '../models/categoryModel.js';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import s3Client from '../config/s3.js';
+import { getSignedS3Urls, signProductImages, stripS3Query } from '../utils/s3Helper.js';
 
-//1. Upload Multiple Product Images to AWS S3 & Loops through cropped image files and returns array of public S3 URLs
- 
+// Upload cropped images to S3 and return their URLs. 
 export const uploadProductImagesService = async (files) => {
   if (!files || files.length === 0) {
     throw new Error('Please select images to upload');
@@ -26,12 +26,11 @@ export const uploadProductImagesService = async (files) => {
     return `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileName}`;
   });
 
-  const imageUrls = await Promise.all(uploadPromises);
-  return imageUrls;
+  const rawUrls = await Promise.all(uploadPromises);
+  return getSignedS3Urls(rawUrls);
 };
 
-//2. Create Product & Validates minimum 3 images, valid prices, stock, and category
- 
+// Create product and validate images, prices, stock & category. 
 export const createProductService = async ({
   name,
   description,
@@ -39,6 +38,7 @@ export const createProductService = async ({
   category,
   regularPrice,
   salePrice,
+  offerPercentage = 0,
   stock,
   images,
   variants = [],
@@ -86,6 +86,14 @@ export const createProductService = async ({
     }
   }
 
+  const offerPct =
+    offerPercentage === '' || offerPercentage === undefined || offerPercentage === null
+      ? 0
+      : Number(offerPercentage);
+  if (isNaN(offerPct) || offerPct < 0 || offerPct > 90) {
+    throw new Error('Offer percentage must be between 0 and 90');
+  }
+
   // Validate stock
   const stockQty = Number(stock);
   if (isNaN(stockQty) || stockQty < 0) {
@@ -99,17 +107,22 @@ export const createProductService = async ({
     category,
     regularPrice: regPrice,
     salePrice: slPrice,
-    stock: stockQty,
-    variants: Array.isArray(variants) ? variants : [],
-    images,
+    offerPercentage: offerPct,
+       stock: stockQty,
+    variants: Array.isArray(variants)
+      ? variants.map((v) => ({
+          ...v,
+          images: Array.isArray(v.images) ? v.images.map(stripS3Query) : [],
+        }))
+      : [],
+    images: images.map(stripS3Query),
     isDeleted: false,
   });
 
-  return product;
+  return signProductImages(product);
 };
 
- //3. Get All Products for Admin (Search, Filter, Pagination, Descending Sort)
-
+// Fetch admin products with search, filters & pagination.
 export const getProductsAdminService = async ({
   page = 1,
   limit = 8,
@@ -136,7 +149,7 @@ export const getProductsAdminService = async ({
   // Descending sort (createdAt: -1 -> newest first)
   const [products, totalProducts] = await Promise.all([
     Product.find(query)
-      .populate('category', 'name isDeleted')
+      .populate('category', 'name isDeleted offerPercentage')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNumber),
@@ -144,9 +157,10 @@ export const getProductsAdminService = async ({
   ]);
 
   const totalPages = Math.ceil(totalProducts / limitNumber) || 1;
+  const signedProducts = await Promise.all(products.map(signProductImages));
 
   return {
-    products,
+    products: signedProducts,
     totalProducts,
     totalPages,
     currentPage: pageNumber,
@@ -154,11 +168,11 @@ export const getProductsAdminService = async ({
   };
 };
 
- //4. Get Single Product by ID
+// 4. Get Single Product by ID
 export const getProductByIdService = async (productId) => {
-  const product = await Product.findById(productId).populate('category', 'name isDeleted');
+  const product = await Product.findById(productId).populate('category', 'name isDeleted offerPercentage');
   if (!product) throw new Error('Product not found');
-  return product;
+  return signProductImages(product);
 };
 
  // 5. Update Product (Edit)
@@ -200,8 +214,19 @@ export const updateProductService = async (productId, updateData) => {
       if (slPrice >= product.regularPrice) {
         throw new Error('Sale price must be less than regular price');
       }
-      product.salePrice = slPrice;
+            product.salePrice = slPrice;
     }
+  }
+
+  if (updateData.offerPercentage !== undefined) {
+    const offerPct =
+      updateData.offerPercentage === '' || updateData.offerPercentage === null
+        ? 0
+        : Number(updateData.offerPercentage);
+    if (isNaN(offerPct) || offerPct < 0 || offerPct > 90) {
+      throw new Error('Offer percentage must be between 0 and 90');
+    }
+    product.offerPercentage = offerPct;
   }
 
   if (updateData.stock !== undefined) {
@@ -216,7 +241,12 @@ export const updateProductService = async (productId, updateData) => {
         throw new Error(`Each color edition must have at least 3 images ("${invalidVariant.color}" has ${invalidVariant.images?.length || 0})`);
       }
     }
-    product.variants = Array.isArray(updateData.variants) ? updateData.variants : [];
+      product.variants = Array.isArray(updateData.variants)
+      ? updateData.variants.map((v) => ({
+          ...v,
+          images: Array.isArray(v.images) ? v.images.map(stripS3Query) : [],
+        }))
+      : [];
     product.markModified('variants'); // Tells Mongoose to save updated variant numbers
   }
 
@@ -224,11 +254,11 @@ export const updateProductService = async (productId, updateData) => {
     if (!Array.isArray(updateData.images) || updateData.images.length < 3) {
       throw new Error('Product must have at least 3 images');
     }
-    product.images = updateData.images;
+    product.images = updateData.images.map(stripS3Query);
   }
 
   await product.save();
-  return product;
+  return signProductImages(product);
 };
 
  // 6. Soft Delete / Toggle Product Status (List - Unlist)

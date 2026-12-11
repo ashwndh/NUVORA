@@ -14,16 +14,16 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const dispatch = useDispatch();
-const { totalItems } = useSelector((state) => state.cart);
- const { items: wishlistItems } = useSelector((state) => state.wishlist);
-   const wishlistCount = wishlistItems?.length || 0;
-   
-useEffect(() => {
-  if (user) {
-    dispatch(fetchCart());
-     dispatch(fetchWishlist());
-  }
-}, [dispatch, user]);
+  const { totalItems, initialized: cartInitialized } = useSelector((state) => state.cart);
+  const { items: wishlistItems, initialized: wishlistInitialized } = useSelector((state) => state.wishlist);
+  const wishlistCount = wishlistItems?.length || 0;
+
+  useEffect(() => {
+    if (user) {
+      if (!cartInitialized) dispatch(fetchCart());
+      if (!wishlistInitialized) dispatch(fetchWishlist());
+    }
+  }, [dispatch, user, cartInitialized, wishlistInitialized]);
 
   const handleLogout = async () => {
     await logout();
@@ -35,18 +35,19 @@ useEffect(() => {
   return (<>
     <header className="border-b border-[#30463B]/60 bg-[#161616]/90 backdrop-blur-md sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-        {/* Brand Logo */}
-        <Link to="/" className="flex flex-col items-start">
-          <span className="text-2xl font-heading font-bold text-[#E5E2E1] tracking-[0.25em]">
+            {/* Brand Logo */}
+        <Link to="/" className="flex flex-col items-start shrink-0">
+          <span className="text-lg sm:text-2xl font-heading font-bold text-[#E5E2E1] tracking-[0.2em] sm:tracking-[0.25em]">
             NUVORA
           </span>
-          <span className="text-[9px] uppercase tracking-[0.3em] text-[#D0C5AF]/70">
+          <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.22em] sm:tracking-[0.3em] text-[#D0C5AF]/70">
             HAUTE HORLOGERIE
           </span>
         </Link>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-1.5 sm:gap-6">
+
                     {/* Wishlist Link with Live Counter Badge */}
           <Link
             to="/wishlist"
@@ -75,11 +76,11 @@ useEffect(() => {
           </Link>
 
 
-          {user ? (
-            <div className="flex items-center gap-4">
+                {user ? (
+            <div className="flex items-center gap-2 sm:gap-4">
                          <Link
              to="/orders"
-             className="luxury-btn-outline !py-2 !px-3 gap-2"
+             className="luxury-btn-outline !py-2 !px-2.5 sm:!px-3 gap-2"
              title="Track My Orders"
            >
              <Package size={15} className="text-[#FFE9B0]" />
@@ -87,11 +88,13 @@ useEffect(() => {
            </Link>
               <Link
                 to="/profile"
-              className="luxury-btn-outline !py-2 !px-3.5 gap-2.5"
+              className="luxury-btn-outline !py-2 !px-2.5 sm:!px-3.5 gap-2"
+              title={user.name}
             >
                 <User size={15} className="text-[#FFE9B0]" />
-                <span className="font-medium">{user.name}</span>
+                <span className="hidden sm:inline font-medium max-w-[140px] truncate">{user.name}</span>
               </Link>
+
              <button
             onClick={() => setShowLogoutModal(true)}
             title="Sign Out"
@@ -101,20 +104,17 @@ useEffect(() => {
             </button>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3">
               <Link
                 to="/login"
-                className="text-xs uppercase tracking-wider text-[#D0C5AF] hover:text-[#FFE9B0] px-4 py-2"
+                className="text-[11px] sm:text-xs uppercase tracking-wider text-[#D0C5AF] hover:text-[#FFE9B0] px-2.5 sm:px-4 py-2 whitespace-nowrap"
               >
                 Sign In
               </Link>
               <Link
                 to="/register"
-className="luxury-btn-gold !py-2 !px-4"
-
-  
-
-                >
+                className="luxury-btn-gold !py-2 !px-3 sm:!px-4 text-[11px] sm:text-xs whitespace-nowrap"
+              >
                 Create Account
               </Link>
             </div>

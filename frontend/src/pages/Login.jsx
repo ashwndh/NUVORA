@@ -16,7 +16,7 @@ const Login = () => {
   const { user,login } = useAuth();
   const navigate = useNavigate();
 
-    // If already logged in, never allow visiting the login page (redirect immediately)
+    // Redirect logged-in users away from the Login page.
   useEffect(() => {
     if (user) {
       if (user.role === 'admin') {
@@ -40,15 +40,15 @@ const Login = () => {
       newErrors.email = 'Email cannot exceed 64 characters';
       } else if (!/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedEmail) || trimmedEmail.split('@')[0].length < 3) {
       newErrors.email = 'Enter a valid email (at least 3 characters before @)';
-    } else if (trimmedEmail.toLowerCase().endsWith('@gmail.com') && (trimmedEmail.split('@')[0].length < 6 || trimmedEmail.split('@')[0].length > 30)) {
-      newErrors.email = 'Gmail address must have 6 to 30 characters before @';
+       } else if (trimmedEmail.toLowerCase().endsWith('@gmail.com') && (trimmedEmail.split('@')[0].length < 3 || trimmedEmail.split('@')[0].length > 30)) {
+      newErrors.email = 'Gmail address must have 3 to 30 characters before @';
     }
 
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (/\s/.test(formData.password)) {
-      newErrors.password = 'Password cannot contain spaces';
-    } else if (formData.password.length < 6) {
+    } else if (formData.password !== formData.password.trim()) {
+      newErrors.password = 'Password cannot start or end with spaces';
+    } else if (formData.password.replace(/\s/g, '').length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     } else if (formData.password.length > 32) {
       newErrors.password = 'Password cannot exceed 32 characters';

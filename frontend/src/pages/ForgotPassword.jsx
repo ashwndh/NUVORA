@@ -109,16 +109,15 @@ const ForgotPassword = () => {
       return;
     }
 
-    if (/\s/.test(newPassword)) {
-      toast.error('Password cannot contain spaces');
+    if (newPassword !== newPassword.trim()) {
+      toast.error('Password cannot start or end with spaces');
       return;
     }
 
-    if (newPassword.length < 6 || newPassword.length > 32) {
-      toast.error('Password must be between 6 and 32 characters');
+    if (newPassword.replace(/\s/g, '').length < 6 || newPassword.length > 32) {
+      toast.error('Password must have at least 6 non-space characters and max 32 characters');
       return;
     }
-
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>_\-]).{6,}$/;
     if (!passwordRegex.test(newPassword)) {
       toast.error('Password must contain uppercase, lowercase, number, and a special character');

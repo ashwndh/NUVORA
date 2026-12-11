@@ -362,8 +362,10 @@ const AdminReturns = () => {
                           {ret.returnReason || 'No reason provided'}
                         </p>
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-white whitespace-nowrap">
-                        ₹{ret.totalAmount?.toLocaleString('en-IN')}
+                                           <td className="py-3.5 px-4 font-semibold text-white whitespace-nowrap">
+                        ₹{(ret.orderStatus === 'Refunded' && ret.totalAmount === 0 && ret.refundedAmount > 0
+                          ? ret.refundedAmount
+                          : ret.totalAmount)?.toLocaleString('en-IN')}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <select
