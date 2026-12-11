@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate ,useSearchParams} from 'react-router-dom';
-import { Mail, Phone, MapPin, Plus, Edit2, Trash2, Key, Check, ArrowLeft, User, Package, LogOut, ChevronRight, Wallet, Copy, Gift } from 'lucide-react';
+import { Mail, Phone, MapPin, Plus, Edit2, Trash2, Key, Check, ArrowLeft, User, Package, LogOut, ChevronRight, Wallet, Copy, Gift, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +24,14 @@ const Profile = () => {
   const [loading, setLoading] = useState(!user);
   const [referralData, setReferralData] = useState(null);
   const [loadingReferrals, setLoadingReferrals] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
+  const handleLogout = async () => {
+    await logout();
+    setShowLogoutModal(false);
+    toast.success('Signed out successfully');
+    navigate('/login', { replace: true });
+  };
   useEffect(() => {
     if (activeTab !== 'referrals' || !user) return;
     const fetchReferrals = async () => {
@@ -545,13 +552,9 @@ const Profile = () => {
               </button>
 
               <div className="pt-2 mt-2 border-t border-[#30463B]/40">
-                <button
+                   <button
                   type="button"
-                  onClick={async () => {
-                    await logout();
-                    toast.success('Signed out successfully');
-                    navigate('/login', { replace: true });
-                  }}
+                  onClick={() => setShowLogoutModal(true)}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-sm text-xs uppercase tracking-wider text-red-400/80 hover:bg-red-950/30 hover:text-red-300 transition-colors cursor-pointer"
                 >
                   <LogOut size={15} /> Logout
@@ -1218,6 +1221,36 @@ const Profile = () => {
                 </button>
               </div>
             </form>
+          </div>
+             </div>
+      )}
+
+      {showLogoutModal && (
+        <div className="luxury-modal-backdrop">
+          <div className="luxury-modal-box max-w-sm text-center">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 mx-auto mb-4">
+              <AlertCircle size={24} />
+            </div>
+            <h3 className="luxury-modal-title !mb-2">CONFIRM LOGOUT</h3>
+            <p className="text-xs text-[#D0C5AF]/80 mb-6">
+              Are you sure you want to sign out of your NUVORA account?
+            </p>
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowLogoutModal(false)}
+                className="luxury-btn-outline !py-2 !px-4"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="bg-red-500/80 hover:bg-red-600 text-white px-5 py-2 rounded-sm text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Sign Out
+              </button>
+            </div>
           </div>
         </div>
       )}
