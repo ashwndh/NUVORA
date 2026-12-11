@@ -25,6 +25,7 @@ const ReviewsSection = ({ productId, onStatsLoaded }) => {
   const [selectedStar, setSelectedStar] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [page, setPage] = useState(1);
+  const [previewImage, setPreviewImage] = useState(null);
   const PER_PAGE = 5;
 
   useEffect(() => {
@@ -201,10 +202,16 @@ const ReviewsSection = ({ productId, onStatsLoaded }) => {
                   <p className="text-xs text-[#D0C5AF]/75 leading-relaxed">{r.comment}</p>
                 )}
                 {/* Images */}
-                {r.images?.length > 0 && (
+                             {r.images?.length > 0 && (
                   <div className="flex gap-2 flex-wrap">
                     {r.images.map((img, i) => (
-                      <img key={i} src={img} alt="review" className="w-16 h-16 rounded-sm object-cover border border-[#30463B]/40" />
+                      <img
+                        key={i}
+                        src={img}
+                        alt="review"
+                        onClick={() => setPreviewImage(img)}
+                        className="w-16 h-16 rounded-sm object-cover border border-[#30463B]/40 cursor-zoom-in hover:border-[#FFE9B0]/70 transition-colors"
+                      />
                     ))}
                   </div>
                 )}
@@ -259,7 +266,29 @@ const ReviewsSection = ({ productId, onStatsLoaded }) => {
               </div>
             )}
 
-          </div>
+               </div>
+        </div>
+      )}
+
+      {previewImage && (
+        <div
+          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 sm:p-8 backdrop-blur-md cursor-zoom-out"
+          onClick={() => setPreviewImage(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setPreviewImage(null)}
+            className="absolute top-6 right-6 text-gray-400 hover:text-[#FFE9B0] p-2 bg-[#161616] border border-[#30463B] rounded-full transition-colors z-50 text-sm font-bold w-9 h-9 flex items-center justify-center"
+            title="Close Preview"
+          >
+            ✕
+          </button>
+          <img
+            src={previewImage}
+            alt="Review preview"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85vh] object-contain rounded shadow-2xl cursor-default"
+          />
         </div>
       )}
     </div>
