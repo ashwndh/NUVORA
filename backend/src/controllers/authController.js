@@ -1,4 +1,5 @@
 import { generateToken } from '../utils/generateToken.js';
+import { getSignedS3Url } from '../utils/s3Helper.js';
 import {
   sendSignupOtpService,
   verifySignupOtpService,
