@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Share2,
   CheckCircle2,
@@ -8,10 +8,10 @@ import {
   Settings,
   Download,
   Search,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
-import AdminLayout from './AdminLayout';
-import api from '../../api/axios';
+} from "lucide-react";
+import toast from "react-hot-toast";
+import AdminLayout from "./AdminLayout";
+import api from "../../api/axios";
 
 const AdminReferrals = () => {
   const navigate = useNavigate();
@@ -26,12 +26,21 @@ const AdminReferrals = () => {
     rewardPerReferral: 500,
   });
   const [referrals, setReferrals] = useState([]);
-  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    totalPages: 1,
+  });
 
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
-  const [dateFilter, setDateFilter] = useState('all');
-  const [applied, setApplied] = useState({ search: '', status: 'all', dateFilter: 'all', page: 1 });
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [applied, setApplied] = useState({
+    search: "",
+    status: "all",
+    dateFilter: "all",
+    page: 1,
+  });
 
   useEffect(() => {
     const fetchReferrals = async () => {
@@ -48,10 +57,12 @@ const AdminReferrals = () => {
         if (res.data?.success) {
           setStats(res.data.stats || {});
           setReferrals(res.data.referrals || []);
-          setPagination(res.data.pagination || { total: 0, page: 1, totalPages: 1 });
+          setPagination(
+            res.data.pagination || { total: 0, page: 1, totalPages: 1 },
+          );
         }
       } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to load referrals');
+        toast.error(err.response?.data?.message || "Failed to load referrals");
       } finally {
         setLoading(false);
       }
@@ -64,35 +75,44 @@ const AdminReferrals = () => {
   };
 
   const handleClear = () => {
-    setSearch('');
-    setStatus('all');
-    setDateFilter('all');
-    setApplied({ search: '', status: 'all', dateFilter: 'all', page: 1 });
+    setSearch("");
+    setStatus("all");
+    setDateFilter("all");
+    setApplied({ search: "", status: "all", dateFilter: "all", page: 1 });
   };
 
   const handleExportCSV = () => {
     if (!referrals.length) {
-      toast.error('No referral records to export');
+      toast.error("No referral records to export");
       return;
     }
-    const headers = ['Referral Code', 'Referrer', 'Referred User', 'Date', 'Status', 'Reward'];
+    const headers = [
+      "Referral Code",
+      "Referrer",
+      "Referred User",
+      "Date",
+      "Status",
+      "Reward",
+    ];
     const rows = referrals.map((r) => [
       r.referralCode,
       r.referrerName,
       r.referredUserName,
-      new Date(r.createdAt).toLocaleDateString('en-IN'),
+      new Date(r.createdAt).toLocaleDateString("en-IN"),
       r.status,
       r.reward,
     ]);
-    const csv = [headers, ...rows].map((row) => row.map((c) => `"${c}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const csv = [headers, ...rows]
+      .map((row) => row.map((c) => `"${c}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
     a.download = `nuvora-referrals-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('CSV exported');
+    toast.success("CSV exported");
   };
 
   return (
@@ -109,8 +129,8 @@ const AdminReferrals = () => {
             </p>
           </div>
 
-                   <button
-            onClick={() => navigate('/admin/referrals/settings')}
+          <button
+            onClick={() => navigate("/admin/referrals/settings")}
             className="luxury-btn-gold flex items-center gap-2 text-xs font-semibold px-4 py-2.5 self-start sm:self-auto"
           >
             <Settings className="w-4 h-4" />
@@ -130,7 +150,7 @@ const AdminReferrals = () => {
               </div>
             </div>
             <p className="text-2xl font-heading font-semibold text-[#F5F0E8] mt-3">
-              {loading ? '...' : stats.totalReferrals}
+              {loading ? "..." : stats.totalReferrals}
             </p>
             <p className="text-[11px] text-emerald-400 mt-1.5">
               +{stats.thisMonthCount || 0} this month
@@ -147,7 +167,7 @@ const AdminReferrals = () => {
               </div>
             </div>
             <p className="text-2xl font-heading font-semibold text-emerald-400 mt-3">
-              {loading ? '...' : stats.successfulReferrals}
+              {loading ? "..." : stats.successfulReferrals}
             </p>
             <p className="text-[11px] text-emerald-400 mt-1.5">
               {stats.completionRate || 0}% completion rate
@@ -164,7 +184,7 @@ const AdminReferrals = () => {
               </div>
             </div>
             <p className="text-2xl font-heading font-semibold text-[#FFE9B0] mt-3">
-              {loading ? '...' : stats.pendingReferrals}
+              {loading ? "..." : stats.pendingReferrals}
             </p>
             <p className="text-[11px] text-[#9CA3AF] mt-1.5">
               Awaiting qualifying purchase
@@ -181,7 +201,9 @@ const AdminReferrals = () => {
               </div>
             </div>
             <p className="text-2xl font-heading font-semibold text-[#F5F0E8] mt-3">
-              {loading ? '...' : `₹${Number(stats.totalRewardsPaid || 0).toLocaleString('en-IN')}`}
+              {loading
+                ? "..."
+                : `₹${Number(stats.totalRewardsPaid || 0).toLocaleString("en-IN")}`}
             </p>
             <p className="text-[11px] text-[#9CA3AF] mt-1.5">
               ₹{stats.rewardPerReferral || 500} per successful referral
@@ -244,10 +266,16 @@ const AdminReferrals = () => {
             </select>
 
             <div className="flex items-center gap-2">
-              <button onClick={handleFilter} className="luxury-btn-gold text-xs px-4 py-2 font-semibold">
+              <button
+                onClick={handleFilter}
+                className="luxury-btn-gold text-xs px-4 py-2 font-semibold"
+              >
                 FILTER
               </button>
-              <button onClick={handleClear} className="luxury-btn-outline text-xs px-4 py-2">
+              <button
+                onClick={handleClear}
+                className="luxury-btn-outline text-xs px-4 py-2"
+              >
                 CLEAR
               </button>
             </div>
@@ -269,46 +297,59 @@ const AdminReferrals = () => {
               <tbody className="divide-y divide-[#30463B]/50 text-xs sm:text-sm">
                 {loading ? (
                   <tr>
-                    <td colSpan="6" className="py-10 text-center text-[#9CA3AF]">
+                    <td
+                      colSpan="6"
+                      className="py-10 text-center text-[#9CA3AF]"
+                    >
                       Loading referrals...
                     </td>
                   </tr>
                 ) : referrals.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="py-10 text-center text-[#9CA3AF]">
+                    <td
+                      colSpan="6"
+                      className="py-10 text-center text-[#9CA3AF]"
+                    >
                       No referral records found.
                     </td>
                   </tr>
                 ) : (
                   referrals.map((r) => (
-                    <tr key={r._id} className="hover:bg-[#172A21]/40 transition-colors">
+                    <tr
+                      key={r._id}
+                      className="hover:bg-[#172A21]/40 transition-colors"
+                    >
                       <td className="py-3.5 px-3">
                         <span className="px-2.5 py-1 rounded bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#FFE9B0] text-xs font-mono">
                           {r.referralCode}
                         </span>
                       </td>
-                      <td className="py-3.5 px-3 text-[#F5F0E8]">{r.referrerName}</td>
-                      <td className="py-3.5 px-3 text-[#D0C5AF]">{r.referredUserName}</td>
+                      <td className="py-3.5 px-3 text-[#F5F0E8]">
+                        {r.referrerName}
+                      </td>
+                      <td className="py-3.5 px-3 text-[#D0C5AF]">
+                        {r.referredUserName}
+                      </td>
                       <td className="py-3.5 px-3 text-[#9CA3AF]">
-                        {new Date(r.createdAt).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
+                        {new Date(r.createdAt).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
                         })}
                       </td>
                       <td className="py-3.5 px-3">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
-                            r.status === 'COMPLETED'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-amber-500/10 text-[#FFE9B0] border border-amber-500/30'
+                            r.status === "COMPLETED"
+                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                              : "bg-amber-500/10 text-[#FFE9B0] border border-amber-500/30"
                           }`}
                         >
                           ● {r.status}
                         </span>
                       </td>
                       <td className="py-3.5 px-3 text-right font-semibold text-[#F5F0E8]">
-                        ₹{Number(r.reward || 0).toLocaleString('en-IN')}
+                        ₹{Number(r.reward || 0).toLocaleString("en-IN")}
                       </td>
                     </tr>
                   ))

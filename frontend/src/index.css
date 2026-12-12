@@ -6,9 +6,9 @@ html {
 }
 
 body {
-  background-color: #0B1713;
-  color: #F5F0E8;
-  font-family: 'Inter', sans-serif;
+  background-color: #0b1713;
+  color: #f5f0e8;
+  font-family: "Inter", sans-serif;
   margin: 0;
   padding: 0;
 }
@@ -78,11 +78,11 @@ body {
   .auth-divider-text {
     @apply px-3 text-[10px] uppercase tracking-widest text-[#D0C5AF]/60 font-semibold;
   }
-    /* OTP Input Box */
+  /* OTP Input Box */
   .luxury-otp-box {
     @apply w-11 h-12 sm:w-12 sm:h-14 text-center text-lg font-bold bg-[#1C1B1B] text-[#FFE9B0] border border-[#4D4635]/60 rounded-sm focus:border-[#FFE9B0] focus:outline-none transition-colors;
   }
-    /* Profile & Dashboard Panels */
+  /* Profile & Dashboard Panels */
   .luxury-panel {
     @apply bg-[#161616] border border-[#30463B]/60 p-6 sm:p-8 rounded-sm;
   }
@@ -121,7 +121,7 @@ body {
   .luxury-modal-title {
     @apply text-xl font-heading font-medium text-[#E5E2E1] uppercase tracking-wider mb-6;
   }
-    /* Home Page Classes */
+  /* Home Page Classes */
   .home-btn-cta {
     @apply bg-[#E5C378] hover:bg-[#d4b065] text-[#111] font-semibold text-[11px] tracking-[0.18em] uppercase px-7 py-3 rounded-sm transition-all shadow-md;
   }
@@ -131,10 +131,10 @@ body {
   }
 
   .home-watch-card {
-  @apply bg-[#121212] border border-gray-800/80 rounded-sm overflow-hidden flex flex-col hover:border-[#D4AF37]/50 transition-all duration-300;
-}
+    @apply bg-[#121212] border border-gray-800/80 rounded-sm overflow-hidden flex flex-col hover:border-[#D4AF37]/50 transition-all duration-300;
+  }
 
-    .home-footer {
+  .home-footer {
     @apply bg-[#BDBDBD] text-[#1A1A1A] pt-14 pb-10 px-6 sm:px-16;
   }
 

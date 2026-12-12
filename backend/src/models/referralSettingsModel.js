@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
 const referralSettingsSchema = new mongoose.Schema(
   {
@@ -18,8 +18,11 @@ const referralSettingsSchema = new mongoose.Schema(
       min: 1,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-const ReferralSettings = mongoose.model('ReferralSettings', referralSettingsSchema);
+const ReferralSettings = mongoose.model(
+  "ReferralSettings",
+  referralSettingsSchema,
+);
 export default ReferralSettings;

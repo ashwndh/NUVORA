@@ -1,13 +1,20 @@
-import { getUsersService, toggleBlockUserService } from '../services/adminService.js';
+import {
+  getUsersService,
+  toggleBlockUserService,
+} from "../services/adminService.js";
 
 // List users
 export const getAllUsers = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search ? req.query.search.trim() : '';
+    const search = req.query.search ? req.query.search.trim() : "";
 
-    const { users, totalUsers, totalPages } = await getUsersService({ page, limit, search });
+    const { users, totalUsers, totalPages } = await getUsersService({
+      page,
+      limit,
+      search,
+    });
 
     res.status(200).json({
       success: true,

@@ -2,14 +2,14 @@ import {
   getPublicProductsService,
   getPublicFilterMetadataService,
   getPublicProductDetailsService,
-} from '../services/userProductService.js';
+} from "../services/userProductService.js";
 
 //Get public product listing with search, sort, filters & pagination
- 
- 
+
 export const getPublicProducts = async (req, res) => {
   try {
-    const { page, limit, search, category, brand, minPrice, maxPrice, sort } = req.query;
+    const { page, limit, search, category, brand, minPrice, maxPrice, sort } =
+      req.query;
 
     const result = await getPublicProductsService({
       page,
@@ -29,7 +29,7 @@ export const getPublicProducts = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message || 'Failed to fetch products',
+      message: error.message || "Failed to fetch products",
     });
   }
 };
@@ -47,7 +47,7 @@ export const getPublicFilterMetadata = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message || 'Failed to fetch filter options',
+      message: error.message || "Failed to fetch filter options",
     });
   }
 };
@@ -66,7 +66,7 @@ export const getPublicProductDetails = async (req, res) => {
     const statusCode = error.statusCode || 500;
     res.status(statusCode).json({
       success: false,
-      message: error.message || 'Failed to fetch product details',
+      message: error.message || "Failed to fetch product details",
     });
   }
 };

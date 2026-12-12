@@ -1,31 +1,30 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Mail, Camera, Loader2 ,Trash2} from 'lucide-react';
-import toast from 'react-hot-toast';
-import api from '../api/axios';
-import { useAuth } from '../context/AuthContext';
-import Navbar from '../components/Navbar';
-import { isValidIndianPhone } from '../utils/phoneValidator';
-
+import { useState, useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Mail, Camera, Loader2, Trash2 } from "lucide-react";
+import toast from "react-hot-toast";
+import api from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import Navbar from "../components/Navbar";
+import { isValidIndianPhone } from "../utils/phoneValidator";
 
 const EditProfile = () => {
   const { user, setUser } = useAuth();
   const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    profileImage: '',
+    name: "",
+    phone: "",
+    profileImage: "",
   });
   const [loading, setLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [errors, setErrors] = useState({});
-  
+
   // 2-Step Email Change States
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [emailStep, setEmailStep] = useState(1); // 1 = current email OTP, 2 = enter new email, 3 = verify new email OTP
-  const [currentOtp, setCurrentOtp] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newEmailOtp, setNewEmailOtp] = useState('');
-  const [newEmailError, setNewEmailError] = useState('');
+  const [currentOtp, setCurrentOtp] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newEmailOtp, setNewEmailOtp] = useState("");
+  const [newEmailError, setNewEmailError] = useState("");
   const [currentOtpSent, setCurrentOtpSent] = useState(false);
   const [emailLoading, setEmailLoading] = useState(false);
   const fileInputRef = useRef(null);
@@ -35,7 +34,11 @@ const EditProfile = () => {
   // Email Change OTP timer counter
   useEffect(() => {
     let interval;
-    if (showEmailModal && (currentOtpSent || emailStep === 3) && emailTimer > 0) {
+    if (
+      showEmailModal &&
+      (currentOtpSent || emailStep === 3) &&
+      emailTimer > 0
+    ) {
       interval = setInterval(() => {
         setEmailTimer((prev) => (prev > 0 ? prev - 1 : 0));
       }, 1000);
@@ -45,9 +48,9 @@ const EditProfile = () => {
   useEffect(() => {
     if (user) {
       setFormData({
-        name: user.name || '',
-        phone: user.phone || '',
-        profileImage: user.profileImage || '',
+        name: user.name || "",
+        phone: user.phone || "",
+        profileImage: user.profileImage || "",
       });
     }
   }, [user]);
@@ -57,32 +60,40 @@ const EditProfile = () => {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file (jpg, png, webp)');
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file (jpg, png, webp)");
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size must be less than 5MB');
+      toast.error("Image size must be less than 5MB");
       return;
     }
 
     const uploadData = new FormData();
-    uploadData.append('image', file);
+    uploadData.append("image", file);
 
     try {
       setUploadingImage(true);
-      const response = await api.post('/users/upload-image', uploadData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      const response = await api.post("/users/upload-image", uploadData, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
 
       if (response.data.success) {
-        toast.success(response.data.message || 'Profile photo uploaded to Cloudinary!');
-        setFormData((prev) => ({ ...prev, profileImage: response.data.profileImage }));
-        setUser((prev) => ({ ...prev, profileImage: response.data.profileImage }));
+        toast.success(
+          response.data.message || "Profile photo uploaded to Cloudinary!",
+        );
+        setFormData((prev) => ({
+          ...prev,
+          profileImage: response.data.profileImage,
+        }));
+        setUser((prev) => ({
+          ...prev,
+          profileImage: response.data.profileImage,
+        }));
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to upload photo');
+      toast.error(error.response?.data?.message || "Failed to upload photo");
     } finally {
       setUploadingImage(false);
     }
@@ -92,22 +103,25 @@ const EditProfile = () => {
   const handleChange = (e) => {
     let { name, value } = e.target;
 
-    if (name === 'phone') {
-      const rawDigits = e.target.value.replace(/\D/g, '');
+    if (name === "phone") {
+      const rawDigits = e.target.value.replace(/\D/g, "");
       if (rawDigits.length > 10) {
-        setErrors((prev) => ({ ...prev, phone: 'Phone number cannot exceed 10 digits' }));
+        setErrors((prev) => ({
+          ...prev,
+          phone: "Phone number cannot exceed 10 digits",
+        }));
       } else {
-        setErrors((prev) => ({ ...prev, phone: '' }));
+        setErrors((prev) => ({ ...prev, phone: "" }));
       }
       value = rawDigits.slice(0, 10);
     }
 
     setFormData((prev) => ({ ...prev, [name]: value }));
 
-    if (name === 'name' && value.length >= 30) {
-      setErrors((prev) => ({ ...prev, name: 'Maximum 30 characters reached' }));
-    } else if (name !== 'phone' && errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: '' }));
+    if (name === "name" && value.length >= 30) {
+      setErrors((prev) => ({ ...prev, name: "Maximum 30 characters reached" }));
+    } else if (name !== "phone" && errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: "" }));
     }
   };
 
@@ -118,18 +132,19 @@ const EditProfile = () => {
 
     // Name validation: 3-30 letters only
     if (!trimmedName) {
-      errs.name = 'Full name is required';
+      errs.name = "Full name is required";
     } else if (trimmedName.length < 3) {
-      errs.name = 'Name must be at least 3 characters';
+      errs.name = "Name must be at least 3 characters";
     } else if (trimmedName.length > 30) {
-      errs.name = 'Name cannot exceed 30 characters';
+      errs.name = "Name cannot exceed 30 characters";
     } else if (!/^[A-Za-z\s]+$/.test(trimmedName)) {
-      errs.name = 'Name can only contain letters';
+      errs.name = "Name can only contain letters";
     }
 
     // Phone validation: optional, but if entered must be 10 digits starting with 6-9
     const trimmedPhone = formData.phone.trim();
-if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Enter a valid 10-digit mobile number (starts with 6-9)';
+    if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {
+      errs.phone = "Enter a valid 10-digit mobile number (starts with 6-9)";
     }
 
     setErrors(errs);
@@ -143,14 +158,14 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
 
     setLoading(true);
     try {
-      const response = await api.put('/users/profile', formData);
+      const response = await api.put("/users/profile", formData);
       if (response.data.success) {
-        toast.success(response.data.message || 'Profile updated successfully');
+        toast.success(response.data.message || "Profile updated successfully");
         setUser({ ...user, ...response.data.user });
-        navigate('/profile');
+        navigate("/profile");
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update profile');
+      toast.error(error.response?.data?.message || "Failed to update profile");
     } finally {
       setLoading(false);
     }
@@ -160,14 +175,16 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
   const handleSendCurrentEmailOtp = async () => {
     setEmailLoading(true);
     try {
-      const response = await api.post('/users/change-email/current/send-otp');
+      const response = await api.post("/users/change-email/current/send-otp");
       if (response.data.success) {
-        toast.success(response.data.message || 'OTP sent to current email');
+        toast.success(response.data.message || "OTP sent to current email");
         setCurrentOtpSent(true);
         setEmailTimer(60);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to send OTP to current email');
+      toast.error(
+        error.response?.data?.message || "Failed to send OTP to current email",
+      );
     } finally {
       setEmailLoading(false);
     }
@@ -177,77 +194,91 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
   const handleVerifyCurrentEmailOtp = async (e) => {
     e.preventDefault();
     if (!currentOtp || currentOtp.length < 6) {
-      toast.error('Please enter the 6-digit OTP');
+      toast.error("Please enter the 6-digit OTP");
       return;
     }
     setEmailLoading(true);
     try {
-      const response = await api.post('/users/change-email/current/verify', { otp: currentOtp });
+      const response = await api.post("/users/change-email/current/verify", {
+        otp: currentOtp,
+      });
       if (response.data.success) {
-        toast.success('Current email verified! Now enter your new email.');
+        toast.success("Current email verified! Now enter your new email.");
         setEmailStep(2); // Move to Step 2
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Invalid or expired OTP');
+      toast.error(error.response?.data?.message || "Invalid or expired OTP");
     } finally {
       setEmailLoading(false);
     }
   };
 
-   // Handle typing & real-time check for same email
+  // Handle typing & real-time check for same email
   const handleNewEmailChange = (e) => {
     const val = e.target.value;
     setNewEmail(val);
 
     const clean = val.trim().toLowerCase();
-    const current = (user?.email || '').trim().toLowerCase();
+    const current = (user?.email || "").trim().toLowerCase();
 
     if (clean && clean === current) {
-      setNewEmailError('New email cannot be the same as your current email');
+      setNewEmailError("New email cannot be the same as your current email");
     } else {
-      setNewEmailError('');
+      setNewEmailError("");
     }
   };
 
   // 3. Send OTP to New Email
-    const handleSendNewEmailOtp = async (e) => {
+  const handleSendNewEmailOtp = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const cleanEmail = newEmail.trim().toLowerCase();
-    const current = (user?.email || '').trim().toLowerCase();
+    const current = (user?.email || "").trim().toLowerCase();
 
     if (!cleanEmail) {
-      setNewEmailError('Please enter a new email address');
-      toast.error('Please enter a new email address');
+      setNewEmailError("Please enter a new email address");
+      toast.error("Please enter a new email address");
       return;
     }
     if (cleanEmail === current) {
-      setNewEmailError('New email cannot be the same as your current email');
-      toast.error('New email cannot be the same as your current email');
+      setNewEmailError("New email cannot be the same as your current email");
+      toast.error("New email cannot be the same as your current email");
       return;
     }
-    const localPart = cleanEmail.split('@')[0] || '';
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail) || localPart.length < 3) {
-      setNewEmailError('Enter a valid email (at least 3 characters before @)');
-      toast.error('Enter a valid email (at least 3 characters before @)');
+    const localPart = cleanEmail.split("@")[0] || "";
+    if (
+      !/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(
+        cleanEmail,
+      ) ||
+      localPart.length < 3
+    ) {
+      setNewEmailError("Enter a valid email (at least 3 characters before @)");
+      toast.error("Enter a valid email (at least 3 characters before @)");
       return;
     }
-     if (cleanEmail.toLowerCase().endsWith('@gmail.com') && (localPart.length < 3 || localPart.length > 30)) {
-      setNewEmailError('Gmail address must have 3 to 30 characters before @');
-      toast.error('Gmail address must have 3 to 30 characters before @');
+    if (
+      cleanEmail.toLowerCase().endsWith("@gmail.com") &&
+      (localPart.length < 3 || localPart.length > 30)
+    ) {
+      setNewEmailError("Gmail address must have 3 to 30 characters before @");
+      toast.error("Gmail address must have 3 to 30 characters before @");
       return;
     }
 
-    setNewEmailError('');
+    setNewEmailError("");
     setEmailLoading(true);
     try {
-      const response = await api.post('/users/change-email/send-otp', { newEmail: cleanEmail });
+      const response = await api.post("/users/change-email/send-otp", {
+        newEmail: cleanEmail,
+      });
       if (response.data.success) {
-        toast.success(response.data.message || 'OTP sent to your new email');
+        toast.success(response.data.message || "OTP sent to your new email");
         setEmailStep(3);
         setEmailTimer(60); // Move to Step 3
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to send OTP to new email');
+      toast.error(
+        error.response?.data?.message || "Failed to send OTP to new email",
+      );
     } finally {
       setEmailLoading(false);
     }
@@ -257,29 +288,29 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
   const handleVerifyNewEmailOtp = async (e) => {
     e.preventDefault();
     if (!newEmailOtp || newEmailOtp.length < 6) {
-      toast.error('Please enter the 6-digit OTP sent to new email');
+      toast.error("Please enter the 6-digit OTP sent to new email");
       return;
     }
 
     setEmailLoading(true);
     try {
-      const response = await api.put('/users/change-email/verify', {
+      const response = await api.put("/users/change-email/verify", {
         newEmail: newEmail.trim(),
         otp: newEmailOtp,
       });
       if (response.data.success) {
-        toast.success('Email updated successfully!');
+        toast.success("Email updated successfully!");
         setUser({ ...user, email: newEmail.trim() });
         setShowEmailModal(false);
         // Reset state
         setEmailStep(1);
-        setCurrentOtp('');
-        setNewEmail('');
-        setNewEmailOtp('');
+        setCurrentOtp("");
+        setNewEmail("");
+        setNewEmailOtp("");
         setCurrentOtpSent(false);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Invalid or expired OTP');
+      toast.error(error.response?.data?.message || "Invalid or expired OTP");
     } finally {
       setEmailLoading(false);
     }
@@ -289,9 +320,9 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
   const handleCloseEmailModal = () => {
     setShowEmailModal(false);
     setEmailStep(1);
-    setCurrentOtp('');
-    setNewEmail('');
-    setNewEmailOtp('');
+    setCurrentOtp("");
+    setNewEmail("");
+    setNewEmailOtp("");
     setCurrentOtpSent(false);
   };
 
@@ -301,19 +332,19 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
   const handleRemovePhoto = async () => {
     setRemovingPhoto(true);
     try {
-      const res = await api.put('/users/profile', {
+      const res = await api.put("/users/profile", {
         name: formData.name || user?.name,
         phone: formData.phone || user?.phone,
-        profileImage: '',
+        profileImage: "",
       });
       if (res.data.success) {
-        setFormData((prev) => ({ ...prev, profileImage: '' }));
+        setFormData((prev) => ({ ...prev, profileImage: "" }));
         setUser(res.data.user);
         setShowRemovePhotoModal(false);
-        toast.success('Profile photo removed');
+        toast.success("Profile photo removed");
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to remove photo');
+      toast.error(error.response?.data?.message || "Failed to remove photo");
     } finally {
       setRemovingPhoto(false);
     }
@@ -351,7 +382,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  formData.name?.charAt(0) || user?.name?.charAt(0) || 'U'
+                  formData.name?.charAt(0) || user?.name?.charAt(0) || "U"
                 )}
               </div>
 
@@ -363,7 +394,11 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                 title="Change Photo"
                 className="absolute bottom-0 right-0 p-2 rounded-full bg-[#FFE9B0] text-[#131313] hover:bg-[#ebd59f] transition-all shadow-md disabled:opacity-50"
               >
-                {uploadingImage ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
+                {uploadingImage ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Camera size={16} />
+                )}
               </button>
             </div>
 
@@ -376,7 +411,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
               className="hidden"
             />
 
-                          <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -384,7 +419,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                 className="luxury-btn-outline !py-1.5 !px-3.5 text-[11px] flex items-center gap-1.5 cursor-pointer"
               >
                 <Camera size={13} />
-                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+                <span>{uploadingImage ? "Uploading..." : "Upload Photo"}</span>
               </button>
 
               {formData.profileImage && (
@@ -406,7 +441,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
 
           {/* Main Edit Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-                                  {/* Full Name */}
+            {/* Full Name */}
             <div>
               <label className="luxury-label">FULL NAME *</label>
               <input
@@ -416,9 +451,11 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                 value={formData.name}
                 onChange={handleChange}
                 placeholder="John Doe"
-                className={`luxury-input ${errors.name ? 'luxury-input-error' : ''}`}
+                className={`luxury-input ${errors.name ? "luxury-input-error" : ""}`}
               />
-              {errors.name && <p className="luxury-error-text mt-1">{errors.name}</p>}
+              {errors.name && (
+                <p className="luxury-error-text mt-1">{errors.name}</p>
+              )}
             </div>
 
             {/* Email Display & Change Button */}
@@ -428,7 +465,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                 <input
                   type="email"
                   disabled
-                  value={user?.email || ''}
+                  value={user?.email || ""}
                   className="flex-1 bg-[#1C1B1B]/50 text-[#D0C5AF]/60 px-4 py-3.5 text-sm rounded-sm border border-[#4D4635]/30 cursor-not-allowed"
                 />
                 <button
@@ -454,17 +491,23 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="9876543210"
-                className={`luxury-input ${errors.phone ? 'luxury-input-error' : ''}`}
+                className={`luxury-input ${errors.phone ? "luxury-input-error" : ""}`}
               />
-              {errors.phone && <p className="luxury-error-text mt-1">{errors.phone}</p>}
+              {errors.phone && (
+                <p className="luxury-error-text mt-1">{errors.phone}</p>
+              )}
             </div>
 
             <div className="pt-4 flex justify-end gap-3 border-t border-[#30463B]/40">
               <Link to="/profile" className="luxury-btn-outline">
                 Cancel
               </Link>
-              <button type="submit" disabled={loading} className="luxury-btn-gold">
-                {loading ? 'SAVING...' : 'SAVE CHANGES'}
+              <button
+                type="submit"
+                disabled={loading}
+                className="luxury-btn-gold"
+              >
+                {loading ? "SAVING..." : "SAVE CHANGES"}
               </button>
             </div>
           </form>
@@ -480,7 +523,9 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
             {emailStep === 1 && (
               <div className="space-y-4">
                 <p className="text-xs text-[#D0C5AF]/80">
-                  Step 1 of 2: Verify your current email (<span className="text-[#FFE9B0]">{user?.email}</span>) to continue.
+                  Step 1 of 2: Verify your current email (
+                  <span className="text-[#FFE9B0]">{user?.email}</span>) to
+                  continue.
                 </p>
 
                 {!currentOtpSent ? (
@@ -491,30 +536,43 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                       onClick={handleSendCurrentEmailOtp}
                       className="luxury-btn-gold w-full"
                     >
-                      {emailLoading ? 'Sending OTP...' : 'Send OTP to Current Email'}
+                      {emailLoading
+                        ? "Sending OTP..."
+                        : "Send OTP to Current Email"}
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleVerifyCurrentEmailOtp} className="space-y-4">
+                  <form
+                    onSubmit={handleVerifyCurrentEmailOtp}
+                    className="space-y-4"
+                  >
                     <div>
-                      <label className="luxury-label-sm">ENTER 6-DIGIT OTP *</label>
+                      <label className="luxury-label-sm">
+                        ENTER 6-DIGIT OTP *
+                      </label>
                       <input
                         type="text"
                         required
                         maxLength={6}
                         value={currentOtp}
-                        onChange={(e) => setCurrentOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onChange={(e) =>
+                          setCurrentOtp(
+                            e.target.value.replace(/\D/g, "").slice(0, 6),
+                          )
+                        }
                         placeholder="123456"
                         className="luxury-input-sm text-center tracking-[0.5em] font-bold text-[#FFE9B0]"
                       />
                       <span className="text-[10px] text-[#D0C5AF]/60 block mt-1">
                         Code sent to: {user?.email}
                       </span>
-                                            {/* Step 1 Resend OTP */}
+                      {/* Step 1 Resend OTP */}
                       <div className="flex items-center justify-between text-xs text-[#D0C5AF]/70 pt-2">
                         <span>Didn't receive code?</span>
                         {emailTimer > 0 ? (
-                          <span className="text-[#FFE9B0] font-mono">Resend in {emailTimer}s</span>
+                          <span className="text-[#FFE9B0] font-mono">
+                            Resend in {emailTimer}s
+                          </span>
                         ) : (
                           <button
                             type="button"
@@ -536,8 +594,12 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                       >
                         Cancel
                       </button>
-                      <button type="submit" disabled={emailLoading} className="luxury-btn-gold">
-                        {emailLoading ? 'Verifying...' : 'Verify & Proceed'}
+                      <button
+                        type="submit"
+                        disabled={emailLoading}
+                        className="luxury-btn-gold"
+                      >
+                        {emailLoading ? "Verifying..." : "Verify & Proceed"}
                       </button>
                     </div>
                   </form>
@@ -545,7 +607,11 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
 
                 {!currentOtpSent && (
                   <div className="flex justify-end pt-2">
-                    <button type="button" onClick={handleCloseEmailModal} className="luxury-btn-outline">
+                    <button
+                      type="button"
+                      onClick={handleCloseEmailModal}
+                      className="luxury-btn-outline"
+                    >
                       Cancel
                     </button>
                   </div>
@@ -557,9 +623,10 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
             {emailStep === 2 && (
               <form onSubmit={handleSendNewEmailOtp} className="space-y-4">
                 <p className="text-xs text-[#D0C5AF]/80">
-                  Step 2 of 2: Enter your new email address. A verification code will be sent to it.
+                  Step 2 of 2: Enter your new email address. A verification code
+                  will be sent to it.
                 </p>
-                            <div>
+                <div>
                   <label className="luxury-label-sm">NEW EMAIL ADDRESS *</label>
                   <input
                     type="email"
@@ -568,7 +635,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                     value={newEmail}
                     onChange={handleNewEmailChange}
                     placeholder="newemail@example.com"
-                    className={`luxury-input-sm ${newEmailError ? 'luxury-input-error' : ''}`}
+                    className={`luxury-input-sm ${newEmailError ? "luxury-input-error" : ""}`}
                   />
                   {newEmailError && (
                     <p className="luxury-error-text mt-1">{newEmailError}</p>
@@ -583,8 +650,12 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                   >
                     Cancel
                   </button>
-                  <button type="submit" disabled={emailLoading} className="luxury-btn-gold">
-                    {emailLoading ? 'Sending OTP...' : 'Send OTP to New Email'}
+                  <button
+                    type="submit"
+                    disabled={emailLoading}
+                    className="luxury-btn-gold"
+                  >
+                    {emailLoading ? "Sending OTP..." : "Send OTP to New Email"}
                   </button>
                 </div>
               </form>
@@ -594,7 +665,8 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
             {emailStep === 3 && (
               <form onSubmit={handleVerifyNewEmailOtp} className="space-y-4">
                 <p className="text-xs text-[#D0C5AF]/80">
-                  Enter the 6-digit verification code sent to <span className="text-[#FFE9B0]">{newEmail}</span>.
+                  Enter the 6-digit verification code sent to{" "}
+                  <span className="text-[#FFE9B0]">{newEmail}</span>.
                 </p>
                 <div>
                   <label className="luxury-label-sm">ENTER 6-DIGIT OTP *</label>
@@ -603,15 +675,21 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                     required
                     maxLength={6}
                     value={newEmailOtp}
-                    onChange={(e) => setNewEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) =>
+                      setNewEmailOtp(
+                        e.target.value.replace(/\D/g, "").slice(0, 6),
+                      )
+                    }
                     placeholder="123456"
                     className="luxury-input-sm text-center tracking-[0.5em] font-bold text-[#FFE9B0]"
                   />
                   {/* Resend OTP */}
-                                 <div className="flex items-center justify-between text-xs text-[#D0C5AF]/70 pt-2">
+                  <div className="flex items-center justify-between text-xs text-[#D0C5AF]/70 pt-2">
                     <span>Didn't receive code?</span>
                     {emailTimer > 0 ? (
-                      <span className="text-[#FFE9B0] font-mono">Resend in {emailTimer}s</span>
+                      <span className="text-[#FFE9B0] font-mono">
+                        Resend in {emailTimer}s
+                      </span>
                     ) : (
                       <button
                         type="button"
@@ -633,8 +711,12 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                   >
                     Back
                   </button>
-                  <button type="submit" disabled={emailLoading} className="luxury-btn-gold">
-                    {emailLoading ? 'Verifying...' : 'Confirm & Update Email'}
+                  <button
+                    type="submit"
+                    disabled={emailLoading}
+                    className="luxury-btn-gold"
+                  >
+                    {emailLoading ? "Verifying..." : "Confirm & Update Email"}
                   </button>
                 </div>
               </form>
@@ -642,7 +724,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
           </div>
         </div>
       )}
-            {/* --- CONFIRM REMOVE PHOTO MODAL --- */}
+      {/* --- CONFIRM REMOVE PHOTO MODAL --- */}
       {showRemovePhotoModal && (
         <div className="luxury-modal-backdrop">
           <div className="luxury-modal-box max-w-sm text-center">
@@ -670,7 +752,7 @@ if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {      errs.phone = 'Ente
                 onClick={handleRemovePhoto}
                 className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-sm bg-red-600/80 hover:bg-red-600 text-white border border-red-500/40 transition-colors cursor-pointer"
               >
-                {removingPhoto ? 'Removing...' : 'Confirm Remove'}
+                {removingPhoto ? "Removing..." : "Confirm Remove"}
               </button>
             </div>
           </div>

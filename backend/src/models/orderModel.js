@@ -1,15 +1,15 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
 const orderItemSchema = new mongoose.Schema(
   {
     product: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Product',
+      ref: "Product",
       required: true,
     },
     name: { type: String, required: true },
-    brand: { type: String, default: '' },
-    image: { type: String, default: '' },
+    brand: { type: String, default: "" },
+    image: { type: String, default: "" },
     color: { type: String, default: null },
     colorCode: { type: String, default: null },
     quantity: { type: Number, required: true, min: 1 },
@@ -18,22 +18,22 @@ const orderItemSchema = new mongoose.Schema(
     itemStatus: {
       type: String,
       enum: [
-        'Active',
-        'Cancelled',
-        'Return Requested',
-        'Return Approved',
-        'Return Rejected',
-        'Return in Transit',
-        'Returned',
-        'Refund Processing',
-        'Refunded',
+        "Active",
+        "Cancelled",
+        "Return Requested",
+        "Return Approved",
+        "Return Rejected",
+        "Return in Transit",
+        "Returned",
+        "Refund Processing",
+        "Refunded",
       ],
-      default: 'Active',
+      default: "Active",
     },
-    cancelReason: { type: String, default: '' },
-    returnReason: { type: String, default: '' },
+    cancelReason: { type: String, default: "" },
+    returnReason: { type: String, default: "" },
   },
-  { _id: true }
+  { _id: true },
 );
 
 const orderSchema = new mongoose.Schema(
@@ -45,7 +45,7 @@ const orderSchema = new mongoose.Schema(
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
       required: true,
     },
     items: {
@@ -60,15 +60,15 @@ const orderSchema = new mongoose.Schema(
       state: { type: String, required: true },
       pincode: { type: String, required: true },
     },
-     paymentMethod: {
+    paymentMethod: {
       type: String,
-      enum: ['COD', 'RAZORPAY', 'WALLET'],
-      default: 'COD',
+      enum: ["COD", "RAZORPAY", "WALLET"],
+      default: "COD",
     },
     paymentStatus: {
       type: String,
-      enum: ['Pending', 'Paid', 'Failed', 'Refunded'],
-      default: 'Pending',
+      enum: ["Pending", "Paid", "Failed", "Refunded"],
+      default: "Pending",
     },
     walletAmountUsed: {
       type: Number,
@@ -77,16 +77,16 @@ const orderSchema = new mongoose.Schema(
     },
     razorpayOrderId: {
       type: String,
-      default: '',
+      default: "",
     },
     razorpayPaymentId: {
       type: String,
-      default: '',
+      default: "",
     },
 
-        subtotal: { type: Number, required: true, min: 0 },
+    subtotal: { type: Number, required: true, min: 0 },
     discount: { type: Number, default: 0, min: 0 },
-    couponCode: { type: String, default: '' },
+    couponCode: { type: String, default: "" },
     couponDiscount: { type: Number, default: 0, min: 0 },
     tax: { type: Number, required: true, min: 0 },
     shippingCharge: { type: Number, required: true, min: 0 },
@@ -95,36 +95,36 @@ const orderSchema = new mongoose.Schema(
     orderStatus: {
       type: String,
       enum: [
-        'Payment Failed',
-        'Pending',
-        'Shipped',
-        'Out for Delivery',
-        'Delivered',
-        'Cancelled',
-        'Return Requested',
-        'Return Approved',
-        'Return Rejected',
-        'Return in Transit',
-        'Returned',
-        'Refund Processing',
-        'Refunded',
+        "Payment Failed",
+        "Pending",
+        "Shipped",
+        "Out for Delivery",
+        "Delivered",
+        "Cancelled",
+        "Return Requested",
+        "Return Approved",
+        "Return Rejected",
+        "Return in Transit",
+        "Returned",
+        "Refund Processing",
+        "Refunded",
       ],
-      default: 'Pending',
+      default: "Pending",
     },
-    cancelReason: { type: String, default: '' },
-    returnReason: { type: String, default: '' },
-    returnAdminNote: { type: String, default: '' },
+    cancelReason: { type: String, default: "" },
+    returnReason: { type: String, default: "" },
+    returnAdminNote: { type: String, default: "" },
     deliveredAt: { type: Date, default: null },
     statusHistory: [
       {
         status: { type: String, required: true },
-        note: { type: String, default: '' },
+        note: { type: String, default: "" },
         updatedAt: { type: Date, default: Date.now },
       },
     ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-const Order = mongoose.model('Order', orderSchema);
+const Order = mongoose.model("Order", orderSchema);
 export default Order;

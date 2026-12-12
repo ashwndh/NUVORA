@@ -12,7 +12,7 @@ export const isValidIndianPhone = (input) => {
   if (/^(\d{2})\1{4}$/.test(num)) return false;
 
   // Reject sequential digits
-  if (['1234567890', '9876543210', '0123456789'].includes(num)) return false;
+  if (["1234567890", "9876543210", "0123456789"].includes(num)) return false;
 
   return true;
 };

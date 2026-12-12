@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import api from '../api/axios';
-import { useAuth } from '../context/AuthContext';
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import api from "../api/axios";
+import { useAuth } from "../context/AuthContext";
 
-const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
+const GoogleAuthButton = ({ text = "Continue with Google" }) => {
   const [loading, setLoading] = useState(false);
   const googleBtnRef = useRef(null);
   const { login } = useAuth();
@@ -17,39 +17,39 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
     try {
       setLoading(true);
       if (!response.credential) {
-        throw new Error('No credential received from Google');
+        throw new Error("No credential received from Google");
       }
 
       // Decode Google JWT payload
-      const base64Url = response.credential.split('.')[1];
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const base64Url = response.credential.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
       const jsonPayload = decodeURIComponent(
         atob(base64)
-          .split('')
-          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-          .join('')
+          .split("")
+          .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join(""),
       );
       const googleUser = JSON.parse(jsonPayload);
 
       // Authenticate with backend
-      const res = await api.post('/auth/google', {
+      const res = await api.post("/auth/google", {
         name: googleUser.name,
         email: googleUser.email,
         googleId: googleUser.sub,
-        profileImage: googleUser.picture || '',
+        profileImage: googleUser.picture || "",
       });
 
       if (res.data.success) {
-        toast.success(res.data.message || 'Signed in with Google');
+        toast.success(res.data.message || "Signed in with Google");
         login(res.data.user);
-        if (res.data.user.role === 'admin') {
-          navigate('/admin/users',{replace:true});
+        if (res.data.user.role === "admin") {
+          navigate("/admin/users", { replace: true });
         } else {
-          navigate('/', {replace:true});
+          navigate("/", { replace: true });
         }
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Google sign-in failed');
+      toast.error(error.response?.data?.message || "Google sign-in failed");
     } finally {
       setLoading(false);
     }
@@ -58,9 +58,9 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
   useEffect(() => {
     if (!clientId) return;
 
-    // Load Google Identity Services 
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
+    // Load Google Identity Services
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.defer = true;
     script.onload = () => {
@@ -73,11 +73,11 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
         // Automatically render Google's official button
         if (googleBtnRef.current) {
           window.google.accounts.id.renderButton(googleBtnRef.current, {
-            theme: 'filled_black',
-            size: 'large',
+            theme: "filled_black",
+            size: "large",
             width: googleBtnRef.current.offsetWidth || 380,
-            text: 'continue_with',
-            shape: 'rectangular',
+            text: "continue_with",
+            shape: "rectangular",
           });
         }
       }
@@ -93,7 +93,7 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
 
   const handleCustomClick = () => {
     if (!clientId) {
-      toast.error('Please add VITE_GOOGLE_CLIENT_ID to frontend/.env');
+      toast.error("Please add VITE_GOOGLE_CLIENT_ID to frontend/.env");
       return;
     }
     if (window.google?.accounts?.id) {
@@ -104,7 +104,10 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
   return (
     <div className="w-full">
       {/* Container for Official Google Button */}
-      <div ref={googleBtnRef} className="w-full flex justify-center [&>div]:w-full" />
+      <div
+        ref={googleBtnRef}
+        className="w-full flex justify-center [&>div]:w-full"
+      />
 
       {/* Luxury Fallback Button if script is loading or pending Client ID */}
       {(!clientId || loading) && (
@@ -132,7 +135,7 @@ const GoogleAuthButton = ({ text = 'Continue with Google' }) => {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          <span>{loading ? 'CONNECTING...' : text}</span>
+          <span>{loading ? "CONNECTING..." : text}</span>
         </button>
       )}
     </div>

@@ -1,15 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Star, Search, X, Watch } from 'lucide-react';
-import toast from 'react-hot-toast';
-import AdminLayout from './AdminLayout';
-import api from '../../api/axios';
+import { useState, useEffect } from "react";
+import { Star, Search, X, Watch } from "lucide-react";
+import toast from "react-hot-toast";
+import AdminLayout from "./AdminLayout";
+import api from "../../api/axios";
 
 const AdminReviews = () => {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [ratingFilter, setRatingFilter] = useState('all');
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [ratingFilter, setRatingFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -29,7 +29,7 @@ const AdminReviews = () => {
     const fetchReviews = async () => {
       setLoading(true);
       try {
-        const res = await api.get('/admin/reviews', {
+        const res = await api.get("/admin/reviews", {
           params: {
             search: searchQuery,
             rating: ratingFilter,
@@ -43,7 +43,7 @@ const AdminReviews = () => {
           setTotal(res.data.total || 0);
         }
       } catch {
-        toast.error('Failed to load reviews');
+        toast.error("Failed to load reviews");
       } finally {
         setLoading(false);
       }
@@ -56,7 +56,9 @@ const AdminReviews = () => {
       <Star
         key={s}
         size={12}
-        className={s <= count ? 'text-[#FFE9B0] fill-[#FFE9B0]' : 'text-[#30463B]'}
+        className={
+          s <= count ? "text-[#FFE9B0] fill-[#FFE9B0]" : "text-[#30463B]"
+        }
       />
     ));
 
@@ -74,14 +76,17 @@ const AdminReviews = () => {
             </h1>
           </div>
           <span className="text-xs font-mono text-[#FFE9B0] bg-[#141414] border border-[#30463B]/60 px-3.5 py-1.5 rounded-sm self-start sm:self-auto">
-            {total} Total Review{total !== 1 ? 's' : ''}
+            {total} Total Review{total !== 1 ? "s" : ""}
           </span>
         </div>
 
         {/* Compact Search (Left) + Rating Filter (Right) */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative w-full sm:w-64">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D0C5AF]/50" />
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D0C5AF]/50"
+            />
             <input
               type="text"
               value={searchInput}
@@ -93,8 +98,8 @@ const AdminReviews = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setSearchInput('');
-                  setSearchQuery('');
+                  setSearchInput("");
+                  setSearchQuery("");
                   setPage(1);
                 }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#D0C5AF]/50 hover:text-white cursor-pointer"
@@ -112,12 +117,24 @@ const AdminReviews = () => {
             }}
             className="luxury-input-sm w-full sm:w-44 text-xs"
           >
-            <option value="all" className="bg-[#0B1713]">All Ratings</option>
-            <option value="5" className="bg-[#0B1713]">5 Stars</option>
-            <option value="4" className="bg-[#0B1713]">4 Stars</option>
-            <option value="3" className="bg-[#0B1713]">3 Stars</option>
-            <option value="2" className="bg-[#0B1713]">2 Stars</option>
-            <option value="1" className="bg-[#0B1713]">1 Star</option>
+            <option value="all" className="bg-[#0B1713]">
+              All Ratings
+            </option>
+            <option value="5" className="bg-[#0B1713]">
+              5 Stars
+            </option>
+            <option value="4" className="bg-[#0B1713]">
+              4 Stars
+            </option>
+            <option value="3" className="bg-[#0B1713]">
+              3 Stars
+            </option>
+            <option value="2" className="bg-[#0B1713]">
+              2 Stars
+            </option>
+            <option value="1" className="bg-[#0B1713]">
+              1 Star
+            </option>
           </select>
         </div>
 
@@ -141,29 +158,44 @@ const AdminReviews = () => {
                     <th className="py-3.5 px-4 font-semibold">Order</th>
                     <th className="py-3.5 px-4 font-semibold">Rating</th>
                     <th className="py-3.5 px-4 font-semibold">Review</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">Date</th>
+                    <th className="py-3.5 px-4 font-semibold text-right">
+                      Date
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#30463B]/40 text-xs">
                   {reviews.map((r) => {
-                    const matchedVariant = r.product?.variants?.find((v) => v.color === r.variantColor);
-                    const thumb = matchedVariant?.images?.[0] || r.product?.images?.[0];
+                    const matchedVariant = r.product?.variants?.find(
+                      (v) => v.color === r.variantColor,
+                    );
+                    const thumb =
+                      matchedVariant?.images?.[0] || r.product?.images?.[0];
 
                     return (
-                      <tr key={r._id} className="hover:bg-[#172620]/40 transition-colors align-top">
+                      <tr
+                        key={r._id}
+                        className="hover:bg-[#172620]/40 transition-colors align-top"
+                      >
                         {/* Product */}
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-3 min-w-[180px]">
                             <div className="w-10 h-10 rounded-sm bg-black border border-[#30463B]/50 overflow-hidden shrink-0">
                               {thumb ? (
-                                <img src={thumb} alt={r.product?.name} className="w-full h-full object-cover" />
+                                <img
+                                  src={thumb}
+                                  alt={r.product?.name}
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
-                                <Watch size={16} className="m-auto mt-2.5 text-gray-600" />
+                                <Watch
+                                  size={16}
+                                  className="m-auto mt-2.5 text-gray-600"
+                                />
                               )}
                             </div>
                             <div>
                               <p className="font-medium text-white line-clamp-1">
-                                {r.product?.name || 'Product'}
+                                {r.product?.name || "Product"}
                               </p>
                               {r.variantColor && (
                                 <p className="text-[10px] text-[#D4AF37] uppercase tracking-wider">
@@ -176,18 +208,24 @@ const AdminReviews = () => {
 
                         {/* Customer */}
                         <td className="py-4 px-4 min-w-[150px]">
-                          <p className="text-white font-medium">{r.user?.name || 'Customer'}</p>
-                          <p className="text-[10px] text-[#D0C5AF]/60">{r.user?.email || ''}</p>
+                          <p className="text-white font-medium">
+                            {r.user?.name || "Customer"}
+                          </p>
+                          <p className="text-[10px] text-[#D0C5AF]/60">
+                            {r.user?.email || ""}
+                          </p>
                         </td>
 
                         {/* Order ID */}
                         <td className="py-4 px-4 font-mono text-[11px] text-[#FFE9B0] whitespace-nowrap">
-                          {r.order?.orderId || 'N/A'}
+                          {r.order?.orderId || "N/A"}
                         </td>
 
                         {/* Rating */}
                         <td className="py-4 px-4 whitespace-nowrap">
-                          <div className="flex items-center gap-0.5">{renderStars(r.rating)}</div>
+                          <div className="flex items-center gap-0.5">
+                            {renderStars(r.rating)}
+                          </div>
                           <span className="text-[10px] text-[#D0C5AF]/60 mt-1 block">
                             {r.rating} / 5
                           </span>
@@ -196,12 +234,18 @@ const AdminReviews = () => {
                         {/* Review Title, Comment & Photos */}
                         <td className="py-4 px-4 max-w-xs">
                           {r.title && (
-                            <p className="font-semibold text-[#FFE9B0] mb-0.5">{r.title}</p>
+                            <p className="font-semibold text-[#FFE9B0] mb-0.5">
+                              {r.title}
+                            </p>
                           )}
                           {r.comment ? (
-                            <p className="text-[#D0C5AF]/80 leading-relaxed line-clamp-3">{r.comment}</p>
+                            <p className="text-[#D0C5AF]/80 leading-relaxed line-clamp-3">
+                              {r.comment}
+                            </p>
                           ) : (
-                            <span className="text-[#D0C5AF]/40 italic text-[11px]">No comment</span>
+                            <span className="text-[#D0C5AF]/40 italic text-[11px]">
+                              No comment
+                            </span>
                           )}
                           {r.images?.length > 0 && (
                             <div className="flex gap-1.5 mt-2 flex-wrap">
@@ -220,10 +264,10 @@ const AdminReviews = () => {
 
                         {/* Date */}
                         <td className="py-4 px-4 text-right text-[11px] text-[#D0C5AF]/60 whitespace-nowrap">
-                          {new Date(r.createdAt).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
+                          {new Date(r.createdAt).toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
                           })}
                         </td>
                       </tr>
@@ -244,8 +288,8 @@ const AdminReviews = () => {
                 onClick={() => setPage(p)}
                 className={`w-8 h-8 rounded-sm text-xs font-semibold cursor-pointer transition-all ${
                   p === page
-                    ? 'bg-[#FFE9B0] text-[#0B1713]'
-                    : 'bg-[#141414] border border-[#30463B]/50 text-[#D0C5AF]/70 hover:text-white'
+                    ? "bg-[#FFE9B0] text-[#0B1713]"
+                    : "bg-[#141414] border border-[#30463B]/50 text-[#D0C5AF]/70 hover:text-white"
                 }`}
               >
                 {p}
@@ -261,7 +305,10 @@ const AdminReviews = () => {
           className="luxury-modal-backdrop cursor-pointer"
           onClick={() => setPreviewImg(null)}
         >
-          <div className="relative max-w-lg w-full p-2" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="relative max-w-lg w-full p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               onClick={() => setPreviewImg(null)}

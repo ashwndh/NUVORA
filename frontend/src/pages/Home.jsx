@@ -1,12 +1,24 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Star, Watch, Heart, Package, LogOut, AlertCircle, Wallet, Gift } from 'lucide-react';
-import { useSelector, useDispatch } from 'react-redux';
-import toast from 'react-hot-toast';
-import { fetchCart } from '../redux/slices/cartSlice';
-import { fetchWishlist } from '../redux/slices/wishlistSlice'; 
-import { useAuth } from '../context/AuthContext';
-import api from '../api/axios';
+import { useState, useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  Search,
+  ShoppingBag,
+  User,
+  Star,
+  Watch,
+  Heart,
+  Package,
+  LogOut,
+  AlertCircle,
+  Wallet,
+  Gift,
+} from "lucide-react";
+import { useSelector, useDispatch } from "react-redux";
+import toast from "react-hot-toast";
+import { fetchCart } from "../redux/slices/cartSlice";
+import { fetchWishlist } from "../redux/slices/wishlistSlice";
+import { useAuth } from "../context/AuthContext";
+import api from "../api/axios";
 
 const Home = () => {
   const { user, logout } = useAuth();
@@ -17,9 +29,9 @@ const Home = () => {
   const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [trendingProducts, setTrendingProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [heroVideoUrl, setHeroVideoUrl] = useState('');
+  const [heroVideoUrl, setHeroVideoUrl] = useState("");
   const [loadingProducts, setLoadingProducts] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
@@ -30,15 +42,18 @@ const Home = () => {
 
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target)
+      ) {
         setShowAccountMenu(false);
       }
       if (searchRef.current && !searchRef.current.contains(e.target)) {
         setShowSearchDropdown(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   // Debounced live search on Home
@@ -53,7 +68,9 @@ const Home = () => {
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await api.get('/products', { params: { search: trimmed, limit: 5 } });
+        const res = await api.get("/products", {
+          params: { search: trimmed, limit: 5 },
+        });
         if (res.data.success) {
           setSearchResults(res.data.products || []);
           setShowSearchDropdown(true);
@@ -68,44 +85,42 @@ const Home = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-    const handleLogout = async () => {
+  const handleLogout = async () => {
     await logout();
     setShowLogoutModal(false);
     setShowAccountMenu(false);
-    toast.success('Signed out successfully');
-    navigate('/login', { replace: true });
+    toast.success("Signed out successfully");
+    navigate("/login", { replace: true });
   };
 
   // Prevent browser back button loop after login
   useEffect(() => {
     if (!user) return;
-    window.history.pushState(null, '', window.location.href);
+    window.history.pushState(null, "", window.location.href);
     const handlePopState = () => {
-      window.history.pushState(null, '', window.location.href);
+      window.history.pushState(null, "", window.location.href);
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, [user]);
 
   // Fetch live products for trending section
   useEffect(() => {
     const loadHomeData = async () => {
-
       try {
         const [prodRes, filterRes] = await Promise.all([
-          api.get('/products?limit=4&sort=best_selling'),
-          api.get('/products/filters'),
+          api.get("/products?limit=4&sort=best_selling"),
+          api.get("/products/filters"),
         ]);
         if (prodRes.data.success) {
           setTrendingProducts(prodRes.data.products || []);
         }
         if (filterRes.data.success) {
           setCategories(filterRes.data.categories || []);
-          setHeroVideoUrl(filterRes.data.heroVideoUrl || '');
+          setHeroVideoUrl(filterRes.data.heroVideoUrl || "");
         }
-        
       } catch (err) {
-        console.error('Failed to load trending products:', err);
+        console.error("Failed to load trending products:", err);
       } finally {
         setLoadingProducts(false);
       }
@@ -120,14 +135,14 @@ const Home = () => {
     if (searchQuery.trim()) {
       navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
     } else {
-      navigate('/shop');
+      navigate("/shop");
     }
   };
 
-// Select categories by priority: Luxury -> Chronograph -> Skeleton.
-// Replace missing categories with the next active category.
+  // Select categories by priority: Luxury -> Chronograph -> Skeleton.
+  // Replace missing categories with the next active category.
   const curatedCategories = (() => {
-    const priorityKeywords = ['luxury', 'chronograph', 'skeleton'];
+    const priorityKeywords = ["luxury", "chronograph", "skeleton"];
     const result = [];
 
     // 1. Pick preferred categories in exact priority order
@@ -135,7 +150,7 @@ const Home = () => {
       const match = categories.find(
         (cat) =>
           cat.name.toLowerCase().includes(keyword) &&
-          !result.some((c) => c._id === cat._id)
+          !result.some((c) => c._id === cat._id),
       );
       if (match) {
         result.push(match);
@@ -154,16 +169,18 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-[#0C0C0C] text-[#F5F0E8] flex flex-col font-sans selection:bg-[#E5C378] selection:text-[#111]">
-      
       {/* ---------------- 1. NAVBAR ---------------- */}
       <header className="absolute top-0 left-0 right-0 z-50 px-6 sm:px-12 py-5 flex items-center justify-between">
         {/* Brand Logo */}
-        <Link to="/" className="text-xl sm:text-2xl font-serif font-bold text-[#D4AF37] tracking-[0.2em]">
+        <Link
+          to="/"
+          className="text-xl sm:text-2xl font-serif font-bold text-[#D4AF37] tracking-[0.2em]"
+        >
           NUVORA
         </Link>
 
         {/* Center Search Bar with Click & Enter functionality */}
-              <form
+        <form
           ref={searchRef}
           onSubmit={handleSearchSubmit}
           className="hidden md:flex items-center w-full max-w-md mx-8 relative"
@@ -171,7 +188,9 @@ const Home = () => {
           <input
             type="text"
             value={searchQuery}
-            onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
+            onFocus={() =>
+              searchResults.length > 0 && setShowSearchDropdown(true)
+            }
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search men's luxury timepieces..."
             className="w-full bg-[#181818]/80 text-xs text-gray-200 placeholder:text-gray-400 pl-5 pr-11 py-2.5 rounded-full border border-gray-700/60 focus:outline-none focus:border-[#D4AF37] transition-colors backdrop-blur-sm"
@@ -187,14 +206,23 @@ const Home = () => {
           {showSearchDropdown && searchQuery.trim() && (
             <div className="absolute left-0 right-0 top-full mt-2 rounded-sm bg-[#0E1A15] border border-[#30463B] shadow-2xl overflow-hidden z-50">
               {searching ? (
-                <p className="px-4 py-3 text-xs text-[#D0C5AF]/60">Searching...</p>
+                <p className="px-4 py-3 text-xs text-[#D0C5AF]/60">
+                  Searching...
+                </p>
               ) : searchResults.length === 0 ? (
-                <p className="px-4 py-3 text-xs text-[#D0C5AF]/60">No timepieces found</p>
+                <p className="px-4 py-3 text-xs text-[#D0C5AF]/60">
+                  No timepieces found
+                </p>
               ) : (
                 <>
                   {searchResults.map((p) => {
                     const img = p.variants?.[0]?.images?.[0] || p.images?.[0];
-                    const price = p.variants?.[0]?.salePrice || p.variants?.[0]?.regularPrice || p.salePrice || p.regularPrice || 0;
+                    const price =
+                      p.variants?.[0]?.salePrice ||
+                      p.variants?.[0]?.regularPrice ||
+                      p.salePrice ||
+                      p.regularPrice ||
+                      0;
                     return (
                       <Link
                         key={p._id}
@@ -203,16 +231,24 @@ const Home = () => {
                         className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#172A21] transition-colors border-b border-[#30463B]/30 last:border-b-0"
                       >
                         <div className="w-10 h-10 rounded-sm bg-black border border-[#30463B]/50 overflow-hidden shrink-0">
-                          {img && <img src={img} alt={p.name} className="w-full h-full object-cover" />}
+                          {img && (
+                            <img
+                              src={img}
+                              alt={p.name}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-white truncate">{p.name}</p>
+                          <p className="text-xs font-medium text-white truncate">
+                            {p.name}
+                          </p>
                           <p className="text-[10px] text-[#D4AF37] uppercase tracking-wider truncate">
-                            {p.brand?.name || p.brand || 'NUVORA'}
+                            {p.brand?.name || p.brand || "NUVORA"}
                           </p>
                         </div>
                         <span className="text-xs font-mono font-bold text-[#FFE9B0] shrink-0">
-                          ₹{Number(price).toLocaleString('en-IN')}
+                          ₹{Number(price).toLocaleString("en-IN")}
                         </span>
                       </Link>
                     );
@@ -232,16 +268,24 @@ const Home = () => {
         {/* Right Icon Actions */}
         <div className="flex items-center gap-5 sm:gap-6 text-gray-300">
           {/* Wishlist */}
-          <Link to="/wishlist" title="Wishlist" className="relative hover:text-[#D4AF37] transition-colors">
+          <Link
+            to="/wishlist"
+            title="Wishlist"
+            className="relative hover:text-[#D4AF37] transition-colors"
+          >
             <Heart size={19} />
             {wishlistItems?.length > 0 && (
               <span className="absolute -top-1.5 -right-2 bg-[#D4AF37] text-[#131313] text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow">
                 {wishlistItems.length}
-    </span>
-  )}
-</Link>
+              </span>
+            )}
+          </Link>
           {/* Shopping Bag with live counter badge */}
-          <Link to="/cart" title="Cart" className="relative hover:text-[#D4AF37] transition-colors">
+          <Link
+            to="/cart"
+            title="Cart"
+            className="relative hover:text-[#D4AF37] transition-colors"
+          >
             <ShoppingBag size={19} />
             {totalItems > 0 && (
               <span className="absolute -top-1.5 -right-2 bg-[#FFE9B0] text-[#131313] text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow">
@@ -249,9 +293,8 @@ const Home = () => {
               </span>
             )}
           </Link>
-          
 
-               {/* User Profile Dropdown / Sign In */}
+          {/* User Profile Dropdown / Sign In */}
           {user ? (
             <div className="relative" ref={accountMenuRef}>
               <button
@@ -262,15 +305,19 @@ const Home = () => {
               >
                 <User size={19} />
                 <span className="hidden lg:inline text-xs text-[#D4AF37] font-medium tracking-wider">
-                  {user.name.split(' ')[0]}
+                  {user.name.split(" ")[0]}
                 </span>
               </button>
 
               {showAccountMenu && (
                 <div className="absolute right-0 mt-3 w-52 rounded-sm bg-[#0E1A15] border border-[#30463B] shadow-2xl py-2 z-50">
                   <div className="px-4 py-2 border-b border-[#30463B]/50">
-                    <p className="text-xs font-semibold text-[#FFE9B0] truncate">{user.name}</p>
-                    <p className="text-[10px] text-[#D0C5AF]/60 truncate">{user.email}</p>
+                    <p className="text-xs font-semibold text-[#FFE9B0] truncate">
+                      {user.name}
+                    </p>
+                    <p className="text-[10px] text-[#D0C5AF]/60 truncate">
+                      {user.email}
+                    </p>
                   </div>
                   <Link
                     to="/profile"
@@ -280,7 +327,7 @@ const Home = () => {
                     <User size={14} />
                     <span>My Profile</span>
                   </Link>
-                   <Link
+                  <Link
                     to="/orders"
                     onClick={() => setShowAccountMenu(false)}
                     className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#D0C5AF] hover:bg-[#172A21] hover:text-[#FFE9B0] transition-colors"
@@ -304,7 +351,7 @@ const Home = () => {
                     <Gift size={14} />
                     <span>Referrals</span>
                   </Link>
-                            <div className="border-t border-[#30463B]/50 mt-1 pt-1">
+                  <div className="border-t border-[#30463B]/50 mt-1 pt-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -329,7 +376,6 @@ const Home = () => {
               <User size={19} />
             </Link>
           )}
-
         </div>
       </header>
 
@@ -337,7 +383,7 @@ const Home = () => {
       <section className="relative min-h-[92vh] flex items-center px-6 sm:px-16 pt-24 pb-16 overflow-hidden">
         {/* Video Background */}
         <div className="absolute inset-0 z-0 overflow-hidden">
-               {heroVideoUrl && (
+          {heroVideoUrl && (
             <video
               src={heroVideoUrl}
               autoPlay
@@ -351,7 +397,7 @@ const Home = () => {
           <div className="absolute inset-0 bg-gradient-to-t from-[#0C0C0C] via-transparent to-black/60" />
         </div>
 
-               {/* Hero Content */}
+        {/* Hero Content */}
         <div className="relative z-10 max-w-xl space-y-6">
           <span className="text-[11px] uppercase tracking-[0.3em] text-[#D4AF37] font-semibold block">
             Exclusive Men&apos;s Haute Horlogerie
@@ -362,7 +408,9 @@ const Home = () => {
           </h1>
 
           <p className="text-xs sm:text-sm text-gray-300/90 leading-relaxed font-light pr-4">
-            An exclusive vault of certified luxury, chronograph, and mechanical timepieces curated exclusively for gentlemen of distinction. Experience horology at its finest.
+            An exclusive vault of certified luxury, chronograph, and mechanical
+            timepieces curated exclusively for gentlemen of distinction.
+            Experience horology at its finest.
           </p>
 
           <div className="pt-2 flex items-center gap-4">
@@ -387,8 +435,11 @@ const Home = () => {
       </section>
 
       {/* ---------------- 3. CURATED COLLECTIONS (Exact Figma) ---------------- */}
-      <section id="collections" className="py-20 px-6 sm:px-16 max-w-7xl mx-auto w-full">
-              {/* Section Header with VIEW ALL */}
+      <section
+        id="collections"
+        className="py-20 px-6 sm:px-16 max-w-7xl mx-auto w-full"
+      >
+        {/* Section Header with VIEW ALL */}
         <div className="flex items-end justify-between mb-10 pb-3 border-b border-gray-800/80">
           <div>
             <h2 className="text-2xl sm:text-3xl font-serif font-medium text-white tracking-wide">
@@ -405,15 +456,14 @@ const Home = () => {
           </Link>
         </div>
 
-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {curatedCategories.length > 0 ? (
             curatedCategories.map((cat, idx) => {
               // Curated luxury background images as fallbacks
               const bgImages = [
-                'https://images.unsplash.com/photo-1526045431048-f857369baa09?auto=format&fit=crop&w=1200&q=85',
-                'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80',
-                'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=800&q=80',
+                "https://images.unsplash.com/photo-1526045431048-f857369baa09?auto=format&fit=crop&w=1200&q=85",
+                "https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80",
+                "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?auto=format&fit=crop&w=800&q=80",
               ];
 
               const isLargeCard = idx === 0;
@@ -423,7 +473,7 @@ const Home = () => {
                   key={cat._id}
                   to={`/shop?category=${cat._id}`}
                   className={`${
-                    isLargeCard ? 'lg:col-span-6' : 'lg:col-span-3'
+                    isLargeCard ? "lg:col-span-6" : "lg:col-span-3"
                   } relative rounded-sm overflow-hidden group min-h-[380px] bg-[#141414] border border-gray-800/80 flex flex-col justify-end p-8`}
                 >
                   {/* First product image or curated fallback */}
@@ -461,14 +511,15 @@ const Home = () => {
               <p className="text-xs text-gray-400 uppercase tracking-wider">
                 No active categories found in vault.
               </p>
-              <Link to="/shop" className="luxury-btn-gold mt-4 inline-block text-xs">
+              <Link
+                to="/shop"
+                className="luxury-btn-gold mt-4 inline-block text-xs"
+              >
                 Explore All Timepieces
               </Link>
             </div>
           )}
         </div>
-
-
       </section>
 
       {/* ---------------- 4. TRENDING MASTERPIECES (Exact Figma + Functional Links) ---------------- */}
@@ -504,15 +555,20 @@ const Home = () => {
           ) : trendingProducts.length === 0 ? (
             <div className="col-span-4 text-center py-16 luxury-panel">
               <Watch size={40} className="mx-auto text-gray-600 mb-3" />
-              <p className="text-xs text-gray-400">No timepieces currently available.</p>
+              <p className="text-xs text-gray-400">
+                No timepieces currently available.
+              </p>
               <Link to="/shop" className="luxury-btn-gold mt-4 inline-block">
                 Visit Catalog
               </Link>
             </div>
           ) : (
             trendingProducts.map((watch) => {
-              const hasDiscount = watch.salePrice && watch.salePrice < watch.regularPrice;
-              const effectivePrice = hasDiscount ? watch.salePrice : watch.regularPrice;
+              const hasDiscount =
+                watch.salePrice && watch.salePrice < watch.regularPrice;
+              const effectivePrice = hasDiscount
+                ? watch.salePrice
+                : watch.regularPrice;
 
               return (
                 <Link
@@ -556,10 +612,17 @@ const Home = () => {
 
                       {/* Stars Rating */}
                       <div className="flex items-center justify-center gap-1.5 mt-2">
-                        <span className="text-xs text-gray-300 font-medium">4.9</span>
+                        <span className="text-xs text-gray-300 font-medium">
+                          4.9
+                        </span>
                         <div className="flex text-[#D4AF37]">
                           {[...Array(5)].map((_, i) => (
-                            <Star key={i} size={11} fill="#D4AF37" strokeWidth={0} />
+                            <Star
+                              key={i}
+                              size={11}
+                              fill="#D4AF37"
+                              strokeWidth={0}
+                            />
                           ))}
                         </div>
                       </div>
@@ -567,7 +630,7 @@ const Home = () => {
 
                     <div className="mt-4 pt-3 border-t border-gray-800/60">
                       <span className="text-base font-bold text-white tracking-wide">
-                        ₹{effectivePrice.toLocaleString('en-IN')}
+                        ₹{effectivePrice.toLocaleString("en-IN")}
                       </span>
                     </div>
                   </div>
@@ -607,7 +670,6 @@ const Home = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

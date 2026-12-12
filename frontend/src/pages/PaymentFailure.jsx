@@ -1,10 +1,16 @@
-import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { XCircle, RotateCcw, ShoppingBag, ArrowLeft, Loader2 } from 'lucide-react';
-import toast from 'react-hot-toast';
-import Navbar from '../components/Navbar';
-import api from '../api/axios';
-import RetryPaymentModal from './RetryPaymentModal';
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  XCircle,
+  RotateCcw,
+  ShoppingBag,
+  ArrowLeft,
+  Loader2,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import Navbar from "../components/Navbar";
+import api from "../api/axios";
+import RetryPaymentModal from "./RetryPaymentModal";
 
 const PaymentFailure = () => {
   const location = useLocation();
@@ -15,35 +21,39 @@ const PaymentFailure = () => {
   const {
     amount = 0,
     failedOrder = null,
-    errorReason = 'Your online transaction could not be completed or was cancelled.',
+    errorReason = "Your online transaction could not be completed or was cancelled.",
   } = location.state || {};
 
-    const handleRetryPayment = async () => {
+  const handleRetryPayment = async () => {
     setRetrying(true);
     try {
       let targetOrderId = failedOrder?._id;
       if (!targetOrderId) {
-        const ordersRes = await api.get('/orders/my-orders');        const latestFailed = (ordersRes.data?.orders || []).find(
-          (o) => o.orderStatus === 'Payment Failed' || o.paymentStatus === 'Failed'
+        const ordersRes = await api.get("/orders/my-orders");
+        const latestFailed = (ordersRes.data?.orders || []).find(
+          (o) =>
+            o.orderStatus === "Payment Failed" || o.paymentStatus === "Failed",
         );
         targetOrderId = latestFailed?._id;
       }
 
       if (!targetOrderId) {
-        toast.error('No pending failed order found');
-        navigate('/orders');
+        toast.error("No pending failed order found");
+        navigate("/orders");
         return;
       }
 
       const res = await api.get(`/payments/retry-check/${targetOrderId}`);
-           if (res.data.success) {
+      if (res.data.success) {
         if (!res.data.allInStock) {
-          toast.error('Some items are out of stock. Please review and select available items.');
+          toast.error(
+            "Some items are out of stock. Please review and select available items.",
+          );
         }
         setRetryModalData(res.data);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to retry payment');
+      toast.error(err.response?.data?.message || "Unable to retry payment");
     } finally {
       setRetrying(false);
     }
@@ -75,20 +85,24 @@ const PaymentFailure = () => {
             <div className="bg-[#121212] border border-[#30463B]/60 rounded-sm p-4 flex justify-between items-center text-xs">
               <span className="text-[#D0C5AF]/60">Attempted Amount</span>
               <span className="text-[#FFE9B0] font-mono font-bold text-base">
-                ₹{Number(amount).toLocaleString('en-IN')}
+                ₹{Number(amount).toLocaleString("en-IN")}
               </span>
             </div>
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                    <button
+            <button
               type="button"
               disabled={retrying}
               onClick={handleRetryPayment}
               className="luxury-btn-gold flex-1 flex items-center justify-center gap-2 py-3 text-xs cursor-pointer"
             >
-              {retrying ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-              <span>{retrying ? 'Loading...' : 'Retry Payment'}</span>
+              {retrying ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <RotateCcw size={15} />
+              )}
+              <span>{retrying ? "Loading..." : "Retry Payment"}</span>
             </button>
 
             <Link
@@ -108,9 +122,12 @@ const PaymentFailure = () => {
             <span>Continue Shopping</span>
           </Link>
         </div>
-          </main>
+      </main>
 
-      <RetryPaymentModal retryData={retryModalData} onClose={() => setRetryModalData(null)} />
+      <RetryPaymentModal
+        retryData={retryModalData}
+        onClose={() => setRetryModalData(null)}
+      />
     </div>
   );
 };

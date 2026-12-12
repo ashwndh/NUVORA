@@ -1,6 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
-import Navbar from '../components/Navbar';
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import Navbar from "../components/Navbar";
 
 const NotFound = () => {
   const navigate = useNavigate();
@@ -11,7 +11,6 @@ const NotFound = () => {
 
       <main className="flex-1 flex items-center justify-center px-6 py-24">
         <div className="max-w-md w-full text-center space-y-6">
-          
           {/* Simple Bold Red 404 Accent */}
           <div className="text-red-500 font-mono font-bold text-6xl tracking-widest">
             404
@@ -43,7 +42,6 @@ const NotFound = () => {
               Back to Home
             </Link>
           </div>
-
         </div>
       </main>
     </div>

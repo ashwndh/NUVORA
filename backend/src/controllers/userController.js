@@ -10,7 +10,7 @@ import {
   updateAddressService,
   deleteAddressService,
   uploadProfileImageService,
-} from '../services/userService.js';
+} from "../services/userService.js";
 
 // get Profile Details
 export const getUserProfile = async (req, res, next) => {
@@ -23,13 +23,13 @@ export const getUserProfile = async (req, res, next) => {
   }
 };
 
-// update Profile 
+// update Profile
 export const updateUserProfile = async (req, res, next) => {
   try {
     const updatedUser = await updateUserProfileService(req.user._id, req.body);
     res.status(200).json({
       success: true,
-      message: 'Profile updated successfully',
+      message: "Profile updated successfully",
       user: {
         _id: updatedUser._id,
         name: updatedUser.name,
@@ -73,7 +73,10 @@ export const sendCurrentEmailOtp = async (req, res, next) => {
 // verify Current Email OTP
 export const verifyCurrentEmailOtp = async (req, res, next) => {
   try {
-    const result = await verifyCurrentEmailOtpService(req.user._id, req.body.otp);
+    const result = await verifyCurrentEmailOtpService(
+      req.user._id,
+      req.body.otp,
+    );
     res.status(200).json({ success: true, message: result.message });
   } catch (error) {
     if (error.statusCode) res.status(error.statusCode);
@@ -84,7 +87,10 @@ export const verifyCurrentEmailOtp = async (req, res, next) => {
 // send OTP to New Email
 export const sendEmailChangeOtp = async (req, res, next) => {
   try {
-    const result = await sendEmailChangeOtpService(req.user._id, req.body.newEmail);
+    const result = await sendEmailChangeOtpService(
+      req.user._id,
+      req.body.newEmail,
+    );
     res.status(200).json({
       success: true,
       message: `OTP sent to your new email (${result.newEmail})`,
@@ -101,7 +107,7 @@ export const verifyEmailChangeOtp = async (req, res, next) => {
     const result = await verifyEmailChangeOtpService(req.user._id, req.body);
     res.status(200).json({
       success: true,
-      message: 'Email updated successfully',
+      message: "Email updated successfully",
       email: result.email,
     });
   } catch (error) {
@@ -116,7 +122,7 @@ export const addAddress = async (req, res, next) => {
     const addresses = await addAddressService(req.user._id, req.body);
     res.status(201).json({
       success: true,
-      message: 'Address added successfully',
+      message: "Address added successfully",
       addresses,
     });
   } catch (error) {
@@ -128,10 +134,14 @@ export const addAddress = async (req, res, next) => {
 // update Address
 export const updateAddress = async (req, res, next) => {
   try {
-    const addresses = await updateAddressService(req.user._id, req.params.addressId, req.body);
+    const addresses = await updateAddressService(
+      req.user._id,
+      req.params.addressId,
+      req.body,
+    );
     res.status(200).json({
       success: true,
-      message: 'Address updated successfully',
+      message: "Address updated successfully",
       addresses,
     });
   } catch (error) {
@@ -143,10 +153,13 @@ export const updateAddress = async (req, res, next) => {
 // delete Address
 export const deleteAddress = async (req, res, next) => {
   try {
-    const addresses = await deleteAddressService(req.user._id, req.params.addressId);
+    const addresses = await deleteAddressService(
+      req.user._id,
+      req.params.addressId,
+    );
     res.status(200).json({
       success: true,
-      message: 'Delete the address successfully',
+      message: "Delete the address successfully",
       addresses,
     });
   } catch (error) {
@@ -160,13 +173,13 @@ export const uploadProfileImage = async (req, res, next) => {
   try {
     if (!req.file) {
       res.status(400);
-      throw new Error('Please select an image file to upload');
+      throw new Error("Please select an image file to upload");
     }
 
     const result = await uploadProfileImageService(req.user._id, req.file);
     res.status(200).json({
       success: true,
-      message: 'Profile image uploaded successfully',
+      message: "Profile image uploaded successfully",
       profileImage: result.profileImage,
       user: result.user,
     });

@@ -1,47 +1,55 @@
-import jwt from 'jsonwebtoken';
-import User from '../models/userModel.js';
+import jwt from "jsonwebtoken";
+import User from "../models/userModel.js";
 
 // verifies the Access Token
 export const protect = async (req, res, next) => {
   let token;
 
   // Check authorization header or cookies
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  } else if (req.cookies && (req.cookies.accessToken || req.cookies.user_jwt || req.cookies.jwt)) {
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith("Bearer")
+  ) {
+    token = req.headers.authorization.split(" ")[1];
+  } else if (
+    req.cookies &&
+    (req.cookies.accessToken || req.cookies.user_jwt || req.cookies.jwt)
+  ) {
     token = req.cookies.accessToken || req.cookies.user_jwt || req.cookies.jwt;
   }
 
   if (!token) {
     res.status(401);
-    return next(new Error('Access token required. Please login.'));
+    return next(new Error("Access token required. Please login."));
   }
 
-    try {
-
-      // Verify JWT using the appropriate secret.
-      let decoded;
+  try {
+    // Verify JWT using the appropriate secret.
+    let decoded;
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {
-      decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET);
+      decoded = jwt.verify(
+        token,
+        process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET,
+      );
     }
-    const user = await User.findById(decoded.userId).select('-password');
+    const user = await User.findById(decoded.userId).select("-password");
     if (!user) {
       res.status(401);
-      return next(new Error('User not found'));
+      return next(new Error("User not found"));
     }
     if (user.isBlocked) {
       res.status(403);
-      return next(new Error('You are blocked'));
+      return next(new Error("You are blocked"));
     }
 
     req.user = user;
     next();
   } catch (error) {
-// Return 401 to trigger token refresh.
+    // Return 401 to trigger token refresh.
     res.status(401);
-    return next(new Error('Access token expired or invalid'));
+    return next(new Error("Access token expired or invalid"));
   }
 };
 
@@ -49,50 +57,57 @@ export const protect = async (req, res, next) => {
 export const adminProtect = async (req, res, next) => {
   let token;
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  } else if (req.cookies && (req.cookies.accessToken || req.cookies.admin_jwt || req.cookies.jwt)) {
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith("Bearer")
+  ) {
+    token = req.headers.authorization.split(" ")[1];
+  } else if (
+    req.cookies &&
+    (req.cookies.accessToken || req.cookies.admin_jwt || req.cookies.jwt)
+  ) {
     token = req.cookies.accessToken || req.cookies.admin_jwt || req.cookies.jwt;
   }
 
   if (!token) {
     res.status(401);
-    return next(new Error('Admin access token required.'));
+    return next(new Error("Admin access token required."));
   }
 
   try {
-
     // Verify admin JWT using the correct secret.
     let decoded;
-        try {
+    try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (e) {
-      decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET);
+      decoded = jwt.verify(
+        token,
+        process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET,
+      );
     }
-    const user = await User.findById(decoded.userId).select('-password');
-    if (!user || user.role !== 'admin') {
+    const user = await User.findById(decoded.userId).select("-password");
+    if (!user || user.role !== "admin") {
       res.status(403);
-      return next(new Error('Not authorized as admin'));
+      return next(new Error("Not authorized as admin"));
     }
     if (user.isBlocked) {
       res.status(403);
-      return next(new Error('Your admin account has been blocked'));
+      return next(new Error("Your admin account has been blocked"));
     }
 
     req.user = user;
     next();
   } catch (error) {
     res.status(401);
-    return next(new Error('Admin token expired or invalid'));
+    return next(new Error("Admin token expired or invalid"));
   }
 };
 
 export const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
+  if (req.user && req.user.role === "admin") {
     next();
   } else {
     res.status(403);
-    return next(new Error('Not authorized as admin'));
+    return next(new Error("Not authorized as admin"));
   }
 };
-

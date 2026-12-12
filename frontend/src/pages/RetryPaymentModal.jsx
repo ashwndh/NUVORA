@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { X, AlertTriangle, Check, Lock } from 'lucide-react';
-import toast from 'react-hot-toast';
-import api from '../api/axios';
-import { useAuth } from '../context/AuthContext';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { X, AlertTriangle, Check, Lock } from "lucide-react";
+import toast from "react-hot-toast";
+import api from "../api/axios";
+import { useAuth } from "../context/AuthContext";
 
 export const openRazorpayForRetry = async ({
   orderId,
@@ -14,31 +14,31 @@ export const openRazorpayForRetry = async ({
   navigate,
   onSuccess,
 }) => {
-  const { data } = await api.post('/payments/create-order', { amount });
-  if (!data.success) throw new Error('Failed to initialize Razorpay');
+  const { data } = await api.post("/payments/create-order", { amount });
+  if (!data.success) throw new Error("Failed to initialize Razorpay");
 
   const options = {
     key: data.key,
     amount: data.order.amount,
     currency: data.order.currency,
-    name: 'NUVORA',
+    name: "NUVORA",
     description: `Retry Payment #${orderNumber}`,
     order_id: data.order.id,
     prefill: {
-      name: user?.name || '',
-      email: user?.email || '',
-      contact: user?.phone || '',
+      name: user?.name || "",
+      email: user?.email || "",
+      contact: user?.phone || "",
     },
-    theme: { color: '#FFE9B0' },
+    theme: { color: "#FFE9B0" },
     handler: async (response) => {
       try {
-        const verifyRes = await api.post('/payments/retry-verify', {
+        const verifyRes = await api.post("/payments/retry-verify", {
           orderId,
           selectedItemIds,
           ...response,
         });
         if (verifyRes.data.success) {
-          toast.success('Payment successful! Order confirmed.');
+          toast.success("Payment successful! Order confirmed.");
           if (onSuccess) onSuccess(verifyRes.data.order);
           navigate(`/order-success/${verifyRes.data.order._id}`, {
             state: { order: verifyRes.data.order },
@@ -46,16 +46,19 @@ export const openRazorpayForRetry = async ({
           });
         }
       } catch (err) {
-        toast.error(err.response?.data?.message || 'Payment verification failed');
+        toast.error(
+          err.response?.data?.message || "Payment verification failed",
+        );
       }
     },
   };
 
-    options.modal = {
+  options.modal = {
     ondismiss: () => {
-      navigate('/payment-failed', {
+      navigate("/payment-failed", {
         state: {
-          errorReason: 'Payment popup was closed before completing the transaction.',
+          errorReason:
+            "Payment popup was closed before completing the transaction.",
           amount,
           failedOrder: {
             _id: orderId,
@@ -70,10 +73,12 @@ export const openRazorpayForRetry = async ({
   };
 
   const rzp = new window.Razorpay(options);
-  rzp.on('payment.failed', (resp) => {
-    const reason = resp.error?.description || 'Online payment failed.';
-    try { rzp.close(); } catch {}
-    navigate('/payment-failed', {
+  rzp.on("payment.failed", (resp) => {
+    const reason = resp.error?.description || "Online payment failed.";
+    try {
+      rzp.close();
+    } catch {}
+    navigate("/payment-failed", {
       state: {
         errorReason: reason,
         amount,
@@ -94,20 +99,27 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [selectedIds, setSelectedIds] = useState([]);
-  const [paymentMethod, setPaymentMethod] = useState('RAZORPAY');
+  const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     if (retryData?.items) {
-      setSelectedIds(retryData.items.filter((i) => i.inStock).map((i) => i._id));
-      setPaymentMethod('RAZORPAY');
+      setSelectedIds(
+        retryData.items.filter((i) => i.inStock).map((i) => i._id),
+      );
+      setPaymentMethod("RAZORPAY");
     }
   }, [retryData]);
 
   if (!retryData) return null;
 
-  const selectedItems = (retryData.items || []).filter((i) => selectedIds.includes(i._id));
-  const subtotal = selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const selectedItems = (retryData.items || []).filter((i) =>
+    selectedIds.includes(i._id),
+  );
+  const subtotal = selectedItems.reduce(
+    (sum, i) => sum + i.price * i.quantity,
+    0,
+  );
   const tax = Math.round(subtotal * 0.18);
   const threshold = retryData.shippingConfig?.freeShippingThreshold ?? 2999;
   const charge = retryData.shippingConfig?.deliveryCharge ?? 150;
@@ -116,34 +128,46 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
   let couponDiscount = 0;
   if (coupon && subtotal >= (coupon.minOrder || 0) && subtotal > 0) {
     couponDiscount =
-      coupon.type === 'percentage'
-        ? Math.min(Math.round((subtotal * coupon.value) / 100), coupon.maxDiscount || Infinity)
+      coupon.type === "percentage"
+        ? Math.min(
+            Math.round((subtotal * coupon.value) / 100),
+            coupon.maxDiscount || Infinity,
+          )
         : Math.min(coupon.value, subtotal);
-  } else if (!coupon && selectedIds.length === (retryData.items || []).length && subtotal > 0) {
+  } else if (
+    !coupon &&
+    selectedIds.length === (retryData.items || []).length &&
+    subtotal > 0
+  ) {
     couponDiscount = retryData.couponDiscount || 0;
   }
-  const finalTotal = Math.max(0, subtotal + tax + shippingCharge - couponDiscount);
+  const finalTotal = Math.max(
+    0,
+    subtotal + tax + shippingCharge - couponDiscount,
+  );
   const walletBalance = retryData.walletBalance || 0;
   const toggleItem = (id) => {
     setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   };
 
   const handlePayNow = async () => {
     if (selectedIds.length === 0 || finalTotal <= 0) {
-      toast.error('Please select at least one in-stock item');
+      toast.error("Please select at least one in-stock item");
       return;
     }
 
-    if (paymentMethod === 'WALLET' && walletBalance < finalTotal) {
-      toast.error(`Insufficient wallet balance. Available: ₹${walletBalance.toLocaleString('en-IN')}`);
+    if (paymentMethod === "WALLET" && walletBalance < finalTotal) {
+      toast.error(
+        `Insufficient wallet balance. Available: ₹${walletBalance.toLocaleString("en-IN")}`,
+      );
       return;
     }
 
     try {
       setPaying(true);
-      if (paymentMethod === 'RAZORPAY') {
+      if (paymentMethod === "RAZORPAY") {
         await openRazorpayForRetry({
           orderId: retryData.orderId,
           orderNumber: retryData.orderNumber,
@@ -157,13 +181,13 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           },
         });
       } else {
-        const res = await api.post('/payments/retry-complete', {
+        const res = await api.post("/payments/retry-complete", {
           orderId: retryData.orderId,
           selectedItemIds: selectedIds,
           paymentMethod,
         });
         if (res.data.success) {
-          toast.success(res.data.message || 'Order confirmed!');
+          toast.success(res.data.message || "Order confirmed!");
           if (onSuccess) onSuccess(res.data.order);
           onClose();
           navigate(`/order-success/${res.data.order._id}`, {
@@ -173,7 +197,7 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
         }
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to complete payment');
+      toast.error(err.response?.data?.message || "Unable to complete payment");
     } finally {
       setPaying(false);
     }
@@ -183,17 +207,28 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
     <div className="luxury-modal-backdrop">
       <div className="luxury-modal-box max-w-lg w-full space-y-4">
         <div className="flex items-center justify-between border-b border-[#30463B]/50 pb-3">
-          <h3 className="luxury-modal-title !mb-0">RETRY PAYMENT — #{retryData.orderNumber}</h3>
-          <button type="button" onClick={onClose} className="text-[#D0C5AF]/60 hover:text-white cursor-pointer">
+          <h3 className="luxury-modal-title !mb-0">
+            RETRY PAYMENT — #{retryData.orderNumber}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[#D0C5AF]/60 hover:text-white cursor-pointer"
+          >
             <X size={18} />
           </button>
         </div>
 
         {!retryData.allInStock && (
           <div className="p-3 rounded-sm bg-amber-950/30 border border-amber-500/40 flex items-start gap-2.5 text-xs text-amber-200">
-            <AlertTriangle size={16} className="shrink-0 mt-0.5 text-[#FFE9B0]" />
+            <AlertTriangle
+              size={16}
+              className="shrink-0 mt-0.5 text-[#FFE9B0]"
+            />
             <span>
-              Some item(s) in this order are currently out of stock. Uncheck unavailable items and tick the available items you wish to purchase.
+              Some item(s) in this order are currently out of stock. Uncheck
+              unavailable items and tick the available items you wish to
+              purchase.
             </span>
           </div>
         )}
@@ -207,28 +242,33 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
                 onClick={() => item.inStock && toggleItem(item._id)}
                 className={`p-3 rounded-sm border flex items-center justify-between gap-3 transition-colors ${
                   !item.inStock
-                    ? 'bg-[#121212]/60 border-red-500/30 opacity-60 cursor-not-allowed'
+                    ? "bg-[#121212]/60 border-red-500/30 opacity-60 cursor-not-allowed"
                     : checked
-                    ? 'bg-[#172A21]/60 border-[#FFE9B0]/60 cursor-pointer'
-                    : 'bg-[#0B1713] border-[#30463B]/50 cursor-pointer'
+                      ? "bg-[#172A21]/60 border-[#FFE9B0]/60 cursor-pointer"
+                      : "bg-[#0B1713] border-[#30463B]/50 cursor-pointer"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 ${
                       !item.inStock
-                        ? 'border-red-500/50 bg-red-950/30'
+                        ? "border-red-500/50 bg-red-950/30"
                         : checked
-                        ? 'bg-[#FFE9B0] border-[#FFE9B0] text-[#0B1713]'
-                        : 'border-[#D0C5AF]/40'
+                          ? "bg-[#FFE9B0] border-[#FFE9B0] text-[#0B1713]"
+                          : "border-[#D0C5AF]/40"
                     }`}
                   >
-                    {checked && item.inStock && <Check size={12} strokeWidth={3} />}
+                    {checked && item.inStock && (
+                      <Check size={12} strokeWidth={3} />
+                    )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-white truncate">{item.name}</p>
+                    <p className="text-xs font-medium text-white truncate">
+                      {item.name}
+                    </p>
                     <p className="text-[10px] text-[#D0C5AF]/70">
-                      Qty: {item.quantity} • ₹{item.price.toLocaleString('en-IN')}
+                      Qty: {item.quantity} • ₹
+                      {item.price.toLocaleString("en-IN")}
                     </p>
                   </div>
                 </div>
@@ -236,11 +276,11 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
                 <span
                   className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-sm shrink-0 ${
                     item.inStock
-                      ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-red-950/60 text-red-300 border border-red-500/30'
+                      ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30"
+                      : "bg-red-950/60 text-red-300 border border-red-500/30"
                   }`}
                 >
-                  {item.inStock ? 'In Stock' : 'Out of Stock'}
+                  {item.inStock ? "In Stock" : "Out of Stock"}
                 </span>
               </div>
             );
@@ -252,11 +292,19 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           <p className="text-[10px] uppercase tracking-widest text-[#D0C5AF]/70 font-semibold">
             Select Payment Method
           </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             {[
-              { id: 'RAZORPAY', label: 'Razorpay Online', disabled: false },
-              { id: 'WALLET', label: `Wallet (₹${walletBalance.toLocaleString('en-IN')})`, disabled: false },
-              { id: 'COD', label: 'Cash on Delivery', disabled: finalTotal > 60000 },
+              { id: "RAZORPAY", label: "Razorpay Online", disabled: false },
+              {
+                id: "WALLET",
+                label: `Wallet (₹${walletBalance.toLocaleString("en-IN")})`,
+                disabled: false,
+              },
+              {
+                id: "COD",
+                label: "Cash on Delivery",
+                disabled: finalTotal > 60000,
+              },
             ].map((m) => (
               <button
                 key={m.id}
@@ -265,10 +313,10 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
                 onClick={() => !m.disabled && setPaymentMethod(m.id)}
                 className={`p-2.5 rounded-sm border text-center font-medium transition-colors ${
                   m.disabled
-                    ? 'bg-[#0B1713]/50 border-[#30463B]/30 text-[#D0C5AF]/40 cursor-not-allowed'
+                    ? "bg-[#0B1713]/50 border-[#30463B]/30 text-[#D0C5AF]/40 cursor-not-allowed"
                     : paymentMethod === m.id
-                    ? 'bg-[#FFE9B0]/15 border-[#FFE9B0] text-[#FFE9B0] cursor-pointer'
-                    : 'bg-[#0B1713] border-[#30463B]/60 text-[#D0C5AF]/80 hover:border-[#FFE9B0]/40 cursor-pointer'
+                      ? "bg-[#FFE9B0]/15 border-[#FFE9B0] text-[#FFE9B0] cursor-pointer"
+                      : "bg-[#0B1713] border-[#30463B]/60 text-[#D0C5AF]/80 hover:border-[#FFE9B0]/40 cursor-pointer"
                 }`}
               >
                 {m.label}
@@ -282,30 +330,34 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           )}
         </div>
 
-               <div className="p-3 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-1 text-xs">
+        <div className="p-3 rounded-sm bg-[#0B1713] border border-[#30463B]/60 space-y-1 text-xs">
           <div className="flex justify-between text-[#D0C5AF]/75">
             <span>Subtotal</span>
-            <span>₹{subtotal.toLocaleString('en-IN')}</span>
+            <span>₹{subtotal.toLocaleString("en-IN")}</span>
           </div>
-          
+
           {couponDiscount > 0 && (
             <div className="flex justify-between text-emerald-400">
-              <span>Coupon ({retryData.couponCode || 'Applied'})</span>
-              <span>- ₹{couponDiscount.toLocaleString('en-IN')}</span>
+              <span>Coupon ({retryData.couponCode || "Applied"})</span>
+              <span>- ₹{couponDiscount.toLocaleString("en-IN")}</span>
             </div>
           )}
           <div className="flex justify-between text-[#D0C5AF]/75">
             <span>GST (18%) + Shipping</span>
-            <span>₹{(tax + shippingCharge).toLocaleString('en-IN')}</span>
+            <span>₹{(tax + shippingCharge).toLocaleString("en-IN")}</span>
           </div>
           <div className="flex justify-between font-bold text-[#FFE9B0] pt-1.5 border-t border-[#30463B]/40 text-sm">
             <span>Total Payable</span>
-            <span>₹{finalTotal.toLocaleString('en-IN')}</span>
+            <span>₹{finalTotal.toLocaleString("en-IN")}</span>
           </div>
         </div>
 
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="luxury-btn-outline !py-2 !px-4 text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="luxury-btn-outline !py-2 !px-4 text-xs"
+          >
             Cancel
           </button>
           <button
@@ -316,10 +368,10 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           >
             <Lock size={13} />
             {paying
-              ? 'Processing...'
-              : paymentMethod === 'COD'
-              ? `Confirm COD (₹${finalTotal.toLocaleString('en-IN')})`
-              : `Pay ₹${finalTotal.toLocaleString('en-IN')}`}
+              ? "Processing..."
+              : paymentMethod === "COD"
+                ? `Confirm COD (₹${finalTotal.toLocaleString("en-IN")})`
+                : `Pay ₹${finalTotal.toLocaleString("en-IN")}`}
           </button>
         </div>
       </div>

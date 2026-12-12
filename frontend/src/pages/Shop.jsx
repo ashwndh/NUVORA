@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from "react";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import {
   Search,
   X,
@@ -9,17 +9,17 @@ import {
   RotateCcw,
   Watch,
   Heart,
-} from 'lucide-react';
-import Navbar from '../components/Navbar';
-import api from '../api/axios';
-import { useDispatch, useSelector } from 'react-redux';
-import toast from 'react-hot-toast';
-import { toggleWishlist } from '../redux/slices/wishlistSlice';
-import { useAuth } from '../context/AuthContext';
+} from "lucide-react";
+import Navbar from "../components/Navbar";
+import api from "../api/axios";
+import { useDispatch, useSelector } from "react-redux";
+import toast from "react-hot-toast";
+import { toggleWishlist } from "../redux/slices/wishlistSlice";
+import { useAuth } from "../context/AuthContext";
 
 const Shop = () => {
   const [searchParams] = useSearchParams();
-    const navigate = useNavigate();
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user } = useAuth();
   const { items: wishlistItems } = useSelector((state) => state.wishlist);
@@ -29,20 +29,22 @@ const Shop = () => {
     e.stopPropagation();
 
     if (!user) {
-      toast.error('Please sign in to save timepieces to your wishlist.');
-      navigate('/login', { state: { from: '/shop' } });
+      toast.error("Please sign in to save timepieces to your wishlist.");
+      navigate("/login", { state: { from: "/shop" } });
       return;
     }
 
     const variantPhoto =
-      (defaultVariant?.images && defaultVariant.images[0]) || product.images?.[0] || null;
+      (defaultVariant?.images && defaultVariant.images[0]) ||
+      product.images?.[0] ||
+      null;
 
     const resultAction = await dispatch(
       toggleWishlist({
         ...product,
         selectedVariant: defaultVariant,
         displayImage: variantPhoto,
-      })
+      }),
     );
 
     if (toggleWishlist.fulfilled.match(resultAction)) {
@@ -50,15 +52,15 @@ const Shop = () => {
         ? `${product._id}-${defaultVariant.color}`
         : `${product._id}-default`;
       const nowInWishlist = resultAction.payload.some(
-        (item) => (item.wishlistKey || item._id) === targetKey
+        (item) => (item.wishlistKey || item._id) === targetKey,
       );
       toast.success(
         nowInWishlist
           ? `Saved "${product.name}" to your wishlist`
-          : `Removed "${product.name}" from wishlist`
+          : `Removed "${product.name}" from wishlist`,
       );
     } else {
-      toast.error(resultAction.payload || 'Failed to update wishlist');
+      toast.error(resultAction.payload || "Failed to update wishlist");
     }
   };
 
@@ -69,16 +71,30 @@ const Shop = () => {
   const [loading, setLoading] = useState(true);
 
   // Filter & Query States (Initialize from URL or default)
-  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
-  const [activeSearch, setActiveSearch] = useState(searchParams.get('search') || '');
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
-  const [selectedBrand, setSelectedBrand] = useState(searchParams.get('brand') || 'all');
-  const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
-  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
-  const [debouncedMinPrice, setDebouncedMinPrice] = useState(searchParams.get('minPrice') || '');
-  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState(searchParams.get('maxPrice') || '');
-  const [sort, setSort] = useState(searchParams.get('sort') || 'newest');
-  const [currentPage, setCurrentPage] = useState(parseInt(searchParams.get('page'), 10) || 1);
+  const [searchInput, setSearchInput] = useState(
+    searchParams.get("search") || "",
+  );
+  const [activeSearch, setActiveSearch] = useState(
+    searchParams.get("search") || "",
+  );
+  const [selectedCategory, setSelectedCategory] = useState(
+    searchParams.get("category") || "all",
+  );
+  const [selectedBrand, setSelectedBrand] = useState(
+    searchParams.get("brand") || "all",
+  );
+  const [minPrice, setMinPrice] = useState(searchParams.get("minPrice") || "");
+  const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || "");
+  const [debouncedMinPrice, setDebouncedMinPrice] = useState(
+    searchParams.get("minPrice") || "",
+  );
+  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState(
+    searchParams.get("maxPrice") || "",
+  );
+  const [sort, setSort] = useState(searchParams.get("sort") || "newest");
+  const [currentPage, setCurrentPage] = useState(
+    parseInt(searchParams.get("page"), 10) || 1,
+  );
 
   // Pagination info
   const [pagination, setPagination] = useState({
@@ -94,19 +110,19 @@ const Shop = () => {
   useEffect(() => {
     const fetchMetadata = async () => {
       try {
-        const response = await api.get('/products/filters');
+        const response = await api.get("/products/filters");
         if (response.data.success) {
           setCategories(response.data.categories || []);
           setBrands(response.data.brands || []);
         }
       } catch (error) {
-        console.error('Failed to load filter metadata:', error);
+        console.error("Failed to load filter metadata:", error);
       }
     };
     fetchMetadata();
   }, []);
 
-   // Debounce search input
+  // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
       const trimmed = searchInput.trim();
@@ -131,7 +147,11 @@ const Shop = () => {
 
   // 3. Fetch Public Products based on search, sort, filter & page
   useEffect(() => {
-    if (debouncedMinPrice !== '' && debouncedMaxPrice !== '' && Number(debouncedMinPrice) >= Number(debouncedMaxPrice)) {
+    if (
+      debouncedMinPrice !== "" &&
+      debouncedMaxPrice !== "" &&
+      Number(debouncedMinPrice) >= Number(debouncedMaxPrice)
+    ) {
       return;
     }
 
@@ -145,12 +165,14 @@ const Shop = () => {
         };
 
         if (activeSearch) params.search = activeSearch;
-        if (selectedCategory && selectedCategory !== 'all') params.category = selectedCategory;
-        if (selectedBrand && selectedBrand !== 'all') params.brand = selectedBrand;
-        if (debouncedMinPrice !== '') params.minPrice = debouncedMinPrice;
-        if (debouncedMaxPrice !== '') params.maxPrice = debouncedMaxPrice;
+        if (selectedCategory && selectedCategory !== "all")
+          params.category = selectedCategory;
+        if (selectedBrand && selectedBrand !== "all")
+          params.brand = selectedBrand;
+        if (debouncedMinPrice !== "") params.minPrice = debouncedMinPrice;
+        if (debouncedMaxPrice !== "") params.maxPrice = debouncedMaxPrice;
 
-        const response = await api.get('/products', { params });
+        const response = await api.get("/products", { params });
 
         if (response.data.success) {
           setProducts(response.data.products || []);
@@ -161,14 +183,22 @@ const Shop = () => {
           });
         }
       } catch (error) {
-        console.error('Failed to fetch public products:', error);
+        console.error("Failed to fetch public products:", error);
       } finally {
         setLoading(false);
       }
     };
 
     fetchProducts();
-  }, [currentPage, activeSearch, selectedCategory, selectedBrand, debouncedMinPrice, debouncedMaxPrice, sort]);
+  }, [
+    currentPage,
+    activeSearch,
+    selectedCategory,
+    selectedBrand,
+    debouncedMinPrice,
+    debouncedMaxPrice,
+    sort,
+  ]);
 
   // Handle Search Submit
   const handleSearchSubmit = (e) => {
@@ -179,28 +209,30 @@ const Shop = () => {
 
   // Handle Clear Search
   const handleClearSearch = () => {
-    setSearchInput('');
-    setActiveSearch('');
+    setSearchInput("");
+    setActiveSearch("");
     setCurrentPage(1);
   };
 
   // Reset All Filters
   const handleResetFilters = () => {
-    setSearchInput('');
-    setActiveSearch('');
-    setSelectedCategory('all');
-    setSelectedBrand('all');
-    setMinPrice('');
-    setMaxPrice('');
-    setDebouncedMinPrice('');
-    setDebouncedMaxPrice('');
-    setSort('newest');
+    setSearchInput("");
+    setActiveSearch("");
+    setSelectedCategory("all");
+    setSelectedBrand("all");
+    setMinPrice("");
+    setMaxPrice("");
+    setDebouncedMinPrice("");
+    setDebouncedMaxPrice("");
+    setSort("newest");
     setCurrentPage(1);
   };
   // Find currently selected category object for header title & description
-const currentCategory = categories.find((c) => c._id === selectedCategory);
+  const currentCategory = categories.find((c) => c._id === selectedCategory);
   const currentBrand = brands.find(
-    (b) => (typeof b === 'object' ? b.name : b).toLowerCase() === selectedBrand.toLowerCase()
+    (b) =>
+      (typeof b === "object" ? b.name : b).toLowerCase() ===
+      selectedBrand.toLowerCase(),
   );
   return (
     <div className="min-h-screen bg-[#0B1713] text-[#F5F0E8] flex flex-col font-sans">
@@ -208,16 +240,20 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
 
       {/* Page Header / Breadcrumbs */}
       <div className="border-b border-[#30463B]/50 bg-[#121E19]/60 backdrop-blur-sm py-6 px-4 sm:px-8">
-<div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start justify-between gap-4">                   <div>
-                  {/* Breadcrumb Navigation */}
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start justify-between gap-4">
+          {" "}
+          <div>
+            {/* Breadcrumb Navigation */}
             <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
-              <Link to="/" className="hover:text-[#FFE9B0] transition-colors">Home</Link>
+              <Link to="/" className="hover:text-[#FFE9B0] transition-colors">
+                Home
+              </Link>
               <span>/</span>
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedCategory('all');
-                  setSelectedBrand('all');
+                  setSelectedCategory("all");
+                  setSelectedBrand("all");
                 }}
                 className="hover:text-[#FFE9B0] transition-colors cursor-pointer"
               >
@@ -226,7 +262,9 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
               {currentBrand && (
                 <>
                   <span>/</span>
-                  <span className="text-[#FFE9B0]">{currentBrand.name || currentBrand}</span>
+                  <span className="text-[#FFE9B0]">
+                    {currentBrand.name || currentBrand}
+                  </span>
                 </>
               )}
               {currentCategory && (
@@ -240,22 +278,26 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
             {/* Dynamic Title (Brand or Category) */}
             <h1 className="text-2xl sm:text-3xl font-heading font-medium text-[#E5E2E1] tracking-wide uppercase">
               {currentBrand
-                ? (currentCategory ? `${currentBrand.name || currentBrand} — ${currentCategory.name}` : currentBrand.name || currentBrand)
+                ? currentCategory
+                  ? `${currentBrand.name || currentBrand} — ${currentCategory.name}`
+                  : currentBrand.name || currentBrand
                 : currentCategory
-                ? currentCategory.name
-                : 'HAUTE HORLOGERIE'}
+                  ? currentCategory.name
+                  : "HAUTE HORLOGERIE"}
             </h1>
 
             {/* Dynamic Description (Shows Brand Description when Brand is selected!) */}
             <p className="text-xs sm:text-sm text-[#D0C5AF]/80 max-w-2xl mt-1.5 font-light leading-relaxed min-h-[40px] line-clamp-2 flex items-center">
               {currentBrand?.description ||
                 currentCategory?.description ||
-                'Explore our curated vault of certified Haute Horlogerie timepieces.'}
+                "Explore our curated vault of certified Haute Horlogerie timepieces."}
             </p>
           </div>
-
           {/* Search Bar with Clear Button */}
-          <form onSubmit={handleSearchSubmit} className="w-full sm:w-80 relative flex items-center">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="w-full sm:w-80 relative flex items-center"
+          >
             <input
               type="text"
               placeholder="Search by watch or brand..."
@@ -299,8 +341,15 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
             </button>
 
             <p className="text-xs text-[#D0C5AF]/70 tracking-wider">
-              SHOWING <span className="text-[#FFE9B0] font-semibold">{products.length}</span> OF{' '}
-              <span className="text-[#FFE9B0] font-semibold">{pagination.totalProducts}</span> TIMEPIECES
+              SHOWING{" "}
+              <span className="text-[#FFE9B0] font-semibold">
+                {products.length}
+              </span>{" "}
+              OF{" "}
+              <span className="text-[#FFE9B0] font-semibold">
+                {pagination.totalProducts}
+              </span>{" "}
+              TIMEPIECES
             </p>
           </div>
 
@@ -328,11 +377,10 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
 
         {/* Content Layout: Left Sidebar + Right Products Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 pt-8">
-          
           {/* ================= 1. FILTER SIDEBAR (Desktop + Mobile) ================= */}
           <aside
             className={`lg:block ${
-              mobileFilterOpen ? 'block' : 'hidden'
+              mobileFilterOpen ? "block" : "hidden"
             } lg:col-span-1 space-y-6`}
           >
             <div className="luxury-panel space-y-6">
@@ -357,13 +405,13 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedCategory('all');
+                      setSelectedCategory("all");
                       setCurrentPage(1);
                     }}
-                                        className={`w-full text-left px-3 py-1.5 rounded-sm text-xs transition-colors flex items-center justify-between ${
-                      selectedCategory === 'all'
-                        ? 'bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]'
-                        : 'border-l-2 border-transparent text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]'
+                    className={`w-full text-left px-3 py-1.5 rounded-sm text-xs transition-colors flex items-center justify-between ${
+                      selectedCategory === "all"
+                        ? "bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]"
+                        : "border-l-2 border-transparent text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]"
                     }`}
                   >
                     <span>All Categories</span>
@@ -378,8 +426,8 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                       }}
                       className={`w-full text-left px-3 py-1.5 rounded-sm text-xs transition-colors flex items-center justify-between ${
                         selectedCategory === cat._id
-                          ? 'bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]'
-                          : 'border-l-2 border-transparent text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]'
+                          ? "bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]"
+                          : "border-l-2 border-transparent text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]"
                       }`}
                     >
                       <span className="truncate">{cat.name}</span>
@@ -395,20 +443,21 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedBrand('all');
+                      setSelectedBrand("all");
                       setCurrentPage(1);
                     }}
                     className={`w-full text-left px-3 py-1.5 rounded-sm text-xs transition-colors ${
-                      selectedBrand === 'all'
-                        ? 'bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]'
-                        : 'text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]'
+                      selectedBrand === "all"
+                        ? "bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]"
+                        : "text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]"
                     }`}
                   >
                     All Brands
                   </button>
-                             {brands.map((b) => {
-                    const bName = typeof b === 'object' ? b.name : b;
-                    const isSelected = selectedBrand.toLowerCase() === bName.toLowerCase();
+                  {brands.map((b) => {
+                    const bName = typeof b === "object" ? b.name : b;
+                    const isSelected =
+                      selectedBrand.toLowerCase() === bName.toLowerCase();
 
                     return (
                       <button
@@ -420,8 +469,8 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                         }}
                         className={`w-full text-left px-3 py-1.5 rounded-sm text-xs transition-colors ${
                           isSelected
-                            ? 'bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]'
-                            : 'text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]'
+                            ? "bg-[#FFE9B0]/15 text-[#FFE9B0] font-semibold border-l-2 border-[#FFE9B0]"
+                            : "text-[#D0C5AF]/70 hover:bg-[#1C1B1B] hover:text-[#E5E2E1]"
                         }`}
                       >
                         {bName}
@@ -431,7 +480,7 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                 </div>
               </div>
 
-                     {/* Price Range Filter */}
+              {/* Price Range Filter */}
               <div>
                 <label className="luxury-label-sm">Price Range (₹)</label>
                 <div className="grid grid-cols-2 gap-2 mt-2">
@@ -441,19 +490,21 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                     placeholder="Min"
                     value={minPrice}
                     onKeyDown={(e) => {
-                      if (e.key === '-' || e.key === 'e') e.preventDefault();
+                      if (e.key === "-" || e.key === "e") e.preventDefault();
                     }}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === '' || Number(val) >= 0) {
+                      if (val === "" || Number(val) >= 0) {
                         setMinPrice(val);
                         setCurrentPage(1);
                       }
                     }}
                     className={`luxury-input-sm ${
-                      minPrice !== '' && maxPrice !== '' && Number(minPrice) >= Number(maxPrice)
-                        ? '!border-red-500/70 focus:!border-red-500'
-                        : ''
+                      minPrice !== "" &&
+                      maxPrice !== "" &&
+                      Number(minPrice) >= Number(maxPrice)
+                        ? "!border-red-500/70 focus:!border-red-500"
+                        : ""
                     }`}
                   />
                   <input
@@ -462,34 +513,39 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                     placeholder="Max"
                     value={maxPrice}
                     onKeyDown={(e) => {
-                      if (e.key === '-' || e.key === 'e') e.preventDefault();
+                      if (e.key === "-" || e.key === "e") e.preventDefault();
                     }}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === '' || Number(val) >= 0) {
+                      if (val === "" || Number(val) >= 0) {
                         setMaxPrice(val);
                         setCurrentPage(1);
                       }
                     }}
                     className={`luxury-input-sm ${
-                      minPrice !== '' && maxPrice !== '' && Number(minPrice) >= Number(maxPrice)
-                        ? '!border-red-500/70 focus:!border-red-500'
-                        : ''
+                      minPrice !== "" &&
+                      maxPrice !== "" &&
+                      Number(minPrice) >= Number(maxPrice)
+                        ? "!border-red-500/70 focus:!border-red-500"
+                        : ""
                     }`}
                   />
                 </div>
-                {minPrice !== '' && maxPrice !== '' && Number(minPrice) >= Number(maxPrice) && (
-                  <p className="text-red-400 text-[11px] mt-1.5 leading-tight font-medium">
-                    Min price must be less than Max price
-                  </p>
-                )}
+                {minPrice !== "" &&
+                  maxPrice !== "" &&
+                  Number(minPrice) >= Number(maxPrice) && (
+                    <p className="text-red-400 text-[11px] mt-1.5 leading-tight font-medium">
+                      Min price must be less than Max price
+                    </p>
+                  )}
               </div>
-
             </div>
           </aside>
 
           {/* ================= 2. PRODUCTS GRID ================= */}
-<main className="lg:col-span-3 min-h-[550px]">            {loading ? (
+          <main className="lg:col-span-3 min-h-[550px]">
+            {" "}
+            {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <div key={n} className="home-watch-card p-4 animate-pulse">
@@ -507,32 +563,43 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                   No Timepieces Found
                 </h3>
                 <p className="text-xs text-[#D0C5AF]/70 max-w-md mx-auto mb-6">
-                  We could not find any luxury watches matching your search or filter preferences. Try
-                  resetting filters to explore our full collection.
+                  We could not find any luxury watches matching your search or
+                  filter preferences. Try resetting filters to explore our full
+                  collection.
                 </p>
-                <button onClick={handleResetFilters} className="luxury-btn-gold">
+                <button
+                  onClick={handleResetFilters}
+                  className="luxury-btn-gold"
+                >
                   Reset All Filters
                 </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {products.map((product) => {
-                  const hasDiscount = product.salePrice && product.salePrice < product.regularPrice;
+                  const hasDiscount =
+                    product.salePrice &&
+                    product.salePrice < product.regularPrice;
                   const discountPercent = hasDiscount
-                    ? Math.round(((product.regularPrice - product.salePrice) / product.regularPrice) * 100)
+                    ? Math.round(
+                        ((product.regularPrice - product.salePrice) /
+                          product.regularPrice) *
+                          100,
+                      )
                     : 0;
-                                    const defaultVariant =
+                  const defaultVariant =
                     product.variants && product.variants.length > 0
                       ? product.variants.find((v) => v.isDefault) ||
                         product.variants.find((v) => v.stock > 0) ||
                         product.variants[0]
                       : null;
-                  const cardImage = defaultVariant?.images?.[0] || product.images?.[0];
+                  const cardImage =
+                    defaultVariant?.images?.[0] || product.images?.[0];
                   const targetKey = defaultVariant
                     ? `${product._id}-${defaultVariant.color}`
                     : `${product._id}-default`;
                   const isInWishlist = wishlistItems.some(
-                    (item) => (item.wishlistKey || item._id) === targetKey
+                    (item) => (item.wishlistKey || item._id) === targetKey,
                   );
 
                   return (
@@ -559,23 +626,32 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                           </span>
                         )}
                       </div>
-                                            {/* Wishlist Heart Button */}
+                      {/* Wishlist Heart Button */}
                       <button
                         type="button"
-                        onClick={(e) => handleToggleWishlist(e, product, defaultVariant)}
-                        title={isInWishlist ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                        onClick={(e) =>
+                          handleToggleWishlist(e, product, defaultVariant)
+                        }
+                        title={
+                          isInWishlist
+                            ? "Remove from Wishlist"
+                            : "Add to Wishlist"
+                        }
                         className={`absolute top-6 right-6 z-10 p-2 rounded-full backdrop-blur-sm border transition-all cursor-pointer ${
                           isInWishlist
-                            ? 'bg-[#FFE9B0]/20 border-[#FFE9B0]/60 text-[#FFE9B0]'
-                            : 'bg-[#141414]/70 border-white/15 text-[#D0C5AF] hover:text-[#FFE9B0] hover:border-[#FFE9B0]/50'
+                            ? "bg-[#FFE9B0]/20 border-[#FFE9B0]/60 text-[#FFE9B0]"
+                            : "bg-[#141414]/70 border-white/15 text-[#D0C5AF] hover:text-[#FFE9B0] hover:border-[#FFE9B0]/50"
                         }`}
                       >
-                        <Heart size={16} className={isInWishlist ? 'fill-[#FFE9B0]' : ''} />
+                        <Heart
+                          size={16}
+                          className={isInWishlist ? "fill-[#FFE9B0]" : ""}
+                        />
                       </button>
 
                       {/* Product Image */}
                       <div className="w-full aspect-square bg-[#0C0C0C] rounded-sm overflow-hidden mb-4 flex items-center justify-center relative">
-                                          {cardImage ? (
+                        {cardImage ? (
                           <img
                             src={cardImage}
                             alt={product.name}
@@ -600,15 +676,15 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                           {hasDiscount ? (
                             <>
                               <span className="text-sm font-bold text-[#FFE9B0]">
-                                ₹{product.salePrice.toLocaleString('en-IN')}
+                                ₹{product.salePrice.toLocaleString("en-IN")}
                               </span>
                               <span className="text-xs text-gray-500 line-through">
-                                ₹{product.regularPrice.toLocaleString('en-IN')}
+                                ₹{product.regularPrice.toLocaleString("en-IN")}
                               </span>
                             </>
                           ) : (
                             <span className="text-sm font-bold text-[#FFE9B0]">
-                              ₹{product.regularPrice.toLocaleString('en-IN')}
+                              ₹{product.regularPrice.toLocaleString("en-IN")}
                             </span>
                           )}
                         </div>
@@ -618,13 +694,14 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                 })}
               </div>
             )}
-
             {/* ================= 3. BACKEND PAGINATION ================= */}
             {!loading && pagination.totalPages > 1 && (
               <div className="mt-12 pt-6 border-t border-[#30463B]/40 flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.max(1, prev - 1))
+                  }
                   disabled={currentPage === 1}
                   className="luxury-btn-outline !py-2 !px-3 disabled:opacity-30"
                 >
@@ -633,15 +710,18 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
                 </button>
 
                 <div className="flex items-center gap-1.5">
-                  {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((num) => (
+                  {Array.from(
+                    { length: pagination.totalPages },
+                    (_, i) => i + 1,
+                  ).map((num) => (
                     <button
                       key={num}
                       type="button"
                       onClick={() => setCurrentPage(num)}
                       className={`w-8 h-8 rounded-sm text-xs font-semibold transition-colors ${
                         currentPage === num
-                          ? 'bg-[#FFE9B0] text-[#131313]'
-                          : 'border border-[#4D4635] text-[#D0C5AF] hover:border-[#FFE9B0]'
+                          ? "bg-[#FFE9B0] text-[#131313]"
+                          : "border border-[#4D4635] text-[#D0C5AF] hover:border-[#FFE9B0]"
                       }`}
                     >
                       {num}
@@ -651,7 +731,11 @@ const currentCategory = categories.find((c) => c._id === selectedCategory);
 
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((prev) => Math.min(pagination.totalPages, prev + 1))}
+                  onClick={() =>
+                    setCurrentPage((prev) =>
+                      Math.min(pagination.totalPages, prev + 1),
+                    )
+                  }
                   disabled={currentPage === pagination.totalPages}
                   className="luxury-btn-outline !py-2 !px-3 disabled:opacity-30"
                 >

@@ -1,15 +1,16 @@
-import Wishlist from '../models/wishlistModel.js';
-import Product from '../models/productModel.js';
-import { getSignedS3Url, signProductImages } from '../utils/s3Helper.js';
+import Wishlist from "../models/wishlistModel.js";
+import Product from "../models/productModel.js";
+import { getSignedS3Url, signProductImages } from "../utils/s3Helper.js";
 
 // 1. Get User Wishlist with Populated Product Details
 export const getWishlistService = async (userId) => {
   let wishlist = await Wishlist.findOne({ user: userId }).populate({
-    path: 'items.product',
-    select: 'name brand regularPrice salePrice images stock variants isDeleted category',
+    path: "items.product",
+    select:
+      "name brand regularPrice salePrice images stock variants isDeleted category",
     populate: {
-      path: 'category',
-      select: 'name isDeleted',
+      path: "category",
+      select: "name isDeleted",
     },
   });
 
@@ -26,15 +27,21 @@ export const getWishlistService = async (userId) => {
       obj.product = await signProductImages(obj.product);
       if (obj.image) obj.image = await getSignedS3Url(obj.image);
       return obj;
-    })
+    }),
   );
   return wishlistObj;
 };
 // 2. Add Item to Wishlist
-export const addToWishlistService = async (userId, productId, color = null, colorCode = null, image = null) => {
+export const addToWishlistService = async (
+  userId,
+  productId,
+  color = null,
+  colorCode = null,
+  image = null,
+) => {
   const product = await Product.findById(productId);
   if (!product || product.isDeleted) {
-    const error = new Error('Timepiece not found or unavailable');
+    const error = new Error("Timepiece not found or unavailable");
     error.statusCode = 404;
     throw error;
   }
@@ -46,11 +53,12 @@ export const addToWishlistService = async (userId, productId, color = null, colo
 
   // Check if this exact product & color is already in wishlist
   const exists = wishlist.items.some(
-    (item) => item.product.toString() === productId && (!color || item.color === color)
+    (item) =>
+      item.product.toString() === productId && (!color || item.color === color),
   );
 
   if (exists) {
-    const error = new Error('This timepiece is already in your wishlist');
+    const error = new Error("This timepiece is already in your wishlist");
     error.statusCode = 400;
     throw error;
   }
@@ -70,14 +78,15 @@ export const addToWishlistService = async (userId, productId, color = null, colo
 export const removeFromWishlistService = async (userId, targetId) => {
   const wishlist = await Wishlist.findOne({ user: userId });
   if (!wishlist) {
-    const error = new Error('Wishlist not found');
+    const error = new Error("Wishlist not found");
     error.statusCode = 404;
     throw error;
   }
 
   // Filter out by item._id or product._id
   wishlist.items = wishlist.items.filter(
-    (item) => item._id.toString() !== targetId && item.product.toString() !== targetId
+    (item) =>
+      item._id.toString() !== targetId && item.product.toString() !== targetId,
   );
 
   await wishlist.save();
@@ -85,10 +94,16 @@ export const removeFromWishlistService = async (userId, targetId) => {
 };
 
 // 4. Toggle Item in Wishlist (Add if not exists, remove if exists)
-export const toggleWishlistService = async (userId, productId, color = null, colorCode = null, image = null) => {
+export const toggleWishlistService = async (
+  userId,
+  productId,
+  color = null,
+  colorCode = null,
+  image = null,
+) => {
   const product = await Product.findById(productId);
   if (!product || product.isDeleted) {
-    const error = new Error('Timepiece not found or unavailable');
+    const error = new Error("Timepiece not found or unavailable");
     error.statusCode = 404;
     throw error;
   }
@@ -99,14 +114,15 @@ export const toggleWishlistService = async (userId, productId, color = null, col
   }
 
   const existingIndex = wishlist.items.findIndex(
-    (item) => item.product.toString() === productId && (!color || item.color === color)
+    (item) =>
+      item.product.toString() === productId && (!color || item.color === color),
   );
 
-  let action = '';
+  let action = "";
   if (existingIndex > -1) {
     // Remove if already in wishlist
     wishlist.items.splice(existingIndex, 1);
-    action = 'removed';
+    action = "removed";
   } else {
     // Add to wishlist
     wishlist.items.push({
@@ -115,7 +131,7 @@ export const toggleWishlistService = async (userId, productId, color = null, col
       colorCode: colorCode || null,
       image: image || (product.images && product.images[0]) || null,
     });
-    action = 'added';
+    action = "added";
   }
 
   await wishlist.save();

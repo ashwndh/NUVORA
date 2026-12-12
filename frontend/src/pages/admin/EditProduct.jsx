@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Upload,
@@ -7,12 +7,12 @@ import {
   Image as ImageIcon,
   CheckCircle2,
   AlertTriangle,
-} from 'lucide-react';
-import Cropper from 'react-easy-crop';
-import toast from 'react-hot-toast';
-import api from '../../api/axios';
-import AdminLayout from './AdminLayout';
-import getCroppedImg from '../../utils/cropImage';
+} from "lucide-react";
+import Cropper from "react-easy-crop";
+import toast from "react-hot-toast";
+import api from "../../api/axios";
+import AdminLayout from "./AdminLayout";
+import getCroppedImg from "../../utils/cropImage";
 
 const EditProduct = () => {
   const { id } = useParams();
@@ -22,22 +22,22 @@ const EditProduct = () => {
   const [loading, setLoading] = useState(true);
   const [brands, setBrands] = useState([]);
 
-    // Color Variants State
+  // Color Variants State
   const [variants, setVariants] = useState([]);
-  const [newColorName, setNewColorName] = useState('');
-  const [newColorCode, setNewColorCode] = useState('#D4AF37');
-  const [newColorStock, setNewColorStock] = useState('');
-  
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorCode, setNewColorCode] = useState("#D4AF37");
+  const [newColorStock, setNewColorStock] = useState("");
+
   // Form Fields State
   const [formData, setFormData] = useState({
-    name: '',
-    brand: '',
-    category: '',
-    description: '',
-    regularPrice: '',
-    salePrice: '',
-    offerPercentage: '',
-    stock: '',
+    name: "",
+    brand: "",
+    category: "",
+    description: "",
+    regularPrice: "",
+    salePrice: "",
+    offerPercentage: "",
+    stock: "",
   });
 
   const [formErrors, setFormErrors] = useState({});
@@ -52,7 +52,7 @@ const EditProduct = () => {
   // Cropper Modal States
   const [currentFileIndex, setCurrentFileIndex] = useState(0);
   const [queueFiles, setQueueFiles] = useState([]);
-  const [activeCropTarget, setActiveCropTarget] = useState('general');
+  const [activeCropTarget, setActiveCropTarget] = useState("general");
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [currentCropImageSrc, setCurrentCropImageSrc] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -64,23 +64,27 @@ const EditProduct = () => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [catRes, prodRes,brandRes] = await Promise.all([
-          api.get('/admin/categories?limit=100'),
+        const [catRes, prodRes, brandRes] = await Promise.all([
+          api.get("/admin/categories?limit=100"),
           api.get(`/admin/products/${id}`),
-          api.get('/admin/brands?limit=100'),
+          api.get("/admin/brands?limit=100"),
         ]);
 
         if (catRes.data.success) {
           setCategories(catRes.data.categories);
         }
 
-            if (brandRes.data.success) {
-          setBrands(brandRes.data.brands.filter((b) => !b.isDeleted || b.name === prodRes.data.product?.brand));
+        if (brandRes.data.success) {
+          setBrands(
+            brandRes.data.brands.filter(
+              (b) => !b.isDeleted || b.name === prodRes.data.product?.brand,
+            ),
+          );
         }
 
-               if (prodRes.data.success) {
+        if (prodRes.data.success) {
           const prod = prodRes.data.product;
-          const prodCatId = prod.category?._id || prod.category || '';
+          const prodCatId = prod.category?._id || prod.category || "";
           const matchedCat = catRes.data.success
             ? catRes.data.categories.find((c) => c._id === prodCatId)
             : null;
@@ -89,14 +93,14 @@ const EditProduct = () => {
           const bestInitOffer = Math.max(prodOffer, catOffer);
 
           setFormData({
-            name: prod.name || '',
-            brand: prod.brand || '',
+            name: prod.name || "",
+            brand: prod.brand || "",
             category: prodCatId,
-            description: prod.description || '',
-            regularPrice: prod.regularPrice || '',
-            salePrice: prod.salePrice || '',
-            offerPercentage: prodOffer > 0 ? String(prodOffer) : '',
-            stock: prod.stock !== undefined ? prod.stock : '',
+            description: prod.description || "",
+            regularPrice: prod.regularPrice || "",
+            salePrice: prod.salePrice || "",
+            offerPercentage: prodOffer > 0 ? String(prodOffer) : "",
+            stock: prod.stock !== undefined ? prod.stock : "",
           });
           const validImages = prod.images || [];
           setExistingImages(validImages);
@@ -108,13 +112,15 @@ const EditProduct = () => {
               bestInitOffer > 0 && v.regularPrice > 0
                 ? Math.round(Number(v.regularPrice) * (1 - bestInitOffer / 100))
                 : v.salePrice,
-            images: (v.images || []).filter((imgUrl) => validImages.includes(imgUrl)),
+            images: (v.images || []).filter((imgUrl) =>
+              validImages.includes(imgUrl),
+            ),
           }));
           setVariants(cleanedVariants);
         }
       } catch (err) {
-        toast.error('Failed to load product details');
-        navigate('/admin/products');
+        toast.error("Failed to load product details");
+        navigate("/admin/products");
       } finally {
         setLoading(false);
       }
@@ -124,13 +130,13 @@ const EditProduct = () => {
   }, [id, navigate]);
 
   // 2. Handle New File Selection (Triggers Image Cropper Queue)
-    const handleFileChange = (e, target = 'general') => {
+  const handleFileChange = (e, target = "general") => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
-    const validImages = files.filter((f) => f.type.startsWith('image/'));
+    const validImages = files.filter((f) => f.type.startsWith("image/"));
     if (validImages.length === 0) {
-      toast.error('Please select valid image files (JPG, PNG, WEBP)');
+      toast.error("Please select valid image files (JPG, PNG, WEBP)");
       return;
     }
 
@@ -138,7 +144,7 @@ const EditProduct = () => {
     setQueueFiles(validImages);
     setCurrentFileIndex(0);
     loadNextImageForCrop(validImages[0]);
-    e.target.value = '';
+    e.target.value = "";
   };
 
   const loadNextImageForCrop = (file) => {
@@ -162,7 +168,7 @@ const EditProduct = () => {
         currentCropImageSrc,
         croppedAreaPixels,
         currentFile.name || `product-${Date.now()}.jpeg`,
-        800
+        800,
       );
 
       const previewUrl = URL.createObjectURL(croppedFile);
@@ -171,14 +177,14 @@ const EditProduct = () => {
         { file: croppedFile, preview: previewUrl, name: croppedFile.name },
       ]);
 
-            // If uploaded from inside a specific variant, attach directly to that variant
-      if (typeof activeCropTarget === 'number') {
+      // If uploaded from inside a specific variant, attach directly to that variant
+      if (typeof activeCropTarget === "number") {
         setVariants((prev) =>
           prev.map((v, i) =>
             i === activeCropTarget
               ? { ...v, images: [...(v.images || []), previewUrl] }
-              : v
-          )
+              : v,
+          ),
         );
       }
 
@@ -191,11 +197,11 @@ const EditProduct = () => {
         setCurrentCropImageSrc(null);
         setQueueFiles([]);
         if (formErrors.images) {
-          setFormErrors((prev) => ({ ...prev, images: '' }));
+          setFormErrors((prev) => ({ ...prev, images: "" }));
         }
       }
     } catch (err) {
-      toast.error('Failed to crop image');
+      toast.error("Failed to crop image");
     }
   };
 
@@ -216,12 +222,12 @@ const EditProduct = () => {
         prev.map((v) => ({
           ...v,
           images: (v.images || []).filter((url) => url !== removedUrl),
-        }))
+        })),
       );
     }
   };
 
-    const handleRemoveNewImage = (idxToRemove) => {
+  const handleRemoveNewImage = (idxToRemove) => {
     const removedPreview = newCroppedImages[idxToRemove]?.preview;
     setNewCroppedImages((prev) => prev.filter((_, idx) => idx !== idxToRemove));
 
@@ -230,27 +236,27 @@ const EditProduct = () => {
         prev.map((v) => ({
           ...v,
           images: (v.images || []).filter((url) => url !== removedPreview),
-        }))
+        })),
       );
     }
   };
 
-    const handleRemoveVariantImage = (variantIdx, imgUrl) => {
+  const handleRemoveVariantImage = (variantIdx, imgUrl) => {
     setVariants((prev) =>
       prev.map((v, i) =>
         i === variantIdx
           ? { ...v, images: (v.images || []).filter((url) => url !== imgUrl) }
-          : v
-      )
+          : v,
+      ),
     );
     setExistingImages((prev) => prev.filter((url) => url !== imgUrl));
     setNewCroppedImages((prev) => prev.filter((img) => img.preview !== imgUrl));
   };
 
-    // Set a variant as the Default Variant
+  // Set a variant as the Default Variant
   const handleSetDefaultVariant = (targetIdx) => {
     setVariants((prev) =>
-      prev.map((v, i) => ({ ...v, isDefault: i === targetIdx }))
+      prev.map((v, i) => ({ ...v, isDefault: i === targetIdx })),
     );
   };
 
@@ -261,43 +267,56 @@ const EditProduct = () => {
         if (i !== variantIdx) return v;
         const others = (v.images || []).filter((url) => url !== imgUrl);
         return { ...v, images: [imgUrl, ...others] };
-      })
+      }),
     );
   };
 
   // Total images count
   const totalImagesCount = existingImages.length + newCroppedImages.length;
 
-    // Combine both existing S3 photos and newly added cropped photos
+  // Combine both existing S3 photos and newly added cropped photos
   const allProductPhotos = [
     ...existingImages.map((url) => ({ id: url, url })),
-    ...newCroppedImages.map((item) => ({ id: item.preview, url: item.preview, isNew: true })),
+    ...newCroppedImages.map((item) => ({
+      id: item.preview,
+      url: item.preview,
+      isNew: true,
+    })),
   ];
 
-    // Add a new color variant
-  const handleAddVariant = (colorName = newColorName, colorCode = newColorCode, initialStock = newColorStock) => {
-    const cleanName = (colorName || '').trim();
+  // Add a new color variant
+  const handleAddVariant = (
+    colorName = newColorName,
+    colorCode = newColorCode,
+    initialStock = newColorStock,
+  ) => {
+    const cleanName = (colorName || "").trim();
     if (!cleanName) {
-      toast.error('Color name is required');
+      toast.error("Color name is required");
       return;
     }
-    if (variants.some((v) => v.color.toLowerCase() === cleanName.toLowerCase())) {
+    if (
+      variants.some((v) => v.color.toLowerCase() === cleanName.toLowerCase())
+    ) {
       toast.error(`Color "${cleanName}" already added`);
       return;
     }
 
     const stockNum = Math.max(0, parseInt(initialStock, 10) || 0);
-    const updated = [...variants, { color: cleanName, colorCode, stock: stockNum }];
+    const updated = [
+      ...variants,
+      { color: cleanName, colorCode, stock: stockNum },
+    ];
     setVariants(updated);
-    setNewColorName('');
-    setNewColorStock('');
+    setNewColorName("");
+    setNewColorStock("");
 
     // Automatically update total stock
     const total = updated.reduce((sum, v) => sum + v.stock, 0);
     setFormData((prev) => ({ ...prev, stock: total }));
   };
 
-   // Toggle an image for a specific color variant
+  // Toggle an image for a specific color variant
   const handleToggleVariantImage = (variantIndex, imageUrl) => {
     const updated = variants.map((v, idx) => {
       if (idx !== variantIndex) return v;
@@ -311,9 +330,11 @@ const EditProduct = () => {
     setVariants(updated);
   };
 
-      // Update a single variant image
+  // Update a single variant image
   const handleVariantImageChange = (index, imageUrl) => {
-    const updated = variants.map((v, i) => (i === index ? { ...v, image: imageUrl || null } : v));
+    const updated = variants.map((v, i) =>
+      i === index ? { ...v, image: imageUrl || null } : v,
+    );
     setVariants(updated);
   };
 
@@ -332,35 +353,49 @@ const EditProduct = () => {
 
   // Update a single variant price & auto-sync Product Offer (%) + ALL variants' Sale Prices
   const handleVariantPriceChange = (index, field, value) => {
-    const numVal = value === '' ? null : Math.max(0, Number(value));
+    const numVal = value === "" ? null : Math.max(0, Number(value));
     const currentVar = variants[index];
     const currentCatOffer =
-      Number(categories.find((c) => c._id === formData.category)?.offerPercentage) || 0;
+      Number(
+        categories.find((c) => c._id === formData.category)?.offerPercentage,
+      ) || 0;
     const currentProdOffer = Number(formData.offerPercentage) || 0;
     const activeOfferPct = Math.max(currentProdOffer, currentCatOffer);
 
-    if (field === 'regularPrice') {
+    if (field === "regularPrice") {
       const currentSale = currentVar?.salePrice ?? null;
 
       // Active Offer % ഉണ്ടെങ്കിൽ പുതിയ Regular Price-നനുസരിച്ച് Sale Price auto-calculate ചെയ്യുക
       if (activeOfferPct > 0 && activeOfferPct <= 90) {
         const nextSale =
-          numVal && numVal > 0 ? Math.round(numVal * (1 - activeOfferPct / 100)) : null;
+          numVal && numVal > 0
+            ? Math.round(numVal * (1 - activeOfferPct / 100))
+            : null;
         setVariants((prev) =>
           prev.map((v, i) =>
-            i === index ? { ...v, regularPrice: numVal, salePrice: nextSale } : v
-          )
+            i === index
+              ? { ...v, regularPrice: numVal, salePrice: nextSale }
+              : v,
+          ),
         );
         return;
       }
 
       // Active Offer % ഇല്ലെങ്കിൽ, manual Sale Price നോക്കി Offer % + ബാക്കി variants update ചെയ്യുക
-      if (numVal > 0 && currentSale !== null && currentSale > 0 && currentSale < numVal) {
+      if (
+        numVal > 0 &&
+        currentSale !== null &&
+        currentSale > 0 &&
+        currentSale < numVal
+      ) {
         const calcPct = Math.round(((numVal - currentSale) / numVal) * 100);
         if (calcPct >= 1 && calcPct <= 90) {
-          setFormData((prev) => ({ ...prev, offerPercentage: String(calcPct) }));
+          setFormData((prev) => ({
+            ...prev,
+            offerPercentage: String(calcPct),
+          }));
           if (formErrors.offerPercentage) {
-            setFormErrors((p) => ({ ...p, offerPercentage: '' }));
+            setFormErrors((p) => ({ ...p, offerPercentage: "" }));
           }
           const bestPct = Math.max(calcPct, currentCatOffer);
           setVariants((prev) =>
@@ -369,16 +404,18 @@ const EditProduct = () => {
               if (!v.regularPrice || Number(v.regularPrice) <= 0) return v;
               return {
                 ...v,
-                salePrice: Math.round(Number(v.regularPrice) * (1 - bestPct / 100)),
+                salePrice: Math.round(
+                  Number(v.regularPrice) * (1 - bestPct / 100),
+                ),
               };
-            })
+            }),
           );
           return;
         }
       }
 
       setVariants((prev) =>
-        prev.map((v, i) => (i === index ? { ...v, regularPrice: numVal } : v))
+        prev.map((v, i) => (i === index ? { ...v, regularPrice: numVal } : v)),
       );
       return;
     }
@@ -387,7 +424,7 @@ const EditProduct = () => {
     const reg = Number(currentVar?.regularPrice) || 0;
 
     if (numVal === null || numVal === 0 || (reg > 0 && numVal >= reg)) {
-      setFormData((prev) => ({ ...prev, offerPercentage: '' }));
+      setFormData((prev) => ({ ...prev, offerPercentage: "" }));
       setVariants((prev) =>
         prev.map((v, i) => {
           if (i === index) return { ...v, salePrice: numVal };
@@ -396,10 +433,12 @@ const EditProduct = () => {
             ...v,
             salePrice:
               currentCatOffer > 0
-                ? Math.round(Number(v.regularPrice) * (1 - currentCatOffer / 100))
+                ? Math.round(
+                    Number(v.regularPrice) * (1 - currentCatOffer / 100),
+                  )
                 : null,
           };
-        })
+        }),
       );
       return;
     }
@@ -409,7 +448,7 @@ const EditProduct = () => {
       if (calcPct >= 1 && calcPct <= 90) {
         setFormData((prev) => ({ ...prev, offerPercentage: String(calcPct) }));
         if (formErrors.offerPercentage) {
-          setFormErrors((p) => ({ ...p, offerPercentage: '' }));
+          setFormErrors((p) => ({ ...p, offerPercentage: "" }));
         }
         const bestPct = Math.max(calcPct, currentCatOffer);
         setVariants((prev) =>
@@ -418,18 +457,20 @@ const EditProduct = () => {
             if (!v.regularPrice || Number(v.regularPrice) <= 0) return v;
             return {
               ...v,
-              salePrice: Math.round(Number(v.regularPrice) * (1 - bestPct / 100)),
+              salePrice: Math.round(
+                Number(v.regularPrice) * (1 - bestPct / 100),
+              ),
             };
-          })
+          }),
         );
         return;
       } else if (calcPct === 0) {
-        setFormData((prev) => ({ ...prev, offerPercentage: '' }));
+        setFormData((prev) => ({ ...prev, offerPercentage: "" }));
       }
     }
 
     setVariants((prev) =>
-      prev.map((v, i) => (i === index ? { ...v, salePrice: numVal } : v))
+      prev.map((v, i) => (i === index ? { ...v, salePrice: numVal } : v)),
     );
   };
 
@@ -437,13 +478,15 @@ const EditProduct = () => {
   const handleProductOfferChange = (rawVal) => {
     setFormData((prev) => ({ ...prev, offerPercentage: rawVal }));
     if (formErrors.offerPercentage) {
-      setFormErrors((p) => ({ ...p, offerPercentage: '' }));
+      setFormErrors((p) => ({ ...p, offerPercentage: "" }));
     }
 
     const currentCatOffer =
-      Number(categories.find((c) => c._id === formData.category)?.offerPercentage) || 0;
+      Number(
+        categories.find((c) => c._id === formData.category)?.offerPercentage,
+      ) || 0;
 
-    if (rawVal === '') {
+    if (rawVal === "") {
       setVariants((prev) => applyOfferToVariantsList(prev, currentCatOffer));
       return;
     }
@@ -459,11 +502,13 @@ const EditProduct = () => {
   const handleCategoryChange = (newCategoryId) => {
     setFormData((prev) => ({ ...prev, category: newCategoryId }));
     if (formErrors.category) {
-      setFormErrors((p) => ({ ...p, category: '' }));
+      setFormErrors((p) => ({ ...p, category: "" }));
     }
 
     const newCatOffer =
-      Number(categories.find((c) => c._id === newCategoryId)?.offerPercentage) || 0;
+      Number(
+        categories.find((c) => c._id === newCategoryId)?.offerPercentage,
+      ) || 0;
     const currentProdOffer = Number(formData.offerPercentage) || 0;
     const bestPct = Math.max(currentProdOffer, newCatOffer);
 
@@ -486,71 +531,88 @@ const EditProduct = () => {
 
     // 1. Product Name Validation
     if (!cleanName) {
-      errors.name = 'Product name is required';
+      errors.name = "Product name is required";
     } else if (cleanName.length < 3) {
-      errors.name = 'Product name must be at least 3 characters long';
+      errors.name = "Product name must be at least 3 characters long";
     } else if (!/[a-zA-Z]/.test(cleanName)) {
-      errors.name = 'Product name must contain letters (cannot be only symbols or spaces)';
+      errors.name =
+        "Product name must contain letters (cannot be only symbols or spaces)";
     }
 
     // 2. Brand Dropdown Validation
     if (!formData.brand) {
-      errors.brand = 'Please select a brand';
+      errors.brand = "Please select a brand";
     }
 
     // 3. Category Dropdown Validation
     if (!formData.category) {
-      errors.category = 'Please select a category';
+      errors.category = "Please select a category";
     }
 
     // 4. Description Validation
     if (!cleanDesc) {
-      errors.description = 'Description is required';
+      errors.description = "Description is required";
     } else if (cleanDesc.length < 10) {
-      errors.description = 'Description must be at least 10 characters';
+      errors.description = "Description must be at least 10 characters";
     } else if (!/[a-zA-Z]/.test(cleanDesc)) {
-      errors.description = 'Description must contain actual text (cannot be only symbols or spaces)';
+      errors.description =
+        "Description must contain actual text (cannot be only symbols or spaces)";
     }
     if (variants.length === 0) {
-      errors.images = 'Please add at least one color edition with price and stock';
+      errors.images =
+        "Please add at least one color edition with price and stock";
     } else {
       const invalidPriceVariant = variants.find(
-        (v) => !v.regularPrice || isNaN(Number(v.regularPrice)) || Number(v.regularPrice) <= 0
+        (v) =>
+          !v.regularPrice ||
+          isNaN(Number(v.regularPrice)) ||
+          Number(v.regularPrice) <= 0,
       );
       if (invalidPriceVariant) {
         errors.images = `Valid regular price is required for "${invalidPriceVariant.color}"`;
       } else {
         const invalidSaleVariant = variants.find((v) => {
-          if (v.salePrice === '' || v.salePrice === null || v.salePrice === undefined) return false;
+          if (
+            v.salePrice === "" ||
+            v.salePrice === null ||
+            v.salePrice === undefined
+          )
+            return false;
           const sl = Number(v.salePrice);
           const rg = Number(v.regularPrice);
           return isNaN(sl) || sl < 0 || sl >= rg;
         });
         if (invalidSaleVariant) {
           errors.images = `Sale price must be less than regular price for "${invalidSaleVariant.color}"`;
-            }
+        }
       }
     }
 
-    if (formData.offerPercentage !== '' && formData.offerPercentage !== null && formData.offerPercentage !== undefined) {
+    if (
+      formData.offerPercentage !== "" &&
+      formData.offerPercentage !== null &&
+      formData.offerPercentage !== undefined
+    ) {
       const pct = Number(formData.offerPercentage);
       if (isNaN(pct) || pct < 0 || pct > 90) {
-        errors.offerPercentage = 'Offer percentage must be between 0% and 90%';
+        errors.offerPercentage = "Offer percentage must be between 0% and 90%";
       }
     }
 
-       const stockQty = Number(formData.stock);
-    if (formData.stock === '' || isNaN(stockQty) || stockQty < 0) {
-      errors.stock = 'Valid stock quantity is required (0 or greater)';
+    const stockQty = Number(formData.stock);
+    if (formData.stock === "" || isNaN(stockQty) || stockQty < 0) {
+      errors.stock = "Valid stock quantity is required (0 or greater)";
     } else if (!Number.isInteger(stockQty)) {
-      errors.stock = 'Stock must be a whole number (no decimals)';
+      errors.stock = "Stock must be a whole number (no decimals)";
     } else if (stockQty > 100000) {
-      errors.stock = 'Stock quantity cannot exceed 100,000 units';
+      errors.stock = "Stock quantity cannot exceed 100,000 units";
     }
 
-     // Minimum 3 images required (per variant if variants exist)
+    // Minimum 3 images required (per variant if variants exist)
     if (variants.length > 0) {
-      const invalidVariant = variants.find((v) => !v.images || v.images.length < 3);
+      const invalidVariant = variants.find(
+        (v) => !v.images || v.images.length < 3,
+      );
       if (invalidVariant) {
         errors.images = `Each color edition must have at least 3 images ("${invalidVariant.color}" has ${invalidVariant.images?.length || 0})`;
         toast.error(errors.images);
@@ -563,7 +625,7 @@ const EditProduct = () => {
     return Object.keys(errors).length === 0;
   };
 
-    // 6. Submit Updates
+  // 6. Submit Updates
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) {
@@ -571,7 +633,7 @@ const EditProduct = () => {
     }
 
     setSubmitting(true);
-    const toastId = toast.loading('Updating watch details...');
+    const toastId = toast.loading("Updating watch details...");
 
     try {
       let finalImages = [...existingImages];
@@ -579,15 +641,19 @@ const EditProduct = () => {
 
       // If new images were added, upload them to AWS S3 first
       if (newCroppedImages.length > 0) {
-        toast.loading('Uploading new images to AWS S3...', { id: toastId });
+        toast.loading("Uploading new images to AWS S3...", { id: toastId });
         const uploadData = new FormData();
         newCroppedImages.forEach((imgObj) => {
-          uploadData.append('images', imgObj.file);
+          uploadData.append("images", imgObj.file);
         });
 
-        const uploadRes = await api.post('/admin/products/upload-images', uploadData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const uploadRes = await api.post(
+          "/admin/products/upload-images",
+          uploadData,
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+          },
+        );
 
         if (uploadRes.data.success && uploadRes.data.images) {
           const uploadedUrls = uploadRes.data.images;
@@ -600,7 +666,7 @@ const EditProduct = () => {
         }
       }
 
-      toast.loading('Saving changes...', { id: toastId });
+      toast.loading("Saving changes...", { id: toastId });
 
       // Map any newly cropped local preview URLs to their permanent S3 URLs in variants
       const finalVariants = variants.map((v) => ({
@@ -608,15 +674,22 @@ const EditProduct = () => {
         images: (v.images || []).map((imgUrl) => urlMap[imgUrl] || imgUrl),
       }));
 
-      const primaryVariant = finalVariants.find((v) => v.isDefault) || finalVariants[0];
-           const updatePayload = {
+      const primaryVariant =
+        finalVariants.find((v) => v.isDefault) || finalVariants[0];
+      const updatePayload = {
         name: formData.name.trim(),
         brand: formData.brand.trim(),
         category: formData.category,
         description: formData.description.trim(),
         regularPrice: Number(primaryVariant?.regularPrice) || 0,
-        salePrice: primaryVariant?.salePrice !== '' && primaryVariant?.salePrice != null ? Number(primaryVariant.salePrice) : null,
-        offerPercentage: formData.offerPercentage === '' ? 0 : Number(formData.offerPercentage),
+        salePrice:
+          primaryVariant?.salePrice !== "" && primaryVariant?.salePrice != null
+            ? Number(primaryVariant.salePrice)
+            : null,
+        offerPercentage:
+          formData.offerPercentage === ""
+            ? 0
+            : Number(formData.offerPercentage),
         stock: Number(formData.stock),
         variants: finalVariants,
         images: finalImages,
@@ -625,19 +698,26 @@ const EditProduct = () => {
       const res = await api.put(`/admin/products/${id}`, updatePayload);
 
       if (res.data.success) {
-        toast.success('Product updated successfully!', { id: toastId });
-        navigate('/admin/products');
+        toast.success("Product updated successfully!", { id: toastId });
+        navigate("/admin/products");
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || error.message || 'Failed to update product', {
-        id: toastId,
-      });
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to update product",
+        {
+          id: toastId,
+        },
+      );
     } finally {
       setSubmitting(false);
     }
-   };
+  };
 
-  const selectedCategoryObj = categories.find((c) => c._id === formData.category);
+  const selectedCategoryObj = categories.find(
+    (c) => c._id === formData.category,
+  );
   const categoryOfferPct = Number(selectedCategoryObj?.offerPercentage) || 0;
   const productOfferPct = Number(formData.offerPercentage) || 0;
   const effectiveOfferPct = Math.max(productOfferPct, categoryOfferPct);
@@ -645,7 +725,9 @@ const EditProduct = () => {
   if (loading) {
     return (
       <AdminLayout>
-        <div className="p-12 text-center text-[#D0C5AF]/60">Loading product details...</div>
+        <div className="p-12 text-center text-[#D0C5AF]/60">
+          Loading product details...
+        </div>
       </AdminLayout>
     );
   }
@@ -666,7 +748,8 @@ const EditProduct = () => {
               Edit Product
             </h1>
             <p className="text-xs text-[#D0C5AF]/70 mt-1">
-              Update watch specifications, pricing, stock, and high-resolution images.
+              Update watch specifications, pricing, stock, and high-resolution
+              images.
             </p>
           </div>
         </div>
@@ -684,7 +767,9 @@ const EditProduct = () => {
                 {/* Product Name */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="luxury-label-sm !mb-0">Product Name *</label>
+                    <label className="luxury-label-sm !mb-0">
+                      Product Name *
+                    </label>
                     <span className="text-[10px] font-mono text-[#D0C5AF]/50">
                       {formData.name.length}/50
                     </span>
@@ -695,30 +780,38 @@ const EditProduct = () => {
                     value={formData.name}
                     onChange={(e) => {
                       setFormData({ ...formData, name: e.target.value });
-                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: '' }));
+                      if (formErrors.name)
+                        setFormErrors((p) => ({ ...p, name: "" }));
                     }}
                     className={`luxury-input-sm ${
-                      formErrors.name ? 'border-red-500 focus:border-red-500' : ''
+                      formErrors.name
+                        ? "border-red-500 focus:border-red-500"
+                        : ""
                     }`}
                   />
                   {formErrors.name && (
-                    <p className="text-red-400 text-[11px] mt-1 font-medium">{formErrors.name}</p>
+                    <p className="text-red-400 text-[11px] mt-1 font-medium">
+                      {formErrors.name}
+                    </p>
                   )}
                 </div>
 
                 {/* Brand & Category Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                {/* Brand Dropdown */}
+                  {/* Brand Dropdown */}
                   <div>
                     <label className="luxury-label-sm mb-1">Brand *</label>
                     <select
                       value={formData.brand}
                       onChange={(e) => {
                         setFormData({ ...formData, brand: e.target.value });
-                        if (formErrors.brand) setFormErrors((p) => ({ ...p, brand: '' }));
+                        if (formErrors.brand)
+                          setFormErrors((p) => ({ ...p, brand: "" }));
                       }}
                       className={`luxury-input-sm bg-[#1C1B1B] cursor-pointer ${
-                        formErrors.brand ? 'border-red-500 focus:border-red-500' : ''
+                        formErrors.brand
+                          ? "border-red-500 focus:border-red-500"
+                          : ""
                       }`}
                     >
                       <option value="">Select a Brand</option>
@@ -738,18 +831,22 @@ const EditProduct = () => {
                   {/* Category */}
                   <div>
                     <label className="luxury-label-sm mb-1">Category *</label>
-                                <select
+                    <select
                       value={formData.category}
                       onChange={(e) => handleCategoryChange(e.target.value)}
                       className={`luxury-input-sm bg-[#1C1B1B] cursor-pointer ${
-                        formErrors.category ? 'border-red-500 focus:border-red-500' : ''
+                        formErrors.category
+                          ? "border-red-500 focus:border-red-500"
+                          : ""
                       }`}
                     >
                       <option value="">Select a Category</option>
                       {categories.map((cat) => (
                         <option key={cat._id} value={cat._id}>
                           {cat.name}
-                          {cat.offerPercentage > 0 ? ` (${cat.offerPercentage}% OFF)` : ''}
+                          {cat.offerPercentage > 0
+                            ? ` (${cat.offerPercentage}% OFF)`
+                            : ""}
                         </option>
                       ))}
                     </select>
@@ -764,7 +861,9 @@ const EditProduct = () => {
                 {/* Description */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="luxury-label-sm !mb-0">Product Description *</label>
+                    <label className="luxury-label-sm !mb-0">
+                      Product Description *
+                    </label>
                     <span className="text-[10px] font-mono text-[#D0C5AF]/50">
                       {formData.description.length}/200
                     </span>
@@ -776,10 +875,12 @@ const EditProduct = () => {
                     onChange={(e) => {
                       setFormData({ ...formData, description: e.target.value });
                       if (formErrors.description)
-                        setFormErrors((p) => ({ ...p, description: '' }));
+                        setFormErrors((p) => ({ ...p, description: "" }));
                     }}
                     className={`luxury-input-sm resize-none ${
-                      formErrors.description ? 'border-red-500 focus:border-red-500' : ''
+                      formErrors.description
+                        ? "border-red-500 focus:border-red-500"
+                        : ""
                     }`}
                   />
                   {formErrors.description && (
@@ -790,8 +891,8 @@ const EditProduct = () => {
                 </div>
               </div>
 
-                    {/* Pricing & Inventory Panel */}
-                       <div className="luxury-panel space-y-5">
+              {/* Pricing & Inventory Panel */}
+              <div className="luxury-panel space-y-5">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-[#FFE9B0] border-b border-[#30463B]/60 pb-3">
                   Pricing & Inventory
                 </h2>
@@ -800,16 +901,22 @@ const EditProduct = () => {
                 <div className="bg-[#121C18] border border-[#30463B]/60 rounded-sm p-4 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex-1">
-                      <label className="luxury-label-sm mb-1">Product Offer (%)</label>
-                                          <input
+                      <label className="luxury-label-sm mb-1">
+                        Product Offer (%)
+                      </label>
+                      <input
                         type="number"
                         min="0"
                         max="90"
                         value={formData.offerPercentage}
-                        onChange={(e) => handleProductOfferChange(e.target.value)}
+                        onChange={(e) =>
+                          handleProductOfferChange(e.target.value)
+                        }
                         placeholder="0 (No product offer)"
                         className={`luxury-input-sm font-mono max-w-xs ${
-                          formErrors.offerPercentage ? 'border-red-500 focus:border-red-500' : ''
+                          formErrors.offerPercentage
+                            ? "border-red-500 focus:border-red-500"
+                            : ""
                         }`}
                       />
                       {formErrors.offerPercentage && (
@@ -820,17 +927,21 @@ const EditProduct = () => {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="px-2.5 py-1 rounded bg-[#0B1713] border border-[#30463B] text-[#D0C5AF]">
-                        Category Offer:{' '}
-                        <strong className="text-[#FFE9B0] font-mono">{categoryOfferPct}%</strong>
+                        Category Offer:{" "}
+                        <strong className="text-[#FFE9B0] font-mono">
+                          {categoryOfferPct}%
+                        </strong>
                       </span>
                       <span className="px-2.5 py-1 rounded bg-[#FFE9B0]/10 border border-[#D4AF37]/40 text-[#FFE9B0] font-semibold">
-                        Applied Best Offer:{' '}
+                        Applied Best Offer:{" "}
                         <span className="font-mono">{effectiveOfferPct}%</span>
                       </span>
                     </div>
                   </div>
                   <p className="text-[11px] text-[#D0C5AF]/65">
-                    The largest discount between Product Offer (%) and Category Offer (%) is automatically applied on top of Regular Price (unless a lower manual Sale Price is set).
+                    The largest discount between Product Offer (%) and Category
+                    Offer (%) is automatically applied on top of Regular Price
+                    (unless a lower manual Sale Price is set).
                   </p>
                 </div>
 
@@ -842,34 +953,46 @@ const EditProduct = () => {
                         Color Editions & Variant Stock
                       </h3>
                       <p className="text-[11px] text-gray-400">
-                        Manage dial or metal finishes with individual stock allocations.
+                        Manage dial or metal finishes with individual stock
+                        allocations.
                       </p>
                     </div>
 
                     <div className="text-right">
-                      <span className="text-[10px] uppercase tracking-wider text-gray-400 block">Total Stock</span>
-                      <span className="text-xs font-bold text-[#FFE9B0]">{formData.stock || 0} Units</span>
+                      <span className="text-[10px] uppercase tracking-wider text-gray-400 block">
+                        Total Stock
+                      </span>
+                      <span className="text-xs font-bold text-[#FFE9B0]">
+                        {formData.stock || 0} Units
+                      </span>
                     </div>
                   </div>
 
                   {/* Quick-add popular luxury presets */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] text-gray-400 uppercase tracking-wider mr-1">Quick Presets:</span>
+                    <span className="text-[10px] text-gray-400 uppercase tracking-wider mr-1">
+                      Quick Presets:
+                    </span>
                     {[
-                      { name: 'Midnight Black', code: '#141414' },
-                      { name: 'Steel Silver', code: '#C0C0C0' },
-                      { name: 'Rose Gold', code: '#B76E79' },
-                      { name: 'Royal Gold', code: '#D4AF37' },
-                      { name: 'Emerald Green', code: '#1B4D3E' },
-                      { name: 'Royal Navy', code: '#1B365D' },
+                      { name: "Midnight Black", code: "#141414" },
+                      { name: "Steel Silver", code: "#C0C0C0" },
+                      { name: "Rose Gold", code: "#B76E79" },
+                      { name: "Royal Gold", code: "#D4AF37" },
+                      { name: "Emerald Green", code: "#1B4D3E" },
+                      { name: "Royal Navy", code: "#1B365D" },
                     ].map((preset) => (
                       <button
                         key={preset.name}
                         type="button"
-                        onClick={() => handleAddVariant(preset.name, preset.code, 10)}
+                        onClick={() =>
+                          handleAddVariant(preset.name, preset.code, 10)
+                        }
                         className="text-[11px] px-2.5 py-1 rounded bg-[#161616] hover:bg-[#202020] text-[#D0C5AF] border border-[#30463B]/60 flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <span className="w-2.5 h-2.5 rounded-full border border-white/20" style={{ backgroundColor: preset.code }} />
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-white/20"
+                          style={{ backgroundColor: preset.code }}
+                        />
                         <span>+ {preset.name}</span>
                       </button>
                     ))}
@@ -908,42 +1031,48 @@ const EditProduct = () => {
                     </button>
                   </div>
 
-                                    {/* List of Added Variants */}
+                  {/* List of Added Variants */}
                   {variants.length > 0 ? (
                     <div className="space-y-3 pt-2">
                       <label className="text-[11px] uppercase tracking-wider text-gray-400 block">
                         Configured Editions ({variants.length})
                       </label>
-                      <div className="grid grid-cols-1 gap-3">                        {variants.map((v, idx) => {
-                          const variantImgs = Array.isArray(v.images) ? v.images : [];
+                      <div className="grid grid-cols-1 gap-3">
+                        {" "}
+                        {variants.map((v, idx) => {
+                          const variantImgs = Array.isArray(v.images)
+                            ? v.images
+                            : [];
                           return (
                             <div
                               key={idx}
                               className="bg-[#121212] p-3 rounded border border-[#30463B]/60 space-y-2.5"
                             >
-                                 {/* Header: Color Name & Remove Button */}
+                              {/* Header: Color Name & Remove Button */}
                               <div className="flex items-center justify-between pb-2 border-b border-[#30463B]/40">
                                 <div className="flex items-center gap-2">
                                   <span
                                     className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
-                                    style={{ backgroundColor: v.colorCode || '#D4AF37' }}
+                                    style={{
+                                      backgroundColor: v.colorCode || "#D4AF37",
+                                    }}
                                   />
                                   <span className="text-xs font-semibold text-white tracking-wide">
                                     {v.color}
                                   </span>
                                 </div>
-                                     <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1.5">
                                   <button
                                     type="button"
                                     onClick={() => handleSetDefaultVariant(idx)}
                                     className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                                       v.isDefault
-                                        ? 'bg-[#FFE9B0] text-[#131313] border-[#FFE9B0] font-bold'
-                                        : 'bg-transparent text-gray-400 border-[#30463B] hover:text-[#FFE9B0] hover:border-[#FFE9B0]/60'
+                                        ? "bg-[#FFE9B0] text-[#131313] border-[#FFE9B0] font-bold"
+                                        : "bg-transparent text-gray-400 border-[#30463B] hover:text-[#FFE9B0] hover:border-[#FFE9B0]/60"
                                     }`}
                                     title="Set as Default Edition"
                                   >
-                                    {v.isDefault ? '★ Default' : 'Set Default'}
+                                    {v.isDefault ? "★ Default" : "Set Default"}
                                   </button>
                                   <button
                                     type="button"
@@ -957,72 +1086,108 @@ const EditProduct = () => {
                               </div>
 
                               {/* 2x2 Clean Inputs Grid */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">                                <div>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                {" "}
+                                <div>
                                   <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1 whitespace-nowrap">
-                                  Regular (₹)
-                             </label>
+                                    Regular (₹)
+                                  </label>
                                   <input
                                     type="number"
                                     min="0"
-                                    placeholder={formData.regularPrice || 'Default'}
-                                    value={v.regularPrice ?? ''}
-                                    onChange={(e) => handleVariantPriceChange(idx, 'regularPrice', e.target.value)}
+                                    placeholder={
+                                      formData.regularPrice || "Default"
+                                    }
+                                    value={v.regularPrice ?? ""}
+                                    onChange={(e) =>
+                                      handleVariantPriceChange(
+                                        idx,
+                                        "regularPrice",
+                                        e.target.value,
+                                      )
+                                    }
                                     className="luxury-input-sm !py-1.5 w-full font-mono text-xs"
                                   />
                                 </div>
-
                                 <div>
-                                <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1 whitespace-nowrap">
-                                Sale (₹)
-                                </label>
+                                  <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1 whitespace-nowrap">
+                                    Sale (₹)
+                                  </label>
                                   <input
                                     type="number"
                                     min="0"
-                                    placeholder={formData.salePrice || 'None'}
-                                    value={v.salePrice ?? ''}
-                                    onChange={(e) => handleVariantPriceChange(idx, 'salePrice', e.target.value)}
+                                    placeholder={formData.salePrice || "None"}
+                                    value={v.salePrice ?? ""}
+                                    onChange={(e) =>
+                                      handleVariantPriceChange(
+                                        idx,
+                                        "salePrice",
+                                        e.target.value,
+                                      )
+                                    }
                                     className="luxury-input-sm !py-1.5 w-full font-mono text-xs"
                                   />
                                 </div>
-
- 
-
                                 <div>
-                                <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1 whitespace-nowrap">
-                                  Stock
-                                </label>
+                                  <label className="text-[10px] text-gray-400 uppercase tracking-wider block mb-1 whitespace-nowrap">
+                                    Stock
+                                  </label>
                                   <input
                                     type="number"
                                     min="0"
                                     value={v.stock}
                                     onChange={(e) => {
                                       const rawVal = e.target.value;
-                                      const val = rawVal === '' ? '' : Math.max(0, parseInt(rawVal, 10) || 0);
+                                      const val =
+                                        rawVal === ""
+                                          ? ""
+                                          : Math.max(
+                                              0,
+                                              parseInt(rawVal, 10) || 0,
+                                            );
                                       const updated = variants.map((item, i) =>
-                                        i === idx ? { ...item, stock: val } : item
+                                        i === idx
+                                          ? { ...item, stock: val }
+                                          : item,
                                       );
                                       setVariants(updated);
-                                      const total = updated.reduce((sum, item) => sum + (Number(item.stock) || 0), 0);
-                                      setFormData((prev) => ({ ...prev, stock: total }));
+                                      const total = updated.reduce(
+                                        (sum, item) =>
+                                          sum + (Number(item.stock) || 0),
+                                        0,
+                                      );
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        stock: total,
+                                      }));
                                     }}
-                                                                className="luxury-input-sm !py-1.5 w-full font-mono text-xs"
+                                    className="luxury-input-sm !py-1.5 w-full font-mono text-xs"
                                   />
                                 </div>
                               </div>
 
-                              {effectiveOfferPct > 0 && Number(v.regularPrice) > 0 && (
-                                <p className="text-[11px] text-emerald-400 font-mono">
-                                  Offer Price ({effectiveOfferPct}% OFF): ₹
-                                  {Math.round(Number(v.regularPrice) * (1 - effectiveOfferPct / 100)).toLocaleString('en-IN')}
-                                  {v.salePrice && Number(v.salePrice) < Math.round(Number(v.regularPrice) * (1 - effectiveOfferPct / 100))
-                                    ? ` (Manual Sale Price ₹${Number(v.salePrice).toLocaleString('en-IN')} is lower, so it takes priority)`
-                                    : ''}
-                                </p>
-                              )}
+                              {effectiveOfferPct > 0 &&
+                                Number(v.regularPrice) > 0 && (
+                                  <p className="text-[11px] text-emerald-400 font-mono">
+                                    Offer Price ({effectiveOfferPct}% OFF): ₹
+                                    {Math.round(
+                                      Number(v.regularPrice) *
+                                        (1 - effectiveOfferPct / 100),
+                                    ).toLocaleString("en-IN")}
+                                    {v.salePrice &&
+                                    Number(v.salePrice) <
+                                      Math.round(
+                                        Number(v.regularPrice) *
+                                          (1 - effectiveOfferPct / 100),
+                                      )
+                                      ? ` (Manual Sale Price ₹${Number(v.salePrice).toLocaleString("en-IN")} is lower, so it takes priority)`
+                                      : ""}
+                                  </p>
+                                )}
 
-                                 {/* Per-Variant Separate Image Uploader */}
+                              {/* Per-Variant Separate Image Uploader */}
                               <div className="pt-2.5 border-t border-[#30463B]/40 space-y-2">
-                                                           <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center justify-between gap-2">
                                   <span className="text-[10px] uppercase tracking-wider text-gray-400 truncate">
                                     Photos ({variantImgs.length})
                                   </span>
@@ -1049,7 +1214,7 @@ const EditProduct = () => {
                                         key={pIdx}
                                         className="relative w-14 h-14 rounded border border-[#FFE9B0]/50 overflow-hidden group bg-black"
                                       >
-                                                                   <img
+                                        <img
                                           src={imgUrl}
                                           alt={`${v.color} ${pIdx + 1}`}
                                           className="w-full h-full object-cover"
@@ -1061,7 +1226,12 @@ const EditProduct = () => {
                                         ) : (
                                           <button
                                             type="button"
-                                            onClick={() => handleSetVariantThumbnail(idx, imgUrl)}
+                                            onClick={() =>
+                                              handleSetVariantThumbnail(
+                                                idx,
+                                                imgUrl,
+                                              )
+                                            }
                                             className="absolute bottom-0 left-0 right-0 bg-black/80 hover:bg-[#FFE9B0] text-[#FFE9B0] hover:text-[#131313] text-[8px] font-semibold uppercase text-center py-0.5 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
                                             title="Set as Thumbnail"
                                           >
@@ -1070,7 +1240,12 @@ const EditProduct = () => {
                                         )}
                                         <button
                                           type="button"
-                                          onClick={() => handleRemoveVariantImage(idx, imgUrl)}
+                                          onClick={() =>
+                                            handleRemoveVariantImage(
+                                              idx,
+                                              imgUrl,
+                                            )
+                                          }
                                           className="absolute top-0.5 right-0.5 bg-red-600/90 hover:bg-red-600 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                           title="Remove photo"
                                         >
@@ -1086,11 +1261,12 @@ const EditProduct = () => {
                         })}
                       </div>
                     </div>
-                  
                   ) : (
                     /* Default Simple Stock input if no variants added */
                     <div className="pt-2">
-                      <label className="luxury-label-sm mb-1">General Stock Quantity (If no color variants)</label>
+                      <label className="luxury-label-sm mb-1">
+                        General Stock Quantity (If no color variants)
+                      </label>
                       <input
                         type="number"
                         min="0"
@@ -1098,10 +1274,13 @@ const EditProduct = () => {
                         value={formData.stock}
                         onChange={(e) => {
                           setFormData({ ...formData, stock: e.target.value });
-                          if (formErrors.stock) setFormErrors((p) => ({ ...p, stock: '' }));
+                          if (formErrors.stock)
+                            setFormErrors((p) => ({ ...p, stock: "" }));
                         }}
                         className={`luxury-input-sm font-mono max-w-xs ${
-                          formErrors.stock ? 'border-red-500 focus:border-red-500' : ''
+                          formErrors.stock
+                            ? "border-red-500 focus:border-red-500"
+                            : ""
                         }`}
                       />
                       {formErrors.stock && (
@@ -1113,7 +1292,6 @@ const EditProduct = () => {
                   )}
                 </div>
               </div>
-
             </div>
 
             {/* Right Column: Images */}
@@ -1126,8 +1304,8 @@ const EditProduct = () => {
                   <span
                     className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                       totalImagesCount >= 3
-                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                        : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                        : "bg-amber-500/15 text-amber-400 border-amber-500/30"
                     }`}
                   >
                     {totalImagesCount} / 3 Min
@@ -1135,8 +1313,8 @@ const EditProduct = () => {
                 </div>
 
                 <p className="text-[11px] text-[#D0C5AF]/70 leading-relaxed">
-                  Product must maintain at least 3 images. You can add new cropped photos or remove
-                  existing ones.
+                  Product must maintain at least 3 images. You can add new
+                  cropped photos or remove existing ones.
                 </p>
 
                 {/* Upload Trigger (Only shown if no color variants added) */}
@@ -1152,13 +1330,17 @@ const EditProduct = () => {
                       type="file"
                       multiple
                       accept="image/*"
-                      onChange={(e) => handleFileChange(e, 'general')}
+                      onChange={(e) => handleFileChange(e, "general")}
                       className="hidden"
                     />
                   </label>
                 ) : (
                   <div className="p-3.5 rounded bg-[#121212] border border-[#30463B]/50 text-xs text-[#D0C5AF]/80">
-                    Upload photos directly inside each <span className="text-[#FFE9B0] font-medium">Color Edition</span> on the left. All uploaded photos will appear below.
+                    Upload photos directly inside each{" "}
+                    <span className="text-[#FFE9B0] font-medium">
+                      Color Edition
+                    </span>{" "}
+                    on the left. All uploaded photos will appear below.
                   </div>
                 )}
 
@@ -1239,7 +1421,7 @@ const EditProduct = () => {
                   disabled={submitting}
                   className="luxury-btn-gold"
                 >
-                  {submitting ? 'Updating...' : 'Update Watch'}
+                  {submitting ? "Updating..." : "Update Watch"}
                 </button>
               </div>
             </div>
@@ -1257,9 +1439,9 @@ const EditProduct = () => {
                   Crop Watch Image (1:1 Ratio)
                 </h3>
                 <p className="text-[11px] text-[#D0C5AF]/60 mt-0.5">
-                  File {currentFileIndex + 1} of {queueFiles.length}:{' '}
+                  File {currentFileIndex + 1} of {queueFiles.length}:{" "}
                   <span className="text-[#FFE9B0]">
-                    {queueFiles[currentFileIndex]?.name || ''}
+                    {queueFiles[currentFileIndex]?.name || ""}
                   </span>
                 </p>
               </div>

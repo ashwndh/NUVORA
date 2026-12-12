@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 const AdminRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -13,7 +13,7 @@ const AdminRoute = ({ children }) => {
   }
 
   // If not logged in or not an admin, redirect to login
-  if (!user || user.role !== 'admin') {
+  if (!user || user.role !== "admin") {
     return <Navigate to="/login" replace />;
   }
 

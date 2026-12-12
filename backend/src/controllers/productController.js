@@ -6,7 +6,7 @@ import {
   updateProductService,
   toggleProductStatusService,
   updateProductStockService,
-} from '../services/productService.js';
+} from "../services/productService.js";
 
 // Upload multiple product images to S3
 
@@ -15,7 +15,7 @@ export const uploadProductImages = async (req, res) => {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'No image files uploaded',
+        message: "No image files uploaded",
       });
     }
 
@@ -23,13 +23,13 @@ export const uploadProductImages = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Images uploaded to S3 successfully',
+      message: "Images uploaded to S3 successfully",
       images: imageUrls,
     });
   } catch (error) {
     res.status(400).json({
       success: false,
-      message: error.message || 'Image upload failed',
+      message: error.message || "Image upload failed",
     });
   }
 };
@@ -42,13 +42,13 @@ export const createProduct = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Product created successfully',
+      message: "Product created successfully",
       product,
     });
   } catch (error) {
     res.status(400).json({
       success: false,
-      message: error.message || 'Failed to create product',
+      message: error.message || "Failed to create product",
     });
   }
 };
@@ -58,7 +58,12 @@ export const createProduct = async (req, res) => {
 export const getAllProductsAdmin = async (req, res) => {
   try {
     const { page, limit, search, category } = req.query;
-    const result = await getProductsAdminService({ page, limit, search, category });
+    const result = await getProductsAdminService({
+      page,
+      limit,
+      search,
+      category,
+    });
 
     res.status(200).json({
       success: true,
@@ -67,7 +72,7 @@ export const getAllProductsAdmin = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message || 'Failed to fetch products',
+      message: error.message || "Failed to fetch products",
     });
   }
 };
@@ -85,7 +90,7 @@ export const getProductById = async (req, res) => {
   } catch (error) {
     res.status(404).json({
       success: false,
-      message: error.message || 'Product not found',
+      message: error.message || "Product not found",
     });
   }
 };
@@ -97,20 +102,19 @@ export const updateProduct = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Product updated successfully',
+      message: "Product updated successfully",
       product,
     });
   } catch (error) {
     res.status(400).json({
       success: false,
-      message: error.message || 'Failed to update product',
+      message: error.message || "Failed to update product",
     });
   }
 };
 
 //Toggle soft delete status (List - Unlist)
 
- 
 export const toggleProductStatus = async (req, res) => {
   try {
     const result = await toggleProductStatusService(req.params.id);
@@ -123,7 +127,7 @@ export const toggleProductStatus = async (req, res) => {
   } catch (error) {
     res.status(400).json({
       success: false,
-      message: error.message || 'Failed to update product status',
+      message: error.message || "Failed to update product status",
     });
   }
 };
@@ -133,13 +137,13 @@ export const updateProductStock = async (req, res) => {
     const product = await updateProductStockService(req.params.id, req.body);
     res.status(200).json({
       success: true,
-      message: 'Inventory stock updated successfully',
+      message: "Inventory stock updated successfully",
       product,
     });
   } catch (error) {
     res.status(400).json({
       success: false,
-      message: error.message || 'Failed to update stock',
+      message: error.message || "Failed to update stock",
     });
   }
 };

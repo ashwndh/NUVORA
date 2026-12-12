@@ -1,13 +1,13 @@
-import multer from 'multer';
+import multer from "multer";
 
 // Use memory storage for direct S3 upload
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith('image/')) {
+  if (file.mimetype.startsWith("image/")) {
     cb(null, true);
   } else {
-    cb(new Error('Please upload an image file (jpg, jpeg, png, webp)'), false);
+    cb(new Error("Please upload an image file (jpg, jpeg, png, webp)"), false);
   }
 };
 

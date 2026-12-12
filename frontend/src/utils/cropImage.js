@@ -2,9 +2,9 @@
 const createImage = (url) =>
   new Promise((resolve, reject) => {
     const image = new Image();
-    image.addEventListener('load', () => resolve(image));
-    image.addEventListener('error', (error) => reject(error));
-    image.setAttribute('crossOrigin', 'anonymous');
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", (error) => reject(error));
+    image.setAttribute("crossOrigin", "anonymous");
     image.src = url;
   });
 
@@ -19,15 +19,15 @@ const createImage = (url) =>
 export default async function getCroppedImg(
   imageSrc,
   pixelCrop,
-  fileName = 'cropped-product.jpeg',
-  outputSize = 800
+  fileName = "cropped-product.jpeg",
+  outputSize = 800,
 ) {
   const image = await createImage(imageSrc);
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
 
   if (!ctx) {
-    throw new Error('Canvas 2D context not available');
+    throw new Error("Canvas 2D context not available");
   }
 
   // Set target resolution (800x800 for crisp luxury watch display)
@@ -44,7 +44,7 @@ export default async function getCroppedImg(
     0,
     0,
     outputSize,
-    outputSize
+    outputSize,
   );
 
   // Convert canvas to File object for FormData upload
@@ -52,14 +52,14 @@ export default async function getCroppedImg(
     canvas.toBlob(
       (blob) => {
         if (!blob) {
-          reject(new Error('Canvas is empty'));
+          reject(new Error("Canvas is empty"));
           return;
         }
-        const file = new File([blob], fileName, { type: 'image/jpeg' });
+        const file = new File([blob], fileName, { type: "image/jpeg" });
         resolve(file);
       },
-      'image/jpeg',
-      0.9 // 90% quality for optimal size & sharpness
+      "image/jpeg",
+      0.9, // 90% quality for optimal size & sharpness
     );
   });
 }

@@ -1,13 +1,12 @@
-import nodemailer from 'nodemailer';
+import nodemailer from "nodemailer";
 
-export const sendOtpEmail = async (email, otp, type = 'Verification') => {
-
+export const sendOtpEmail = async (email, otp, type = "Verification") => {
   const transporter = nodemailer.createTransport({
-    service: 'gmail',
+    service: "gmail",
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
-    }
+    },
   });
 
   const mailOptions = {
@@ -24,7 +23,7 @@ export const sendOtpEmail = async (email, otp, type = 'Verification') => {
         </div>
         <p style="color:#B8B6AA;margin-top:20px;">Valid for 5 minutes. Do not share.</p>
       </div>
-    `
+    `,
   };
 
   await transporter.sendMail(mailOptions);

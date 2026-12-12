@@ -1,13 +1,13 @@
-import Product from '../models/productModel.js';
-import Category from '../models/categoryModel.js';
+import Product from "../models/productModel.js";
+import Category from "../models/categoryModel.js";
 
 export const getActiveOffersMap = async () => {
   const [products, categories] = await Promise.all([
     Product.find({ isDeleted: false, offerPercentage: { $gt: 0 } })
-      .select('_id offerPercentage')
+      .select("_id offerPercentage")
       .lean(),
     Category.find({ isDeleted: false, offerPercentage: { $gt: 0 } })
-      .select('_id offerPercentage')
+      .select("_id offerPercentage")
       .lean(),
   ]);
 
@@ -25,14 +25,23 @@ export const getActiveOffersMap = async () => {
   return { productOfferMap, categoryOfferMap };
 };
 
-export const getBestSalePrice = (regularPrice, existingSalePrice, productId, categoryId, offerMaps) => {
+export const getBestSalePrice = (
+  regularPrice,
+  existingSalePrice,
+  productId,
+  categoryId,
+  offerMaps,
+) => {
   const pid = productId?.toString();
   const cid = (categoryId?._id || categoryId)?.toString();
   const prodPct = pid ? offerMaps.productOfferMap[pid] || 0 : 0;
   const catPct = cid ? offerMaps.categoryOfferMap[cid] || 0 : 0;
   const bestOfferPct = Math.max(prodPct, catPct);
 
-  let finalSalePrice = existingSalePrice && existingSalePrice < regularPrice ? existingSalePrice : null;
+  let finalSalePrice =
+    existingSalePrice && existingSalePrice < regularPrice
+      ? existingSalePrice
+      : null;
 
   if (bestOfferPct > 0 && regularPrice > 0) {
     const offerPrice = Math.round(regularPrice * (1 - bestOfferPct / 100));
@@ -49,7 +58,13 @@ export const applyOffersToProduct = (productDoc, offerMaps) => {
   const pid = prod._id?.toString();
   const cid = (prod.category?._id || prod.category)?.toString();
 
-  const top = getBestSalePrice(prod.regularPrice, prod.salePrice, pid, cid, offerMaps);
+  const top = getBestSalePrice(
+    prod.regularPrice,
+    prod.salePrice,
+    pid,
+    cid,
+    offerMaps,
+  );
   prod.salePrice = top.salePrice;
   prod.appliedOfferPercentage = top.bestOfferPct;
 

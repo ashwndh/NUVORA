@@ -1,74 +1,88 @@
-import { useState,useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, ArrowRight } from 'lucide-react';
-import toast from 'react-hot-toast';
-import api from '../api/axios';
-import { useAuth } from '../context/AuthContext';
-import GoogleAuthButton from '../components/GoogleAuthButton';
-
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Lock, Mail, ArrowRight } from "lucide-react";
+import toast from "react-hot-toast";
+import api from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 
 const Login = () => {
-  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [formData, setFormData] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const { user,login } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
 
-    // Redirect logged-in users away from the Login page.
+  // Redirect logged-in users away from the Login page.
   useEffect(() => {
     if (user) {
-      if (user.role === 'admin') {
-        navigate('/admin/dashboard', { replace: true });
+      if (user.role === "admin") {
+        navigate("/admin/dashboard", { replace: true });
       } else {
-        navigate('/', { replace: true });
+        navigate("/", { replace: true });
       }
     }
   }, [user, navigate]);
-  
+
   // Input validation
   const validate = () => {
     const newErrors = {};
 
     const trimmedEmail = formData.email.trim();
     if (!trimmedEmail) {
-      newErrors.email = 'Email address is required';
+      newErrors.email = "Email address is required";
     } else if (/\s/.test(formData.email)) {
-      newErrors.email = 'Email cannot contain spaces';
+      newErrors.email = "Email cannot contain spaces";
     } else if (trimmedEmail.length > 64) {
-      newErrors.email = 'Email cannot exceed 64 characters';
-      } else if (!/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedEmail) || trimmedEmail.split('@')[0].length < 3) {
-      newErrors.email = 'Enter a valid email (at least 3 characters before @)';
-       } else if (trimmedEmail.toLowerCase().endsWith('@gmail.com') && (trimmedEmail.split('@')[0].length < 3 || trimmedEmail.split('@')[0].length > 30)) {
-      newErrors.email = 'Gmail address must have 3 to 30 characters before @';
+      newErrors.email = "Email cannot exceed 64 characters";
+    } else if (
+      !/^[a-zA-Z0-9][a-zA-Z0-9._%+-]*[a-zA-Z0-9]@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(
+        trimmedEmail,
+      ) ||
+      trimmedEmail.split("@")[0].length < 3
+    ) {
+      newErrors.email = "Enter a valid email (at least 3 characters before @)";
+    } else if (
+      trimmedEmail.toLowerCase().endsWith("@gmail.com") &&
+      (trimmedEmail.split("@")[0].length < 3 ||
+        trimmedEmail.split("@")[0].length > 30)
+    ) {
+      newErrors.email = "Gmail address must have 3 to 30 characters before @";
     }
 
     if (!formData.password) {
-      newErrors.password = 'Password is required';
+      newErrors.password = "Password is required";
     } else if (formData.password !== formData.password.trim()) {
-      newErrors.password = 'Password cannot start or end with spaces';
-    } else if (formData.password.replace(/\s/g, '').length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+      newErrors.password = "Password cannot start or end with spaces";
+    } else if (formData.password.replace(/\s/g, "").length < 6) {
+      newErrors.password = "Password must be at least 6 characters";
     } else if (formData.password.length > 32) {
-      newErrors.password = 'Password cannot exceed 32 characters';
+      newErrors.password = "Password cannot exceed 32 characters";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-   const handleChange = (e) => {
+  const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
 
     // Show instant warning message if limit is reached
-    if (name === 'email' && value.length >= 64) {
-      setErrors((prev) => ({ ...prev, email: 'Maximum 64 characters reached' }));
-    } else if (name === 'password' && value.length >= 32) {
-      setErrors((prev) => ({ ...prev, password: 'Maximum 32 characters reached' }));
+    if (name === "email" && value.length >= 64) {
+      setErrors((prev) => ({
+        ...prev,
+        email: "Maximum 64 characters reached",
+      }));
+    } else if (name === "password" && value.length >= 32) {
+      setErrors((prev) => ({
+        ...prev,
+        password: "Maximum 32 characters reached",
+      }));
     } else if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: '' }));
+      setErrors((prev) => ({ ...prev, [name]: "" }));
     }
   };
 
@@ -78,27 +92,27 @@ const Login = () => {
 
     setLoading(true);
     try {
-      const response = await api.post('/auth/login', formData);
+      const response = await api.post("/auth/login", formData);
       if (response.data.success) {
-        toast.success(response.data.message || 'login success');
+        toast.success(response.data.message || "login success");
         login(response.data.user);
 
         // if admin go to admin panel, if user go to home
-      if (response.data.user.role === 'admin') {
-  navigate('/admin/dashboard',{replace:true});
-}else {
-          navigate('/', {replace:true});
+        if (response.data.user.role === "admin") {
+          navigate("/admin/dashboard", { replace: true });
+        } else {
+          navigate("/", { replace: true });
         }
       }
     } catch (error) {
-      const msg = error.response?.data?.message || 'login failed';
+      const msg = error.response?.data?.message || "login failed";
       toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
-    return (
+  return (
     <div className="auth-page">
       {/* Background radial gradient glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#1a3328]/30 rounded-full blur-[120px] pointer-events-none" />
@@ -137,9 +151,11 @@ const Login = () => {
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="name@example.com"
-                className={`luxury-input ${errors.email ? 'luxury-input-error' : ''}`}
+                className={`luxury-input ${errors.email ? "luxury-input-error" : ""}`}
               />
-              {errors.email && <p className="luxury-error-text">{errors.email}</p>}
+              {errors.email && (
+                <p className="luxury-error-text">{errors.email}</p>
+              )}
             </div>
 
             {/* Password Field */}
@@ -152,13 +168,13 @@ const Login = () => {
               </div>
               <div className="relative">
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   name="password"
                   maxLength={32}
                   value={formData.password}
                   onChange={handleChange}
                   placeholder="••••••••"
-                  className={`luxury-input pr-12 ${errors.password ? 'luxury-input-error' : ''}`}
+                  className={`luxury-input pr-12 ${errors.password ? "luxury-input-error" : ""}`}
                 />
                 <button
                   type="button"
@@ -179,7 +195,7 @@ const Login = () => {
               disabled={loading}
               className="luxury-btn-primary mt-8"
             >
-              {loading ? 'SIGNING IN...' : 'SIGN IN'}
+              {loading ? "SIGNING IN..." : "SIGN IN"}
             </button>
 
             {/* OR Divider */}

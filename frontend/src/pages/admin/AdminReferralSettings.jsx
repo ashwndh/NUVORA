@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Settings, ArrowLeft, Save } from 'lucide-react';
-import toast from 'react-hot-toast';
-import AdminLayout from './AdminLayout';
-import api from '../../api/axios';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Settings, ArrowLeft, Save } from "lucide-react";
+import toast from "react-hot-toast";
+import AdminLayout from "./AdminLayout";
+import api from "../../api/axios";
 
 const AdminReferralSettings = () => {
   const navigate = useNavigate();
@@ -19,7 +19,7 @@ const AdminReferralSettings = () => {
     const fetchSettings = async () => {
       try {
         setLoading(true);
-        const res = await api.get('/admin/referral-settings');
+        const res = await api.get("/admin/referral-settings");
         if (res.data?.success && res.data.settings) {
           setForm({
             referrerReward: res.data.settings.referrerReward ?? 500,
@@ -28,7 +28,7 @@ const AdminReferralSettings = () => {
           });
         }
       } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to load settings');
+        toast.error(err.response?.data?.message || "Failed to load settings");
       } finally {
         setLoading(false);
       }
@@ -40,13 +40,13 @@ const AdminReferralSettings = () => {
     e.preventDefault();
     try {
       setSaving(true);
-      const res = await api.put('/admin/referral-settings', form);
-         if (res.data?.success) {
-        toast.success('Referral settings saved');
-        navigate('/admin/referrals');
+      const res = await api.put("/admin/referral-settings", form);
+      if (res.data?.success) {
+        toast.success("Referral settings saved");
+        navigate("/admin/referrals");
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to save settings');
+      toast.error(err.response?.data?.message || "Failed to save settings");
     } finally {
       setSaving(false);
     }
@@ -66,7 +66,7 @@ const AdminReferralSettings = () => {
           </div>
 
           <button
-            onClick={() => navigate('/admin/referrals')}
+            onClick={() => navigate("/admin/referrals")}
             className="luxury-btn-gold flex items-center gap-2 text-xs font-semibold px-4 py-2.5 self-start sm:self-auto"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -94,7 +94,9 @@ const AdminReferralSettings = () => {
                   type="number"
                   min="0"
                   value={form.referrerReward}
-                  onChange={(e) => setForm({ ...form, referrerReward: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, referrerReward: e.target.value })
+                  }
                   className="luxury-input-sm w-full"
                   required
                 />
@@ -111,7 +113,9 @@ const AdminReferralSettings = () => {
                   type="number"
                   min="0"
                   value={form.referredUserReward}
-                  onChange={(e) => setForm({ ...form, referredUserReward: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, referredUserReward: e.target.value })
+                  }
                   className="luxury-input-sm w-full"
                   required
                 />
@@ -128,12 +132,15 @@ const AdminReferralSettings = () => {
                   type="number"
                   min="1"
                   value={form.maxRewardsPerUser}
-                  onChange={(e) => setForm({ ...form, maxRewardsPerUser: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, maxRewardsPerUser: e.target.value })
+                  }
                   className="luxury-input-sm w-full"
                   required
                 />
                 <p className="text-[11px] text-[#9CA3AF] mt-1.5">
-                  Maximum number of successful referral rewards a customer can receive.
+                  Maximum number of successful referral rewards a customer can
+                  receive.
                 </p>
               </div>
             </div>
@@ -146,7 +153,7 @@ const AdminReferralSettings = () => {
               className="luxury-btn-gold flex items-center gap-2 text-xs font-semibold px-6 py-2.5 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {saving ? 'SAVING...' : 'SAVE CHANGES'}
+              {saving ? "SAVING..." : "SAVE CHANGES"}
             </button>
           </div>
         </form>

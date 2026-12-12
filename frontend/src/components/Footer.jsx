@@ -1,24 +1,24 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from "react-router-dom";
 
-const HIDDEN_PATHS = ['/login', '/register', '/verify-otp', '/forgot-password'];
+const HIDDEN_PATHS = ["/login", "/register", "/verify-otp", "/forgot-password"];
 
 const FOOTER_LINKS = [
-  { label: 'SHOP', to: '/shop' },
-  { label: 'SERVICES', to: '/services' },
-  { label: 'TERMS & CONDITIONS', to: '/terms' },
-  { label: 'PRIVACY POLICY', to: '/privacy-policy' },
-  { label: 'CONTACT US', to: '/contact' },
+  { label: "SHOP", to: "/shop" },
+  { label: "SERVICES", to: "/services" },
+  { label: "TERMS & CONDITIONS", to: "/terms" },
+  { label: "PRIVACY POLICY", to: "/privacy-policy" },
+  { label: "CONTACT US", to: "/contact" },
 ];
 
 const Footer = () => {
   const { pathname } = useLocation();
 
-  if (pathname.startsWith('/admin') || HIDDEN_PATHS.includes(pathname)) {
+  if (pathname.startsWith("/admin") || HIDDEN_PATHS.includes(pathname)) {
     return null;
   }
 
   // Home Page: White/Light Luxury Footer (Original home-footer style)
-  if (pathname === '/') {
+  if (pathname === "/") {
     return (
       <footer className="home-footer">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8 pb-10 border-b border-gray-400/60">
@@ -27,13 +27,18 @@ const Footer = () => {
               NUVORA
             </h4>
             <p className="text-xs text-gray-700 leading-relaxed font-light">
-              Curators of fine horology. Delivering exceptional timepieces for discerning collectors.
+              Curators of fine horology. Delivering exceptional timepieces for
+              discerning collectors.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-6 sm:gap-8 text-xs font-semibold tracking-wider text-gray-800 uppercase">
             {FOOTER_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="hover:text-black transition-colors">
+              <Link
+                key={link.to}
+                to={link.to}
+                className="hover:text-black transition-colors"
+              >
                 {link.label}
               </Link>
             ))}
@@ -57,13 +62,18 @@ const Footer = () => {
               NUVORA
             </h4>
             <p className="text-xs text-[#D0C5AF]/70 leading-relaxed">
-              Curators of fine horology. Delivering exceptional timepieces for discerning collectors.
+              Curators of fine horology. Delivering exceptional timepieces for
+              discerning collectors.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-6 sm:gap-8 text-[11px] font-semibold tracking-widest uppercase">
             {FOOTER_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} className="hover:text-[#FFE9B0] transition-colors">
+              <Link
+                key={link.to}
+                to={link.to}
+                className="hover:text-[#FFE9B0] transition-colors"
+              >
                 {link.label}
               </Link>
             ))}

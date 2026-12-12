@@ -1,101 +1,101 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
 // 1. Color Variant Schema with Individual Stock
 const variantSchema = new mongoose.Schema(
   {
     color: {
       type: String,
-      required: [true, 'Color name is required'],
+      required: [true, "Color name is required"],
       trim: true,
     },
     colorCode: {
       type: String,
-      default: '#D4AF37',
+      default: "#D4AF37",
       trim: true,
     },
     stock: {
       type: Number,
-      required: [true, 'Variant stock is required'],
-      min: [0, 'Variant stock cannot be negative'],
+      required: [true, "Variant stock is required"],
+      min: [0, "Variant stock cannot be negative"],
       default: 0,
     },
     images: {
       type: [String],
       default: [],
     },
-        sku: {
+    sku: {
       type: String,
       trim: true,
       uppercase: true,
       default: null,
     },
-        regularPrice: {
+    regularPrice: {
       type: Number,
       default: null,
-      min: [0, 'Variant regular price cannot be negative'],
+      min: [0, "Variant regular price cannot be negative"],
     },
     salePrice: {
       type: Number,
       default: null,
-      min: [0, 'Variant sale price cannot be negative'],
+      min: [0, "Variant sale price cannot be negative"],
     },
-        isDefault: {
+    isDefault: {
       type: Boolean,
       default: false,
     },
   },
-  { _id: true }
+  { _id: true },
 );
 
 const productSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, 'Product name is required'],
+      required: [true, "Product name is required"],
       trim: true,
-      maxlength: [100, 'Product name cannot exceed 100 characters'],
+      maxlength: [100, "Product name cannot exceed 100 characters"],
     },
     description: {
       type: String,
-      required: [true, 'Product description is required'],
+      required: [true, "Product description is required"],
       trim: true,
-      maxlength: [2000, 'Description cannot exceed 2000 characters'],
+      maxlength: [2000, "Description cannot exceed 2000 characters"],
     },
     brand: {
       type: String,
-      required: [true, 'Brand name is required'],
+      required: [true, "Brand name is required"],
       trim: true,
     },
     category: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Category',
-      required: [true, 'Product category is required'],
+      ref: "Category",
+      required: [true, "Product category is required"],
     },
     regularPrice: {
       type: Number,
-      required: [true, 'Regular price is required'],
-      min: [0, 'Regular price cannot be negative'],
+      required: [true, "Regular price is required"],
+      min: [0, "Regular price cannot be negative"],
     },
-     salePrice: {
+    salePrice: {
       type: Number,
       default: null,
-      min: [0, 'Sale price cannot be negative'],
+      min: [0, "Sale price cannot be negative"],
     },
     offerPercentage: {
       type: Number,
       default: 0,
-      min: [0, 'Offer percentage cannot be negative'],
-      max: [90, 'Offer percentage cannot exceed 90%'],
+      min: [0, "Offer percentage cannot be negative"],
+      max: [90, "Offer percentage cannot exceed 90%"],
     },
     // Color Variants with individual stock
     variants: {
       type: [variantSchema],
       default: [],
     },
-// Calculate total stock from all variants or direct stock.
+    // Calculate total stock from all variants or direct stock.
     stock: {
       type: Number,
-      min: [0, 'Stock cannot be negative'],
+      min: [0, "Stock cannot be negative"],
       default: 0,
     },
     // Multiple images (Minimum 3 images)
@@ -105,9 +105,9 @@ const productSchema = new mongoose.Schema(
         validator: function (v) {
           return Array.isArray(v) && v.length >= 3;
         },
-        message: 'Product must have at least 3 images',
+        message: "Product must have at least 3 images",
       },
-      required: [true, 'At least 3 product images are required'],
+      required: [true, "At least 3 product images are required"],
     },
     // Soft delete / List-Unlist status
     isDeleted: {
@@ -117,21 +117,24 @@ const productSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Auto-update total stock from variants before saving.
-productSchema.pre('save', function () {
+productSchema.pre("save", function () {
   if (this.variants && this.variants.length > 0) {
-    this.stock = this.variants.reduce((total, v) => total + (Number(v.stock) || 0), 0);
+    this.stock = this.variants.reduce(
+      (total, v) => total + (Number(v.stock) || 0),
+      0,
+    );
   }
 });
 
 // Indexes for high-speed searching & sorting
-productSchema.index({ name: 'text', brand: 'text' });
+productSchema.index({ name: "text", brand: "text" });
 productSchema.index({ category: 1 });
 productSchema.index({ createdAt: -1 });
 
-const Product = mongoose.model('Product', productSchema);
+const Product = mongoose.model("Product", productSchema);
 
 export default Product;

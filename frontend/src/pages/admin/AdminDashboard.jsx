@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 import {
   TrendingUp,
   ShoppingBag,
@@ -8,7 +8,7 @@ import {
   Award,
   Layers,
   Tag,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -17,22 +17,22 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-} from 'recharts';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import toast from 'react-hot-toast';
-import AdminLayout from './AdminLayout';
-import api from '../../api/axios';
+} from "recharts";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import toast from "react-hot-toast";
+import AdminLayout from "./AdminLayout";
+import api from "../../api/axios";
 
 const PERIODS = [
-  { key: 'yearly', label: 'Yearly' },
-  { key: 'monthly', label: 'Monthly' },
-  { key: 'weekly', label: 'Weekly' },
-  { key: 'daily', label: 'Daily' },
+  { key: "yearly", label: "Yearly" },
+  { key: "monthly", label: "Monthly" },
+  { key: "weekly", label: "Weekly" },
+  { key: "daily", label: "Daily" },
 ];
 
 const formatCurrency = (val) =>
-  `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  `₹${Number(val || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
 const TopListCard = ({ title, icon: Icon, items = [], emptyText }) => (
   <div className="luxury-panel p-5 flex flex-col">
@@ -78,7 +78,7 @@ const TopListCard = ({ title, icon: Icon, items = [], emptyText }) => (
 );
 
 const AdminDashboard = () => {
-  const [period, setPeriod] = useState('yearly');
+  const [period, setPeriod] = useState("yearly");
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
     stats: {
@@ -110,7 +110,7 @@ const AdminDashboard = () => {
           });
         }
       } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to load dashboard');
+        toast.error(err.response?.data?.message || "Failed to load dashboard");
       } finally {
         setLoading(false);
       }
@@ -121,45 +121,45 @@ const AdminDashboard = () => {
 
   const handleDownloadLedger = () => {
     if (!data.ledgerOrders.length) {
-      toast.error('No orders available for Ledger Book');
+      toast.error("No orders available for Ledger Book");
       return;
     }
 
-    const doc = new jsPDF({ orientation: 'landscape' });
+    const doc = new jsPDF({ orientation: "landscape" });
     doc.setFontSize(16);
-    doc.text('NUVORA — Official Ledger Book', 14, 16);
+    doc.text("NUVORA — Official Ledger Book", 14, 16);
     doc.setFontSize(10);
     doc.text(
-      `Period: ${period.toUpperCase()} | Generated: ${new Date().toLocaleString('en-IN')}`,
+      `Period: ${period.toUpperCase()} | Generated: ${new Date().toLocaleString("en-IN")}`,
       14,
-      23
+      23,
     );
 
     const rows = data.ledgerOrders.map((o, idx) => [
       idx + 1,
-      o.orderNumber || o._id?.slice(-8)?.toUpperCase() || '-',
-      new Date(o.createdAt).toLocaleDateString('en-IN'),
-      o.user?.name || 'Customer',
-      o.paymentMethod || '-',
-      o.paymentStatus || '-',
-      o.orderStatus || '-',
-      `Rs. ${Number((o.offerDiscount || 0) + (o.couponDiscount || 0)).toLocaleString('en-IN')}`,
-      `Rs. ${Number(o.totalAmount || 0).toLocaleString('en-IN')}`,
+      o.orderNumber || o._id?.slice(-8)?.toUpperCase() || "-",
+      new Date(o.createdAt).toLocaleDateString("en-IN"),
+      o.user?.name || "Customer",
+      o.paymentMethod || "-",
+      o.paymentStatus || "-",
+      o.orderStatus || "-",
+      `Rs. ${Number((o.offerDiscount || 0) + (o.couponDiscount || 0)).toLocaleString("en-IN")}`,
+      `Rs. ${Number(o.totalAmount || 0).toLocaleString("en-IN")}`,
     ]);
 
     autoTable(doc, {
       startY: 28,
       head: [
         [
-          '#',
-          'Order ID',
-          'Date',
-          'Customer',
-          'Payment',
-          'Pay Status',
-          'Order Status',
-          'Discounts',
-          'Net Amount',
+          "#",
+          "Order ID",
+          "Date",
+          "Customer",
+          "Payment",
+          "Pay Status",
+          "Order Status",
+          "Discounts",
+          "Net Amount",
         ],
       ],
       body: rows,
@@ -167,28 +167,30 @@ const AdminDashboard = () => {
       headStyles: { fillColor: [23, 42, 33], textColor: [255, 233, 176] },
     });
 
-    doc.save(`nuvora-ledger-${period}-${new Date().toISOString().slice(0, 10)}.pdf`);
-    toast.success('Ledger Book PDF downloaded');
+    doc.save(
+      `nuvora-ledger-${period}-${new Date().toISOString().slice(0, 10)}.pdf`,
+    );
+    toast.success("Ledger Book PDF downloaded");
   };
 
   const statCards = [
     {
-      label: 'Total Revenue',
+      label: "Total Revenue",
       value: formatCurrency(data.stats.totalRevenue),
       icon: TrendingUp,
     },
     {
-      label: 'Active Orders',
+      label: "Active Orders",
       value: data.stats.totalOrders ?? 0,
       icon: ShoppingBag,
     },
     {
-      label: 'Registered Users',
+      label: "Registered Users",
       value: data.stats.totalUsers ?? 0,
       icon: Users,
     },
     {
-      label: 'Listed Timepieces',
+      label: "Listed Timepieces",
       value: data.stats.totalProducts ?? 0,
       icon: Watch,
     },
@@ -216,8 +218,8 @@ const AdminDashboard = () => {
                   onClick={() => setPeriod(p.key)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                     period === p.key
-                      ? 'bg-[#D4AF37] text-[#0B1713] font-semibold'
-                      : 'text-[#9CA3AF] hover:text-[#FFE9B0]'
+                      ? "bg-[#D4AF37] text-[#0B1713] font-semibold"
+                      : "text-[#9CA3AF] hover:text-[#FFE9B0]"
                   }`}
                 >
                   {p.label}
@@ -250,7 +252,7 @@ const AdminDashboard = () => {
                   </div>
                 </div>
                 <p className="text-2xl font-heading font-semibold text-[#FFE9B0] mt-3">
-                  {loading ? '...' : card.value}
+                  {loading ? "..." : card.value}
                 </p>
               </div>
             );
@@ -263,9 +265,7 @@ const AdminDashboard = () => {
             <h2 className="text-sm font-heading tracking-[0.16em] text-[#FFE9B0] uppercase">
               Revenue Trend ({period})
             </h2>
-            <span className="text-xs text-[#9CA3AF]">
-              Non-cancelled orders
-            </span>
+            <span className="text-xs text-[#9CA3AF]">Non-cancelled orders</span>
           </div>
 
           <div className="h-72 w-full">
@@ -281,29 +281,49 @@ const AdminDashboard = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.chartData}>
                   <defs>
-                    <linearGradient id="goldRevenue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#D4AF37" stopOpacity={0.45} />
-                      <stop offset="95%" stopColor="#D4AF37" stopOpacity={0.02} />
+                    <linearGradient
+                      id="goldRevenue"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="5%"
+                        stopColor="#D4AF37"
+                        stopOpacity={0.45}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor="#D4AF37"
+                        stopOpacity={0.02}
+                      />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#30463B" opacity={0.4} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#30463B"
+                    opacity={0.4}
+                  />
                   <XAxis dataKey="name" stroke="#9CA3AF" fontSize={11} />
                   <YAxis
                     stroke="#9CA3AF"
                     fontSize={11}
-                    tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                    tickFormatter={(v) =>
+                      `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`
+                    }
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#121C18',
-                      borderColor: '#30463B',
-                      borderRadius: '8px',
-                      color: '#FFE9B0',
-                      fontSize: '12px',
+                      backgroundColor: "#121C18",
+                      borderColor: "#30463B",
+                      borderRadius: "8px",
+                      color: "#FFE9B0",
+                      fontSize: "12px",
                     }}
                     formatter={(value, name) => [
-                      name === 'revenue' ? formatCurrency(value) : value,
-                      name === 'revenue' ? 'Revenue' : 'Orders',
+                      name === "revenue" ? formatCurrency(value) : value,
+                      name === "revenue" ? "Revenue" : "Orders",
                     ]}
                   />
                   <Area

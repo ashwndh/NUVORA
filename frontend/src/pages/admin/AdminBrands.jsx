@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Award,
   X,
@@ -10,23 +10,27 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
-import api from '../../api/axios';
-import AdminLayout from './AdminLayout';
+} from "lucide-react";
+import toast from "react-hot-toast";
+import api from "../../api/axios";
+import AdminLayout from "./AdminLayout";
 
 const AdminBrands = () => {
   const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({ totalPages: 1, totalBrands: 0, limit: 8 });
+  const [pagination, setPagination] = useState({
+    totalPages: 1,
+    totalBrands: 0,
+    limit: 8,
+  });
 
   // Add / Edit Modal States
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingBrand, setEditingBrand] = useState(null);
-  const [formData, setFormData] = useState({ name: '', description: '' });
+  const [formData, setFormData] = useState({ name: "", description: "" });
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,7 +46,7 @@ const AdminBrands = () => {
     setLoading(true);
     try {
       const response = await api.get(
-        `/admin/brands?page=${targetPage}&limit=8&search=${encodeURIComponent(searchQuery)}`
+        `/admin/brands?page=${targetPage}&limit=8&search=${encodeURIComponent(searchQuery)}`,
       );
       if (response.data.success) {
         setBrands(response.data.brands);
@@ -54,10 +58,10 @@ const AdminBrands = () => {
       }
     } catch (error) {
       if (error.response?.status === 403 || error.response?.status === 401) {
-        toast.error('You are not authorized to access this page');
-        navigate('/login');
+        toast.error("You are not authorized to access this page");
+        navigate("/login");
       } else {
-        toast.error(error.response?.data?.message || 'Failed to load brands');
+        toast.error(error.response?.data?.message || "Failed to load brands");
       }
     } finally {
       setLoading(false);
@@ -77,28 +81,29 @@ const AdminBrands = () => {
 
   // 3. Clear Search
   const handleClearSearch = () => {
-    setSearch('');
+    setSearch("");
     setPage(1);
-    fetchBrands(1, '');
+    fetchBrands(1, "");
   };
 
   // 4. Form Validation
   const validateForm = () => {
     const errors = {};
-    const cleanName = formData.name ? formData.name.trim() : '';
+    const cleanName = formData.name ? formData.name.trim() : "";
 
     if (!cleanName) {
-      errors.name = 'Brand name is required';
+      errors.name = "Brand name is required";
     } else if (cleanName.length < 2) {
-      errors.name = 'Brand name must be at least 2 characters long';
+      errors.name = "Brand name must be at least 2 characters long";
     } else if (cleanName.length > 50) {
-      errors.name = 'Brand name cannot exceed 50 characters';
+      errors.name = "Brand name cannot exceed 50 characters";
     } else if (!/[a-zA-Z]/.test(cleanName)) {
-      errors.name = 'Brand name must contain letters (cannot be only numbers or symbols)';
+      errors.name =
+        "Brand name must contain letters (cannot be only numbers or symbols)";
     }
 
     if (formData.description && formData.description.length > 300) {
-      errors.description = 'Description cannot exceed 300 characters';
+      errors.description = "Description cannot exceed 300 characters";
     }
 
     setFormErrors(errors);
@@ -107,7 +112,7 @@ const AdminBrands = () => {
 
   // Open Add Modal
   const openAddModal = () => {
-    setFormData({ name: '', description: '' });
+    setFormData({ name: "", description: "" });
     setFormErrors({});
     setShowAddModal(true);
   };
@@ -117,7 +122,7 @@ const AdminBrands = () => {
     setEditingBrand(brand);
     setFormData({
       name: brand.name,
-      description: brand.description || '',
+      description: brand.description || "",
     });
     setFormErrors({});
     setShowEditModal(true);
@@ -130,17 +135,17 @@ const AdminBrands = () => {
 
     setSubmitting(true);
     try {
-      const response = await api.post('/admin/brands', {
+      const response = await api.post("/admin/brands", {
         name: formData.name.trim(),
         description: formData.description.trim(),
       });
       if (response.data.success) {
-        toast.success('Brand added successfully');
+        toast.success("Brand added successfully");
         setShowAddModal(false);
         fetchBrands(1, search);
       }
     } catch (error) {
-      const msg = error.response?.data?.message || 'Failed to add brand';
+      const msg = error.response?.data?.message || "Failed to add brand";
       setFormErrors((prev) => ({ ...prev, name: msg }));
     } finally {
       setSubmitting(false);
@@ -159,12 +164,12 @@ const AdminBrands = () => {
         description: formData.description.trim(),
       });
       if (response.data.success) {
-        toast.success('Brand updated successfully');
+        toast.success("Brand updated successfully");
         setShowEditModal(false);
         fetchBrands(page, search);
       }
     } catch (error) {
-      const msg = error.response?.data?.message || 'Failed to update brand';
+      const msg = error.response?.data?.message || "Failed to update brand";
       setFormErrors((prev) => ({ ...prev, name: msg }));
     } finally {
       setSubmitting(false);
@@ -182,14 +187,18 @@ const AdminBrands = () => {
     if (!selectedBrand) return;
     setActionLoading(true);
     try {
-      const response = await api.patch(`/admin/brands/${selectedBrand._id}/toggle-status`);
+      const response = await api.patch(
+        `/admin/brands/${selectedBrand._id}/toggle-status`,
+      );
       if (response.data.success) {
         toast.success(response.data.message);
         setShowConfirmModal(false);
         fetchBrands(page, search);
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update brand status');
+      toast.error(
+        error.response?.data?.message || "Failed to update brand status",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -218,7 +227,10 @@ const AdminBrands = () => {
 
         {/* Search Bar Bar */}
         <div className="flex flex-col sm:flex-row gap-4 justify-between items-stretch sm:items-center">
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md flex items-center">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="relative flex-1 max-w-md flex items-center"
+          >
             <input
               type="text"
               placeholder="Search brands by name..."
@@ -245,7 +257,10 @@ const AdminBrands = () => {
           </form>
 
           <div className="text-xs text-[#D0C5AF]/70">
-            Total Brands: <span className="text-[#FFE9B0] font-semibold">{pagination.totalBrands}</span>
+            Total Brands:{" "}
+            <span className="text-[#FFE9B0] font-semibold">
+              {pagination.totalBrands}
+            </span>
           </div>
         </div>
 
@@ -255,9 +270,18 @@ const AdminBrands = () => {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="admin-table-head">
-                  <th className="py-3.5 px-4 font-semibold text-[11px]">BRAND NAME</th>
-<th className="py-3.5 px-4 font-semibold text-[11px] text-center">PRODUCTS</th>                  <th className="py-3.5 px-4 font-semibold text-[11px] text-center">STATUS</th>
-                  <th className="py-3.5 px-4 font-semibold text-[11px] text-right">ACTIONS</th>
+                  <th className="py-3.5 px-4 font-semibold text-[11px]">
+                    BRAND NAME
+                  </th>
+                  <th className="py-3.5 px-4 font-semibold text-[11px] text-center">
+                    PRODUCTS
+                  </th>{" "}
+                  <th className="py-3.5 px-4 font-semibold text-[11px] text-center">
+                    STATUS
+                  </th>
+                  <th className="py-3.5 px-4 font-semibold text-[11px] text-right">
+                    ACTIONS
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#30463B]/40">
@@ -270,7 +294,8 @@ const AdminBrands = () => {
                 ) : brands.length === 0 ? (
                   <tr>
                     <td colSpan="4" className="py-12 text-center text-gray-400">
-                      No brands found. Click &quot;Add Brand&quot; to register one.
+                      No brands found. Click &quot;Add Brand&quot; to register
+                      one.
                     </td>
                   </tr>
                 ) : (
@@ -282,11 +307,12 @@ const AdminBrands = () => {
                       <td className="py-3.5 px-4 font-medium text-[#E5E2E1] uppercase tracking-wider">
                         {brand.name}
                       </td>
-                     <td className="py-3.5 px-4 text-center">
-  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFE9B0]/10 text-[#FFE9B0] border border-[#FFE9B0]/30">
-    {brand.productCount || 0} {brand.productCount === 1 ? 'Product' : 'Products'}
-  </span>
-</td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFE9B0]/10 text-[#FFE9B0] border border-[#FFE9B0]/30">
+                          {brand.productCount || 0}{" "}
+                          {brand.productCount === 1 ? "Product" : "Products"}
+                        </span>
+                      </td>
                       <td className="py-3.5 px-4 text-center">
                         {brand.isDeleted ? (
                           <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-red-950/80 text-red-300 border border-red-500/40">
@@ -310,12 +336,18 @@ const AdminBrands = () => {
                           onClick={() => openConfirmModal(brand)}
                           className={`p-1.5 transition-colors ${
                             brand.isDeleted
-                              ? 'text-emerald-400 hover:text-emerald-300'
-                              : 'text-gray-400 hover:text-red-400'
+                              ? "text-emerald-400 hover:text-emerald-300"
+                              : "text-gray-400 hover:text-red-400"
                           }`}
-                          title={brand.isDeleted ? 'Restore Brand' : 'Unlist Brand'}
+                          title={
+                            brand.isDeleted ? "Restore Brand" : "Unlist Brand"
+                          }
                         >
-                          {brand.isDeleted ? <RotateCcw size={15} /> : <Trash2 size={15} />}
+                          {brand.isDeleted ? (
+                            <RotateCcw size={15} />
+                          ) : (
+                            <Trash2 size={15} />
+                          )}
                         </button>
                       </td>
                     </tr>
@@ -326,7 +358,8 @@ const AdminBrands = () => {
           </div>
 
           {/* Pagination */}
-         {!loading && pagination.totalBrands > 0 && (            <div className="p-4 border-t border-[#30463B]/40 flex items-center justify-between text-xs">
+          {!loading && pagination.totalBrands > 0 && (
+            <div className="p-4 border-t border-[#30463B]/40 flex items-center justify-between text-xs">
               <button
                 disabled={page === 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -337,13 +370,15 @@ const AdminBrands = () => {
               </button>
 
               <span className="text-[#D0C5AF]/80">
-                Page <strong className="text-white">{page}</strong> of{' '}
+                Page <strong className="text-white">{page}</strong> of{" "}
                 <strong className="text-white">{pagination.totalPages}</strong>
               </span>
 
               <button
                 disabled={page === pagination.totalPages}
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                onClick={() =>
+                  setPage((p) => Math.min(pagination.totalPages, p + 1))
+                }
                 className="luxury-btn-outline !py-1.5 !px-3 disabled:opacity-30"
               >
                 <span>Next</span>
@@ -368,33 +403,51 @@ const AdminBrands = () => {
                   type="text"
                   maxLength={50}
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
                   placeholder="e.g. ROLEX, PATEK PHILIPPE, OMEGA"
-                  className={`luxury-input-sm ${formErrors.name ? 'border-red-500' : ''}`}
+                  className={`luxury-input-sm ${formErrors.name ? "border-red-500" : ""}`}
                 />
                 <div className="flex justify-between items-center mt-1">
                   {formErrors.name ? (
-                    <span className="text-red-400 font-medium text-xs">{formErrors.name}</span>
-                  ) : <span />}
-                  <span className="text-[10px] text-gray-500">{formData.name.length}/50</span>
+                    <span className="text-red-400 font-medium text-xs">
+                      {formErrors.name}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-[10px] text-gray-500">
+                    {formData.name.length}/50
+                  </span>
                 </div>
               </div>
 
               <div>
-                <label className="luxury-label-sm">Description (Optional)</label>
+                <label className="luxury-label-sm">
+                  Description (Optional)
+                </label>
                 <textarea
                   rows={3}
                   maxLength={300}
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
                   placeholder="Brief heritage or horology profile of the brand..."
-                  className={`luxury-input-sm ${formErrors.description ? 'border-red-500' : ''}`}
+                  className={`luxury-input-sm ${formErrors.description ? "border-red-500" : ""}`}
                 />
                 <div className="flex justify-between items-center mt-1">
                   {formErrors.description ? (
-                    <span className="text-red-400 font-medium text-xs">{formErrors.description}</span>
-                  ) : <span />}
-                  <span className="text-[10px] text-gray-500">{formData.description.length}/300</span>
+                    <span className="text-red-400 font-medium text-xs">
+                      {formErrors.description}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-[10px] text-gray-500">
+                    {formData.description.length}/300
+                  </span>
                 </div>
               </div>
 
@@ -406,8 +459,12 @@ const AdminBrands = () => {
                 >
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting} className="luxury-btn-gold">
-                  {submitting ? 'Registering...' : 'Save Brand'}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="luxury-btn-gold"
+                >
+                  {submitting ? "Registering..." : "Save Brand"}
                 </button>
               </div>
             </form>
@@ -429,31 +486,49 @@ const AdminBrands = () => {
                   type="text"
                   maxLength={50}
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className={`luxury-input-sm ${formErrors.name ? 'border-red-500' : ''}`}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  className={`luxury-input-sm ${formErrors.name ? "border-red-500" : ""}`}
                 />
                 <div className="flex justify-between items-center mt-1">
                   {formErrors.name ? (
-                    <span className="text-red-400 font-medium text-xs">{formErrors.name}</span>
-                  ) : <span />}
-                  <span className="text-[10px] text-gray-500">{formData.name.length}/50</span>
+                    <span className="text-red-400 font-medium text-xs">
+                      {formErrors.name}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-[10px] text-gray-500">
+                    {formData.name.length}/50
+                  </span>
                 </div>
               </div>
 
               <div>
-                <label className="luxury-label-sm">Description (Optional)</label>
+                <label className="luxury-label-sm">
+                  Description (Optional)
+                </label>
                 <textarea
                   rows={3}
                   maxLength={300}
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className={`luxury-input-sm ${formErrors.description ? 'border-red-500' : ''}`}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
+                  className={`luxury-input-sm ${formErrors.description ? "border-red-500" : ""}`}
                 />
                 <div className="flex justify-between items-center mt-1">
                   {formErrors.description ? (
-                    <span className="text-red-400 font-medium text-xs">{formErrors.description}</span>
-                  ) : <span />}
-                  <span className="text-[10px] text-gray-500">{formData.description.length}/300</span>
+                    <span className="text-red-400 font-medium text-xs">
+                      {formErrors.description}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-[10px] text-gray-500">
+                    {formData.description.length}/300
+                  </span>
                 </div>
               </div>
 
@@ -465,8 +540,12 @@ const AdminBrands = () => {
                 >
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting} className="luxury-btn-gold">
-                  {submitting ? 'Updating...' : 'Update Brand'}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="luxury-btn-gold"
+                >
+                  {submitting ? "Updating..." : "Update Brand"}
                 </button>
               </div>
             </form>
@@ -482,11 +561,15 @@ const AdminBrands = () => {
               <AlertTriangle size={24} />
             </div>
             <h3 className="luxury-modal-title !mb-2">
-              {selectedBrand.isDeleted ? 'RESTORE BRAND' : 'UNLIST BRAND'}
+              {selectedBrand.isDeleted ? "RESTORE BRAND" : "UNLIST BRAND"}
             </h3>
             <p className="text-xs text-[#D0C5AF]/80 mb-6">
-              Are you sure you want to {selectedBrand.isDeleted ? 'restore' : 'soft-delete'}{' '}
-              <strong className="text-white">&quot;{selectedBrand.name}&quot;</strong>?
+              Are you sure you want to{" "}
+              {selectedBrand.isDeleted ? "restore" : "soft-delete"}{" "}
+              <strong className="text-white">
+                &quot;{selectedBrand.name}&quot;
+              </strong>
+              ?
             </p>
             <div className="flex justify-center gap-3">
               <button
@@ -502,11 +585,15 @@ const AdminBrands = () => {
                 onClick={handleToggleStatus}
                 className={
                   selectedBrand.isDeleted
-                    ? 'luxury-btn-gold'
-                    : 'bg-red-500/80 hover:bg-red-600 text-white px-5 py-2.5 rounded-sm text-xs font-semibold uppercase tracking-wider transition-colors'
+                    ? "luxury-btn-gold"
+                    : "bg-red-500/80 hover:bg-red-600 text-white px-5 py-2.5 rounded-sm text-xs font-semibold uppercase tracking-wider transition-colors"
                 }
               >
-                {actionLoading ? 'Processing...' : selectedBrand.isDeleted ? 'Restore' : 'Unlist'}
+                {actionLoading
+                  ? "Processing..."
+                  : selectedBrand.isDeleted
+                    ? "Restore"
+                    : "Unlist"}
               </button>
             </div>
           </div>

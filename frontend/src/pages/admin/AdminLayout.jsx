@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Watch,
@@ -17,8 +17,8 @@ import {
   AlertTriangle,
   Menu,
   X,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
+} from "lucide-react";
+import toast from "react-hot-toast";
 import api from "../../api/axios";
 import { useAuth } from "../../context/AuthContext";
 const AdminLayout = ({ children }) => {
@@ -27,34 +27,94 @@ const AdminLayout = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { user,setUser } = useAuth();
+  const { user, setUser } = useAuth();
 
   const handleAdminLogout = async () => {
     try {
-      await api.post('/admin/logout');
+      await api.post("/admin/logout");
     } catch (e) {
       // ignore
     }
     setUser(null);
     setShowLogoutModal(false);
-    toast.success('Admin signed out');
-    navigate('/login',{replace:true});
+    toast.success("Admin signed out");
+    navigate("/login", { replace: true });
   };
 
   // sidebar
   const menuItems = [
-    { name: 'Dashboard', path: '/admin/dashboard', icon: <LayoutDashboard size={18} />, enabled: true },
-    { name: 'Products', path: '/admin/products', icon: <Watch size={18} />, enabled: true },
-    { name: 'Categories', path: '/admin/categories', icon: <FolderTree size={18} />, enabled: true },
-    { name: 'Orders', path: '/admin/orders', icon: <ShoppingBag size={18} />, enabled: true },
-    { name: 'Returns', path: '/admin/returns', icon: <RotateCcw size={18} />, enabled: true },
-    { name: 'Users', path: '/admin/users', icon: <Users size={18} />, enabled: true }, // ACTIVE LINK
-    { name: 'Brands', path: '/admin/brands', icon: <Award size={18} />, enabled: true },
-    { name: 'Reviews', path: '/admin/reviews', icon: <Star size={18} />, enabled: true },
-    { name: 'Sales & Revenue', path: '/admin/sales', icon: <BarChart3 size={18} />, enabled: true },
-    { name: 'Coupons', path: '/admin/coupons', icon: <Ticket size={18} />, enabled: true },
-    { name: 'Referrals', path: '/admin/referrals', icon: <Gift size={18} />, enabled: true },
-    { name: 'Settings', path: '/admin/settings', icon: <Settings size={18} />, enabled: true }
+    {
+      name: "Dashboard",
+      path: "/admin/dashboard",
+      icon: <LayoutDashboard size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Products",
+      path: "/admin/products",
+      icon: <Watch size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Categories",
+      path: "/admin/categories",
+      icon: <FolderTree size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Orders",
+      path: "/admin/orders",
+      icon: <ShoppingBag size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Returns",
+      path: "/admin/returns",
+      icon: <RotateCcw size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Users",
+      path: "/admin/users",
+      icon: <Users size={18} />,
+      enabled: true,
+    }, // ACTIVE LINK
+    {
+      name: "Brands",
+      path: "/admin/brands",
+      icon: <Award size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Reviews",
+      path: "/admin/reviews",
+      icon: <Star size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Sales & Revenue",
+      path: "/admin/sales",
+      icon: <BarChart3 size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Coupons",
+      path: "/admin/coupons",
+      icon: <Ticket size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Referrals",
+      path: "/admin/referrals",
+      icon: <Gift size={18} />,
+      enabled: true,
+    },
+    {
+      name: "Settings",
+      path: "/admin/settings",
+      icon: <Settings size={18} />,
+      enabled: true,
+    },
   ];
 
   return (
@@ -70,13 +130,17 @@ const AdminLayout = ({ children }) => {
       {/* --- EXACT FIGMA SIDEBAR (280px width) --- */}
       <aside
         className={`fixed lg:sticky top-0 h-screen z-50 w-[280px] bg-[#141C18] border-r border-[#30463B]/60 flex flex-col justify-between transition-transform duration-300 ease-in-out ${
-          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          mobileSidebarOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="flex-1 flex flex-col min-h-0">
           {/* Brand Header */}
           <div className="h-20 px-6 border-b border-[#30463B]/60 flex items-center justify-between shrink-0">
-            <Link to="/admin/dashboard" className="flex flex-col">              <span className="text-xl font-heading font-medium tracking-[0.25em] text-[#E5E2E1]">
+            <Link to="/admin/dashboard" className="flex flex-col">
+              {" "}
+              <span className="text-xl font-heading font-medium tracking-[0.25em] text-[#E5E2E1]">
                 NUVORA
               </span>
               <span className="text-[9px] uppercase tracking-[0.3em] text-[#D0C5AF]/70">
@@ -105,8 +169,8 @@ const AdminLayout = ({ children }) => {
                     onClick={() => setMobileSidebarOpen(false)}
                     className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-sm text-xs font-medium transition-all ${
                       isActive
-                        ? 'bg-[#FFE9B0] text-[#131313] font-semibold shadow-sm'
-                        : 'text-[#D0C5AF]/80 hover:text-[#FFE9B0] hover:bg-[#1C2822]'
+                        ? "bg-[#FFE9B0] text-[#131313] font-semibold shadow-sm"
+                        : "text-[#D0C5AF]/80 hover:text-[#FFE9B0] hover:bg-[#1C2822]"
                     }`}
                   >
                     {item.icon}
@@ -125,7 +189,6 @@ const AdminLayout = ({ children }) => {
                     {item.icon}
                     <span>{item.name}</span>
                   </div>
-                
                 </div>
               );
             })}
@@ -162,15 +225,14 @@ const AdminLayout = ({ children }) => {
 
           <div className="flex items-center gap-4 text-xs">
             <span className="text-[#D0C5AF]/60 hidden sm:inline">
-              Signed in as: <strong className="text-[#E5E2E1]">{user?.name}</strong>
+              Signed in as:{" "}
+              <strong className="text-[#E5E2E1]">{user?.name}</strong>
             </span>
           </div>
         </header>
 
         {/* Content Body */}
-        <main className="flex-1 p-6 sm:p-8 overflow-y-auto">
-          {children}
-        </main>
+        <main className="flex-1 p-6 sm:p-8 overflow-y-auto">{children}</main>
       </div>
 
       {/* Logout Confirmation Modal */}

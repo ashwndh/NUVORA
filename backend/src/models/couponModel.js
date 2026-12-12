@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
 const couponSchema = new mongoose.Schema(
   {
@@ -11,12 +11,12 @@ const couponSchema = new mongoose.Schema(
     },
     description: {
       type: String,
-      default: '',
+      default: "",
       trim: true,
     },
     type: {
       type: String,
-      enum: ['percentage', 'flat'],
+      enum: ["percentage", "flat"],
       required: true,
     },
     value: {
@@ -37,7 +37,7 @@ const couponSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
-     usageLimit: {
+    usageLimit: {
       type: Number,
       default: null,
     },
@@ -52,7 +52,7 @@ const couponSchema = new mongoose.Schema(
     usedBy: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
+        ref: "User",
       },
     ],
     isActive: {
@@ -60,8 +60,8 @@ const couponSchema = new mongoose.Schema(
       default: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-const Coupon = mongoose.model('Coupon', couponSchema);
+const Coupon = mongoose.model("Coupon", couponSchema);
 export default Coupon;
