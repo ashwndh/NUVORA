@@ -22,7 +22,8 @@ const Shop = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user } = useAuth();
-  const { items: wishlistItems } = useSelector((state) => state.wishlist);
+   const { items: wishlistItems } = useSelector((state) => state.wishlist);
+  const [togglingWishlist, setTogglingWishlist] = useState({});
 
   const handleToggleWishlist = async (e, product, defaultVariant) => {
     e.preventDefault();
@@ -34,35 +35,43 @@ const Shop = () => {
       return;
     }
 
-    const variantPhoto =
-      (defaultVariant?.images && defaultVariant.images[0]) ||
-      product.images?.[0] ||
-      null;
+    if (togglingWishlist[product._id]) return;
+    setTogglingWishlist((prev) => ({ ...prev, [product._id]: true }));
 
-    const resultAction = await dispatch(
-      toggleWishlist({
-        ...product,
-        selectedVariant: defaultVariant,
-        displayImage: variantPhoto,
-      }),
-    );
+    try {
+      const variantPhoto =
+        (defaultVariant?.images && defaultVariant.images[0]) ||
+        product.images?.[0] ||
+        null;
 
-    if (toggleWishlist.fulfilled.match(resultAction)) {
-      const targetKey = defaultVariant
-        ? `${product._id}-${defaultVariant.color}`
-        : `${product._id}-default`;
-      const nowInWishlist = resultAction.payload.some(
-        (item) => (item.wishlistKey || item._id) === targetKey,
+      const resultAction = await dispatch(
+        toggleWishlist({
+          ...product,
+          selectedVariant: defaultVariant,
+          displayImage: variantPhoto,
+        }),
       );
-      toast.success(
-        nowInWishlist
-          ? `Saved "${product.name}" to your wishlist`
-          : `Removed "${product.name}" from wishlist`,
-      );
-    } else {
-      toast.error(resultAction.payload || "Failed to update wishlist");
+
+      if (toggleWishlist.fulfilled.match(resultAction)) {
+        const targetKey = defaultVariant
+          ? `${product._id}-${defaultVariant.color}`
+          : `${product._id}-default`;
+        const nowInWishlist = resultAction.payload.some(
+          (item) => (item.wishlistKey || item._id) === targetKey,
+        );
+        toast.success(
+          nowInWishlist
+            ? `Saved "${product.name}" to your wishlist`
+            : `Removed "${product.name}" from wishlist`,
+        );
+      } else {
+        toast.error(resultAction.payload || "Failed to update wishlist");
+      }
+    } finally {
+      setTogglingWishlist((prev) => ({ ...prev, [product._id]: false }));
     }
   };
+  
 
   // Products & Filter Metadata state
   const [products, setProducts] = useState([]);

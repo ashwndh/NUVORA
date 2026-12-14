@@ -121,20 +121,36 @@ export const toggleWishlistService = async (
   let action = "";
   if (existingIndex > -1) {
     // Remove if already in wishlist
-    wishlist.items.splice(existingIndex, 1);
+    await Wishlist.findOneAndUpdate(
+      { user: userId },
+      {
+        $pull: {
+          items: color
+            ? { product: productId, color }
+            : { product: productId },
+        },
+      },
+    );
     action = "removed";
   } else {
     // Add to wishlist
-    wishlist.items.push({
-      product: productId,
-      color: color || null,
-      colorCode: colorCode || null,
-      image: image || (product.images && product.images[0]) || null,
-    });
+    await Wishlist.findOneAndUpdate(
+      { user: userId },
+      {
+        $push: {
+          items: {
+            product: productId,
+            color: color || null,
+            colorCode: colorCode || null,
+            image: image || (product.images && product.images[0]) || null,
+          },
+        },
+      },
+      { upsert: true },
+    );
     action = "added";
   }
-
-  await wishlist.save();
+  
   const updated = await getWishlistService(userId);
   return { wishlist: updated, action };
 };
