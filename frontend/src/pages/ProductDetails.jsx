@@ -373,8 +373,9 @@ const ProductDetails = () => {
   const [selectedImage, setSelectedImage] = useState(0);
   const [reviewStats, setReviewStats] = useState({ avgRating: 0, total: 0 });
   const [isUnavailable, setIsUnavailable] = useState(false);
-  const [quantity, setQuantity] = useState(1);
+    const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState(null);
+  const [togglingWishlist, setTogglingWishlist] = useState(false);
   const currentWishlistKey = selectedVariant
     ? `${product?._id}-${selectedVariant.color}`
     : `${product?._id}-default`;
@@ -477,27 +478,38 @@ const ProductDetails = () => {
       return;
     }
 
-    const variantPhoto = displayImages[0] || product.images?.[0];
-    const resultAction = await dispatch(
-      toggleWishlist({
-        ...product,
-        selectedVariant,
-        displayImage: variantPhoto,
-      }),
-    );
+    if (togglingWishlist) return;
+    setTogglingWishlist(true);
 
-    if (toggleWishlist.fulfilled.match(resultAction)) {
-      if (isInWishlist) {
-        toast.success(
-          `Removed ${selectedVariant ? selectedVariant.color : ""} edition from wishlist`,
-        );
+    try {
+      const variantPhoto = displayImages[0] || product.images?.[0];
+      const resultAction = await dispatch(
+        toggleWishlist({
+          ...product,
+          selectedVariant,
+          displayImage: variantPhoto,
+        }),
+      );
+
+      if (toggleWishlist.fulfilled.match(resultAction)) {
+        if (isInWishlist) {
+          toast.success(
+            `Removed ${selectedVariant ? selectedVariant.color : ""} edition from wishlist`,
+            { id: "wishlist-toast" },
+          );
+        } else {
+          toast.success(
+            `Saved ${selectedVariant ? selectedVariant.color : ""} edition to your wishlist`,
+            { id: "wishlist-toast" },
+          );
+        }
       } else {
-        toast.success(
-          `Saved ${selectedVariant ? selectedVariant.color : ""} edition to your wishlist`,
-        );
+        toast.error(resultAction.payload || "Failed to update wishlist", {
+          id: "wishlist-toast",
+        });
       }
-    } else {
-      toast.error(resultAction.payload || "Failed to update wishlist");
+    } finally {
+      setTogglingWishlist(false);
     }
   };
 
