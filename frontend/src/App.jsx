@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -5,7 +6,7 @@ import {
   Navigate,
   useLocation,
 } from "react-router-dom";
-import { Toaster } from "react-hot-toast";
+import toast, { Toaster, useToasterStore } from "react-hot-toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -56,10 +57,24 @@ const AdminUserSideBlocker = () => {
   return null;
 };
 
+
+
+const ToastLimiter = () => {
+  const { toasts } = useToasterStore();
+  useEffect(() => {
+    toasts
+      .filter((t) => t.visible)
+      .filter((_, i) => i >= 1)
+      .forEach((t) => toast.dismiss(t.id));
+  }, [toasts]);
+  return null;
+};
+
 function App() {
   return (
     <AuthProvider>
       <Router>
+        <ToastLimiter />
         <Toaster
           position="top-center"
           reverseOrder={false}
