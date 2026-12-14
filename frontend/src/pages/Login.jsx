@@ -161,8 +161,12 @@ const Login = () => {
             {/* Password Field */}
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label className="luxury-label !mb-0">PASSWORD *</label>
-                <Link to="/forgot-password" className="luxury-link">
+                              <label className="luxury-label !mb-0">PASSWORD *</label>
+                <Link
+                  to="/forgot-password"
+                  state={{ email: formData.email.trim() }}
+                  className="luxury-link"
+                >
                   Forgot password?
                 </Link>
               </div>

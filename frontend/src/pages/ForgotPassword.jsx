@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff, ArrowLeft } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../api/axios";
@@ -17,15 +17,18 @@ const ForgotPassword = () => {
   const [canResend, setCanResend] = useState(false);
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { user } = useAuth(); // get current logged-in user
+  const lockedEmail = user?.email || location.state?.email || "";
 
-  // If user is already logged in, automatically lock email to their current email
+  // Lock email if logged in or passed from Sign In page
   useEffect(() => {
-    if (user?.email) {
-      setEmail(user.email);
+    if (lockedEmail) {
+      setEmail(lockedEmail);
     }
-  }, [user]);
+  }, [lockedEmail]);
+
   // Timer countdown for Step 2
   useEffect(() => {
     let interval;
@@ -200,25 +203,28 @@ const ForgotPassword = () => {
                 <label className="luxury-label">
                   REGISTERED EMAIL ADDRESS *
                 </label>
-                <input
+                              <input
                   type="email"
                   maxLength={64}
                   value={email}
-                  disabled={Boolean(user?.email)} // Cannot change if logged in
+                  disabled={Boolean(lockedEmail)} // Cannot change if logged in or passed from Sign In
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
                   required
                   className={`luxury-input ${
-                    user?.email
+                    lockedEmail
                       ? "bg-[#1C1B1B]/50 text-[#FFE9B0] cursor-not-allowed border-[#4D4635]"
                       : ""
                   }`}
                 />
-                {user?.email && (
+                {lockedEmail && (
                   <span className="text-[10px] text-[#D0C5AF]/60 mt-1 block">
-                    Resetting password for currently logged-in account.
+                    {user?.email
+                      ? "Resetting password for currently logged-in account."
+                      : "Resetting password for the email entered on Sign In."}
                   </span>
                 )}
+                
               </div>
 
               <button
