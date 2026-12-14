@@ -68,8 +68,10 @@ const Profile = () => {
   }, [activeTab, user]);
 
   // Address Modal States
+   // Address Modal States
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
+  const [savingAddress, setSavingAddress] = useState(false);
   const [addressForm, setAddressForm] = useState({
     fullName: "",
     phone: "",
@@ -341,26 +343,35 @@ const Profile = () => {
 
   const handleSaveAddress = async (e) => {
     e.preventDefault();
+    if (savingAddress) return;
     if (!validateAddressForm()) return; // Stop if validation fails
 
+    setSavingAddress(true);
     try {
       if (editingAddressId) {
         const response = await api.put(
           `/users/address/${editingAddressId}`,
           addressForm,
         );
-        toast.success(response.data.message || "Address updated successfully");
+        toast.success(response.data.message || "Address updated successfully", {
+          id: "address-toast",
+        });
       } else {
         const response = await api.post("/users/address", addressForm);
         toast.success(
           response.data.message || "New address added successfully",
+          { id: "address-toast" },
         );
       }
       setShowAddressModal(false);
       setAddressErrors({});
       fetchProfile();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to save address");
+      toast.error(error.response?.data?.message || "Failed to save address", {
+        id: "address-toast",
+      });
+    } finally {
+      setSavingAddress(false);
     }
   };
 
@@ -1293,8 +1304,12 @@ const Profile = () => {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="luxury-btn-gold">
-                  Save Address
+                               <button
+                  type="submit"
+                  disabled={savingAddress}
+                  className="luxury-btn-gold disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {savingAddress ? "Saving..." : "Save Address"}
                 </button>
               </div>
             </form>
