@@ -69,9 +69,10 @@ const Profile = () => {
 
   // Address Modal States
    // Address Modal States
-  const [showAddressModal, setShowAddressModal] = useState(false);
+   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
   const [savingAddress, setSavingAddress] = useState(false);
+  const [deletingAddress, setDeletingAddress] = useState(false);
   const [addressForm, setAddressForm] = useState({
     fullName: "",
     phone: "",
@@ -375,15 +376,20 @@ const Profile = () => {
     }
   };
 
-  const handleConfirmDeleteAddress = async () => {
-    if (!addressToDelete) return;
+   const handleConfirmDeleteAddress = async () => {
+    if (!addressToDelete || deletingAddress) return;
+    setDeletingAddress(true);
     try {
       const response = await api.delete(`/users/address/${addressToDelete}`);
-      toast.success(response.data.message || "Address deleted successfully");
+      toast.success(response.data.message || "Address deleted successfully", {
+        id: "address-toast",
+      });
       setAddressToDelete(null);
       fetchProfile();
     } catch (error) {
-      toast.error("Failed to delete address");
+      toast.error("Failed to delete address", { id: "address-toast" });
+    } finally {
+      setDeletingAddress(false);
     }
   };
 
@@ -1337,12 +1343,13 @@ const Profile = () => {
               >
                 Cancel
               </button>
-              <button
+                         <button
                 type="button"
+                disabled={deletingAddress}
                 onClick={handleConfirmDeleteAddress}
-                className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-sm bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-colors"
+                className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-sm bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Delete
+                {deletingAddress ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
