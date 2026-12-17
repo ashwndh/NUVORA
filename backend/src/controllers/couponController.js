@@ -284,12 +284,10 @@ export const getAvailableCoupons = async (req, res, next) => {
       }),
     ]);
 
-    const validCoupons = coupons.filter(
+       const validCoupons = coupons.filter(
       (c) =>
         (!c.firstOrderOnly || priorOrderCount === 0) &&
-        (c.usageLimit === null ||
-          (c.usedCount < c.usageLimit &&
-            !c.usedBy.some((u) => u.toString() === req.user._id.toString()))),
+        (c.usageLimit === null || c.usedCount < c.usageLimit),
     );
 
     res.json({ success: true, coupons: validCoupons });
@@ -325,14 +323,7 @@ export const validateCoupon = async (req, res, next) => {
         .status(400)
         .json({ success: false, message: "Coupon usage limit reached" });
     }
-    if (
-      coupon.usageLimit !== null &&
-      coupon.usedBy.some((u) => u.toString() === req.user._id.toString())
-    ) {
-      return res
-        .status(400)
-        .json({ success: false, message: "You have already used this coupon" });
-    }
+  
     if (coupon.firstOrderOnly) {
       const priorOrderCount = await Order.countDocuments({
         user: req.user._id,
