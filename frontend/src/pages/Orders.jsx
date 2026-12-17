@@ -91,21 +91,38 @@ const Orders = () => {
     setActiveSearch(searchInput.trim());
   };
 
-  const handleBuyAgain = async (item) => {
-    const res = await dispatch(
-      addToCart({
-        productId: item.product,
-        quantity: 1,
-        color: item.color || null,
-        colorCode: item.colorCode || null,
-        image: item.image || null,
-      }),
-    );
-    if (addToCart.fulfilled.match(res)) {
-      toast.success(`Added "${item.name}" to your bag`);
+  const handleBuyAgain = async (items = []) => {
+    let addedCount = 0;
+    let lastAddedName = "";
+    let lastError = null;
+
+    for (const item of items) {
+      const res = await dispatch(
+        addToCart({
+          productId: item.product,
+          quantity: item.quantity || 1,
+          color: item.color || null,
+          colorCode: item.colorCode || null,
+          image: item.image || null,
+        }),
+      );
+      if (addToCart.fulfilled.match(res)) {
+        addedCount += 1;
+        lastAddedName = item.name;
+      } else {
+        lastError = res.payload || "Unable to add timepiece to bag";
+      }
+    }
+
+    if (addedCount > 0) {
+      toast.success(
+        addedCount === 1
+          ? `Added "${lastAddedName}" to your bag`
+          : `Added ${addedCount} timepieces to your bag`,
+      );
       navigate("/cart");
     } else {
-      toast.error(res.payload || "Unable to add timepiece to bag");
+      toast.error(lastError || "Unable to add timepieces to bag");
     }
   };
 
@@ -478,10 +495,10 @@ const Orders = () => {
                           )}
                         </div>
 
-                        {firstItem && (
+                          {firstItem && (
                           <button
                             type="button"
-                            onClick={() => handleBuyAgain(firstItem)}
+                            onClick={() => handleBuyAgain(order.items)}
                             className="luxury-btn-gold !py-2 !px-5 text-[11px] uppercase tracking-wider cursor-pointer"
                           >
                             BUY AGAIN
