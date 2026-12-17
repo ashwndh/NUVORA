@@ -929,8 +929,8 @@ export const requestReturnService = async (
     note: `Return requested (${summaryNotes.join(" | ")})`,
   });
 
-  await order.save();
-  return order;
+   await order.save();
+  return signOrderImages(order);
 };
 
 // ================= ADMIN ORDER SERVICES =================
