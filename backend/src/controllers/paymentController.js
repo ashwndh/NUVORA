@@ -223,9 +223,10 @@ export const checkRetryOrderStock = async (req, res, next) => {
 // POST /api/payments/retry-verify
 export const verifyRetryPayment = async (req, res, next) => {
   try {
-    const {
+      const {
       orderId,
       selectedItemIds,
+      useWallet,
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
@@ -344,15 +345,38 @@ export const verifyRetryPayment = async (req, res, next) => {
       }
     }
 
+      const finalTotal = Math.max(
+      0,
+      subtotal + tax + shippingCharge - couponDiscount,
+    );
+
+    if (useWallet) {
+      const userDoc = await User.findById(req.user._id);
+      if (
+        userDoc &&
+        (userDoc.walletBalance || 0) > 0 &&
+        userDoc.walletBalance < finalTotal
+      ) {
+        const walletUsed = userDoc.walletBalance;
+        userDoc.walletBalance -= walletUsed;
+        userDoc.walletTransactions.push({
+          amount: walletUsed,
+          type: "debit",
+          description: `Partial wallet payment for Order #${order.orderId}`,
+          orderId: order.orderId,
+        });
+        await userDoc.save();
+        order.walletAmountUsed = walletUsed;
+      }
+    }
+
+    order.paymentMethod = "RAZORPAY";
     order.subtotal = subtotal;
     order.discount = discount;
     order.tax = tax;
     order.shippingCharge = shippingCharge;
     order.couponDiscount = couponDiscount;
-    order.totalAmount = Math.max(
-      0,
-      subtotal + tax + shippingCharge - couponDiscount,
-    );
+    order.totalAmount = finalTotal;
     order.paymentStatus = "Paid";
     order.orderStatus = "Pending";
     order.razorpayOrderId = razorpay_order_id;
@@ -377,8 +401,8 @@ export const verifyRetryPayment = async (req, res, next) => {
 // POST /api/payments/retry-complete (COD or WALLET)
 export const completeRetryOtherMethod = async (req, res, next) => {
   try {
-    const { orderId, selectedItemIds, paymentMethod } = req.body;
-    if (!["COD", "WALLET"].includes(paymentMethod)) {
+    const { orderId, selectedItemIds, paymentMethod, useWallet } = req.body;
+        if (!["COD", "WALLET"].includes(paymentMethod)) {
       return res
         .status(400)
         .json({ success: false, message: "Invalid payment method" });
@@ -505,7 +529,26 @@ export const completeRetryOtherMethod = async (req, res, next) => {
       await userDoc.save();
       order.walletAmountUsed = finalTotal;
       order.paymentStatus = "Paid";
-    } else {
+        } else {
+      if (useWallet) {
+        const userDoc = await User.findById(req.user._id);
+        if (
+          userDoc &&
+          (userDoc.walletBalance || 0) > 0 &&
+          userDoc.walletBalance < finalTotal
+        ) {
+          const walletUsed = userDoc.walletBalance;
+          userDoc.walletBalance -= walletUsed;
+          userDoc.walletTransactions.push({
+            amount: walletUsed,
+            type: "debit",
+            description: `Partial wallet payment for Order #${order.orderId}`,
+            orderId: order.orderId,
+          });
+          await userDoc.save();
+          order.walletAmountUsed = walletUsed;
+        }
+      }
       order.paymentStatus = "Pending";
     }
 

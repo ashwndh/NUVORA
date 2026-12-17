@@ -10,6 +10,7 @@ export const openRazorpayForRetry = async ({
   orderNumber,
   amount,
   selectedItemIds,
+  useWallet = false,
   user,
   navigate,
   onSuccess,
@@ -32,9 +33,10 @@ export const openRazorpayForRetry = async ({
     theme: { color: "#FFE9B0" },
     handler: async (response) => {
       try {
-        const verifyRes = await api.post("/payments/retry-verify", {
+                const verifyRes = await api.post("/payments/retry-verify", {
           orderId,
           selectedItemIds,
+          useWallet,
           ...response,
         });
         if (verifyRes.data.success) {
@@ -100,6 +102,7 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
   const navigate = useNavigate();
   const [selectedIds, setSelectedIds] = useState([]);
   const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
+  const [useWallet, setUseWallet] = useState(false);
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
@@ -108,6 +111,7 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
         retryData.items.filter((i) => i.inStock).map((i) => i._id),
       );
       setPaymentMethod("RAZORPAY");
+      setUseWallet(false);
     }
   }, [retryData]);
 
@@ -145,7 +149,11 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
     0,
     subtotal + tax + shippingCharge - couponDiscount,
   );
-  const walletBalance = retryData.walletBalance || 0;
+   const walletBalance = retryData.walletBalance || 0;
+  const canUsePartialWallet = walletBalance > 0 && walletBalance < finalTotal;
+  const walletDeduction =
+    canUsePartialWallet && useWallet ? Math.min(walletBalance, finalTotal) : 0;
+  const payableTotal = Math.max(0, finalTotal - walletDeduction);
   const toggleItem = (id) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -171,8 +179,9 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
         await openRazorpayForRetry({
           orderId: retryData.orderId,
           orderNumber: retryData.orderNumber,
-          amount: finalTotal,
+          amount: payableTotal,
           selectedItemIds: selectedIds,
+          useWallet: canUsePartialWallet && useWallet,
           user,
           navigate,
           onSuccess: (updated) => {
@@ -185,6 +194,8 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
           orderId: retryData.orderId,
           selectedItemIds: selectedIds,
           paymentMethod,
+          useWallet:
+            paymentMethod === "COD" && canUsePartialWallet && useWallet,
         });
         if (res.data.success) {
           toast.success(res.data.message || "Order confirmed!");
@@ -293,17 +304,17 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
             Select Payment Method
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            {[
+                  {[
               { id: "RAZORPAY", label: "Razorpay Online", disabled: false },
               {
                 id: "WALLET",
                 label: `Wallet (₹${walletBalance.toLocaleString("en-IN")})`,
-                disabled: false,
+                disabled: walletBalance < finalTotal || useWallet,
               },
               {
                 id: "COD",
                 label: "Cash on Delivery",
-                disabled: finalTotal > 60000,
+                disabled: payableTotal > 60000,
               },
             ].map((m) => (
               <button
@@ -323,7 +334,44 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
               </button>
             ))}
           </div>
-          {finalTotal > 60000 && (
+
+          {canUsePartialWallet && (
+            <label className="p-3 rounded-sm border border-[#FFE9B0]/40 bg-[#141E19] flex items-center justify-between gap-3 cursor-pointer hover:border-[#FFE9B0]/70 transition-colors">
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={useWallet}
+                  onChange={(e) => {
+                    setUseWallet(e.target.checked);
+                    if (e.target.checked && paymentMethod === "WALLET") {
+                      setPaymentMethod("RAZORPAY");
+                    }
+                  }}
+                  className="w-4 h-4 accent-[#FFE9B0] cursor-pointer"
+                />
+                <div>
+                  <p className="text-xs font-semibold text-[#FFE9B0]">
+                    Use Wallet Balance (₹{walletBalance.toLocaleString("en-IN")})
+                  </p>
+                  <p className="text-[11px] text-[#D0C5AF]/70">
+                    Deduct ₹{walletBalance.toLocaleString("en-IN")} and pay remaining ₹
+                    {(finalTotal - walletBalance).toLocaleString("en-IN")} via{" "}
+                    {finalTotal - walletBalance <= 60000
+                      ? "Razorpay or COD"
+                      : "Razorpay"}
+                    .
+                  </p>
+                </div>
+              </div>
+              {useWallet && (
+                <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
+                  - ₹{walletDeduction.toLocaleString("en-IN")}
+                </span>
+              )}
+            </label>
+          )}
+
+          {payableTotal > 60000 && (
             <p className="text-[10px] text-[#D0C5AF]/60">
               Cash on Delivery is available only for orders up to ₹60,000.
             </p>
@@ -346,9 +394,15 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
             <span>GST (18%) + Shipping</span>
             <span>₹{(tax + shippingCharge).toLocaleString("en-IN")}</span>
           </div>
+          {walletDeduction > 0 && (
+            <div className="flex justify-between text-emerald-400">
+              <span>Wallet Balance Used</span>
+              <span>- ₹{walletDeduction.toLocaleString("en-IN")}</span>
+            </div>
+          )}
           <div className="flex justify-between font-bold text-[#FFE9B0] pt-1.5 border-t border-[#30463B]/40 text-sm">
-            <span>Total Payable</span>
-            <span>₹{finalTotal.toLocaleString("en-IN")}</span>
+            <span>{walletDeduction > 0 ? "Payable Total" : "Total Payable"}</span>
+            <span>₹{payableTotal.toLocaleString("en-IN")}</span>
           </div>
         </div>
 
@@ -370,8 +424,8 @@ const RetryPaymentModal = ({ retryData, onClose, onSuccess }) => {
             {paying
               ? "Processing..."
               : paymentMethod === "COD"
-                ? `Confirm COD (₹${finalTotal.toLocaleString("en-IN")})`
-                : `Pay ₹${finalTotal.toLocaleString("en-IN")}`}
+                ? `Confirm COD (₹${payableTotal.toLocaleString("en-IN")})`
+                : `Pay ₹${payableTotal.toLocaleString("en-IN")}`}
           </button>
         </div>
       </div>
