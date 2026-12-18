@@ -118,7 +118,7 @@ const AdminOrderDetails = () => {
   const [updating, setUpdating] = useState(false);
   const [cancellingItem, setCancellingItem] = useState(null);
   const [itemCancelReason, setItemCancelReason] = useState("");
-
+  const [itemCancelError, setItemCancelError] = useState("");
   const fetchOrder = async () => {
     try {
       setLoading(true);
@@ -150,6 +150,15 @@ const AdminOrderDetails = () => {
   const handleCancelItemAdmin = async (e) => {
     e.preventDefault();
     if (!cancellingItem) return;
+    if (!itemCancelReason.trim()) {
+      setItemCancelError("Cancellation reason is required");
+      return;
+    }
+    if (itemCancelReason.trim().length < 5) {
+      setItemCancelError("Reason must be at least 5 characters");
+      return;
+    }
+    setItemCancelError("");
     setUpdating(true);
     try {
       const res = await api.patch(
@@ -713,22 +722,34 @@ const AdminOrderDetails = () => {
               will be restored and order total will be recalculated.
             </p>
             <form onSubmit={handleCancelItemAdmin} className="space-y-4">
-              <div>
-                <label className="luxury-label-sm">
-                  Cancellation Reason (Optional)
+                      <div>
+                <label className="luxury-label-sm text-red-400">
+                  Cancellation Reason *
                 </label>
                 <textarea
                   rows={3}
                   value={itemCancelReason}
-                  onChange={(e) => setItemCancelReason(e.target.value)}
+                  onChange={(e) => {
+                    setItemCancelReason(e.target.value);
+                    if (itemCancelError) setItemCancelError("");
+                  }}
                   placeholder="e.g., Out of stock, Damaged before dispatch, Customer requested..."
-                  className="luxury-input-sm w-full resize-none"
+                  className={`luxury-input-sm w-full resize-none ${
+                    itemCancelError ? "!border-red-500" : ""
+                  }`}
                 />
+                {itemCancelError && (
+                  <p className="text-xs text-red-400 mt-1">{itemCancelError}</p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setCancellingItem(null)}
+                  onClick={() => {
+                    setCancellingItem(null);
+                    setItemCancelReason("");
+                    setItemCancelError("");
+                  }}
                   className="luxury-btn-outline"
                 >
                   Close

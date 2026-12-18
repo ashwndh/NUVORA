@@ -1247,6 +1247,13 @@ export const cancelOrderItemAdminService = async (
   itemId,
   reason = "",
 ) => {
+  if (!reason || reason.trim().length < 5) {
+    throw Object.assign(
+      new Error("Please provide a cancellation reason (minimum 5 characters)"),
+      { statusCode: 400 },
+    );
+  }
+
   const order = await Order.findById(orderId);
   if (!order)
     throw Object.assign(new Error("Order not found"), { statusCode: 404 });
