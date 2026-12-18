@@ -113,6 +113,7 @@ const AdminOrderDetails = () => {
   const [selectedReturnStatus, setSelectedReturnStatus] =
     useState("Return Requested");
   const [adminNote, setAdminNote] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const [returnNote, setReturnNote] = useState("");
   const [updating, setUpdating] = useState(false);
   const [cancellingItem, setCancellingItem] = useState(null);
@@ -175,13 +176,17 @@ const AdminOrderDetails = () => {
 
    const handleUpdateOrderStatus = async (e) => {
     e.preventDefault();
-    if (
-      selectedOrderStatus === "Cancelled" &&
-      adminNote.trim().length < 5
-    ) {
-      toast.error("Please provide a cancellation reason (minimum 5 characters)");
-      return;
+     if (selectedOrderStatus === "Cancelled") {
+      if (!adminNote.trim()) {
+        setCancelError("Cancellation reason is required");
+        return;
+      }
+      if (adminNote.trim().length < 5) {
+        setCancelError("Reason must be at least 5 characters");
+        return;
+      }
     }
+    setCancelError("");
     setUpdating(true);
     try {
       const res = await api.patch(`/admin/orders/${id}/status`, {
@@ -374,19 +379,26 @@ const AdminOrderDetails = () => {
                   </div>
                 </div>
 
-                {selectedOrderStatus === "Cancelled" && (
+                           {selectedOrderStatus === "Cancelled" && (
                   <div>
                     <label className="luxury-label-sm text-red-400">
                       Cancellation Reason *
                     </label>
                     <textarea
                       rows={2}
-                      required
                       value={adminNote}
-                      onChange={(e) => setAdminNote(e.target.value)}
+                      onChange={(e) => {
+                        setAdminNote(e.target.value);
+                        if (cancelError) setCancelError("");
+                      }}
                       placeholder="Enter reason for cancelling this order (min 5 characters)..."
-                      className="luxury-input-sm w-full"
+                      className={`luxury-input-sm w-full ${
+                        cancelError ? "!border-red-500" : ""
+                      }`}
                     />
+                    {cancelError && (
+                      <p className="text-xs text-red-400 mt-1">{cancelError}</p>
+                    )}
                   </div>
                 )}
               </form>

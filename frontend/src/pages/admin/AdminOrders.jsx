@@ -86,7 +86,9 @@ const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
-
+  const [cancelOrderId, setCancelOrderId] = useState(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -173,19 +175,7 @@ const AdminOrders = () => {
     setPage(1);
   };
 
-  const handleQuickStatusChange = async (orderId, newStatus) => {
-    let adminNote = "";
-    if (newStatus === "Cancelled") {
-      const reason = window.prompt(
-        "Enter reason for cancelling this order (minimum 5 characters):",
-      );
-      if (!reason || reason.trim().length < 5) {
-        toast.error("Cancellation reason is mandatory (minimum 5 characters)");
-        return;
-      }
-      adminNote = reason.trim();
-    }
-
+   const updateOrderStatusApi = async (orderId, newStatus, adminNote = "") => {
     setUpdatingId(orderId);
     try {
       const res = await api.patch(`/admin/orders/${orderId}/status`, {
@@ -199,11 +189,45 @@ const AdminOrders = () => {
             o._id === orderId ? { ...o, orderStatus: newStatus } : o,
           ),
         );
+        return true;
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to update status");
     } finally {
       setUpdatingId(null);
+    }
+    return false;
+  };
+
+  const handleQuickStatusChange = async (orderId, newStatus) => {
+    if (newStatus === "Cancelled") {
+      setCancelOrderId(orderId);
+      setCancelReason("");
+      setCancelError("");
+      return;
+    }
+    await updateOrderStatusApi(orderId, newStatus);
+  };
+
+  const handleConfirmCancel = async (e) => {
+    e.preventDefault();
+    if (!cancelReason.trim()) {
+      setCancelError("Cancellation reason is required");
+      return;
+    }
+    if (cancelReason.trim().length < 5) {
+      setCancelError("Reason must be at least 5 characters");
+      return;
+    }
+    const ok = await updateOrderStatusApi(
+      cancelOrderId,
+      "Cancelled",
+      cancelReason.trim(),
+    );
+    if (ok) {
+      setCancelOrderId(null);
+      setCancelReason("");
+      setCancelError("");
     }
   };
 
@@ -595,7 +619,61 @@ const AdminOrders = () => {
               >
                 <ChevronRight size={14} />
               </button>
-            </div>
+                      </div>
+          </div>
+        )}
+
+        {/* Cancel Order Reason Modal */}
+        {cancelOrderId && (
+          <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+            <form
+              onSubmit={handleConfirmCancel}
+              className="luxury-panel w-full max-w-md p-6 space-y-4 border border-[#30463B]"
+            >
+              <h3 className="text-sm font-heading font-semibold uppercase tracking-wider text-[#FFE9B0]">
+                Cancel Order
+              </h3>
+              <div>
+                <label className="luxury-label-sm text-red-400">
+                  Cancellation Reason *
+                </label>
+                <textarea
+                  rows={3}
+                  value={cancelReason}
+                  onChange={(e) => {
+                    setCancelReason(e.target.value);
+                    if (cancelError) setCancelError("");
+                  }}
+                  placeholder="Enter reason for cancelling this order (min 5 characters)..."
+                  className={`luxury-input-sm w-full ${
+                    cancelError ? "!border-red-500" : ""
+                  }`}
+                />
+                {cancelError && (
+                  <p className="text-xs text-red-400 mt-1">{cancelError}</p>
+                )}
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelOrderId(null);
+                    setCancelReason("");
+                    setCancelError("");
+                  }}
+                  className="luxury-btn-outline !py-2 !px-4 text-xs cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingId === cancelOrderId}
+                  className="luxury-btn-gold !py-2 !px-5 text-xs cursor-pointer"
+                >
+                  {updatingId === cancelOrderId ? "Cancelling..." : "Confirm Cancel"}
+                </button>
+              </div>
+            </form>
           </div>
         )}
       </div>
