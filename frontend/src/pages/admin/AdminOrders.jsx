@@ -174,10 +174,23 @@ const AdminOrders = () => {
   };
 
   const handleQuickStatusChange = async (orderId, newStatus) => {
+    let adminNote = "";
+    if (newStatus === "Cancelled") {
+      const reason = window.prompt(
+        "Enter reason for cancelling this order (minimum 5 characters):",
+      );
+      if (!reason || reason.trim().length < 5) {
+        toast.error("Cancellation reason is mandatory (minimum 5 characters)");
+        return;
+      }
+      adminNote = reason.trim();
+    }
+
     setUpdatingId(orderId);
     try {
       const res = await api.patch(`/admin/orders/${orderId}/status`, {
         status: newStatus,
+        adminNote,
       });
       if (res.data.success) {
         toast.success(`Status updated to ${newStatus}`);

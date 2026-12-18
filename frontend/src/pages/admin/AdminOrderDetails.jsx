@@ -173,8 +173,15 @@ const AdminOrderDetails = () => {
     }
   };
 
-  const handleUpdateOrderStatus = async (e) => {
+   const handleUpdateOrderStatus = async (e) => {
     e.preventDefault();
+    if (
+      selectedOrderStatus === "Cancelled" &&
+      adminNote.trim().length < 5
+    ) {
+      toast.error("Please provide a cancellation reason (minimum 5 characters)");
+      return;
+    }
     setUpdating(true);
     try {
       const res = await api.patch(`/admin/orders/${id}/status`, {
@@ -353,7 +360,7 @@ const AdminOrderDetails = () => {
                     </select>
                   </div>
 
-                  <div className="flex items-end">
+                               <div className="flex items-end">
                     <button
                       type="submit"
                       disabled={updating}
@@ -366,6 +373,22 @@ const AdminOrderDetails = () => {
                     </button>
                   </div>
                 </div>
+
+                {selectedOrderStatus === "Cancelled" && (
+                  <div>
+                    <label className="luxury-label-sm text-red-400">
+                      Cancellation Reason *
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={adminNote}
+                      onChange={(e) => setAdminNote(e.target.value)}
+                      placeholder="Enter reason for cancelling this order (min 5 characters)..."
+                      className="luxury-input-sm w-full"
+                    />
+                  </div>
+                )}
               </form>
             )}
 

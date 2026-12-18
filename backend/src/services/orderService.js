@@ -1084,6 +1084,15 @@ export const updateAdminOrderStatusService = async (
     });
   }
   if (
+    newStatus === "Cancelled" &&
+    (!adminNote || adminNote.trim().length < 5)
+  ) {
+    throw Object.assign(
+      new Error("Please provide a cancellation reason (minimum 5 characters)"),
+      { statusCode: 400 },
+    );
+  }
+  if (
     ORDER_FLOW.includes(prevStatus) &&
     ORDER_FLOW.includes(newStatus) &&
     ORDER_FLOW.indexOf(newStatus) !== ORDER_FLOW.indexOf(prevStatus) + 1
@@ -1109,8 +1118,14 @@ export const updateAdminOrderStatusService = async (
     );
   }
 
-   // Restore stock and refund paid amount to wallet if admin cancels an uncancelled order
+     // Restore stock and refund paid amount to wallet if admin cancels an uncancelled order
   if (newStatus === "Cancelled" && prevStatus !== "Cancelled") {
+    order.cancelReason = adminNote.trim();
+    for (const item of order.items) {
+      if (item.itemStatus === "Active") {
+        item.cancelReason = adminNote.trim();
+      }
+    }
     for (const item of order.items) {
       if (item.itemStatus === "Active") {
         item.itemStatus = "Cancelled";
