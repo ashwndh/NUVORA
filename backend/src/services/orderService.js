@@ -1109,13 +1109,41 @@ export const updateAdminOrderStatusService = async (
     );
   }
 
-  // Restore stock if admin cancels an uncancelled order, or marks a return as Returned (arrived at warehouse)
+   // Restore stock and refund paid amount to wallet if admin cancels an uncancelled order
   if (newStatus === "Cancelled" && prevStatus !== "Cancelled") {
     for (const item of order.items) {
       if (item.itemStatus === "Active") {
         item.itemStatus = "Cancelled";
         await adjustProductStock(item.product, item.color, item.quantity);
       }
+    }
+
+    const { refundAmount } = recalculateRemainingOrderTotals(order);
+    const isPrepaid =
+      order.paymentStatus === "Paid" ||
+      ((order.paymentMethod === "RAZORPAY" ||
+        order.paymentMethod === "WALLET") &&
+        order.paymentStatus !== "Failed");
+    const finalRefund = isPrepaid
+      ? refundAmount
+      : Math.max(0, (order.walletAmountUsed || 0) - (order.refundedAmount || 0));
+
+    if (finalRefund > 0) {
+      order.refundedAmount = (order.refundedAmount || 0) + finalRefund;
+      const orderUser = await User.findById(order.user);
+      if (orderUser) {
+        orderUser.walletBalance = (orderUser.walletBalance || 0) + finalRefund;
+        orderUser.walletTransactions.push({
+          amount: finalRefund,
+          type: "credit",
+          description: `Refund for cancelled Order #${order.orderId} by Admin`,
+          orderId: order.orderId,
+        });
+        await orderUser.save();
+      }
+      order.paymentStatus = "Refunded";
+    } else if (isPrepaid) {
+      order.paymentStatus = "Refunded";
     }
   }
 
