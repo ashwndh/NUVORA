@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -209,8 +209,19 @@ const Shop = () => {
     sort,
   ]);
 
-   // Sync URL query params with active filters (push to history so Back steps through filter changes)
+   const skipUrlSyncRef = useRef(false);
+  const searchParamsRef = useRef(searchParams);
+  const setSearchParamsRef = useRef(setSearchParams);
+  searchParamsRef.current = searchParams;
+  setSearchParamsRef.current = setSearchParams;
+
+  // Sync URL query params with active filters (push to history so Back steps through filter changes)
   useEffect(() => {
+    if (skipUrlSyncRef.current) {
+      skipUrlSyncRef.current = false;
+      return;
+    }
+
     const nextParams = {};
     if (activeSearch) nextParams.search = activeSearch;
     if (selectedCategory && selectedCategory !== "all")
@@ -223,18 +234,17 @@ const Shop = () => {
     if (currentPage > 1) nextParams.page = String(currentPage);
 
     const nextQuery = new URLSearchParams(nextParams).toString();
-    if (nextQuery !== searchParams.toString()) {
-      setSearchParams(nextParams);
+    if (nextQuery !== searchParamsRef.current.toString()) {
+      setSearchParamsRef.current(nextParams);
     }
   }, [
     currentPage,
     activeSearch,
     selectedCategory,
     selectedBrand,
-      debouncedMinPrice,
+    debouncedMinPrice,
     debouncedMaxPrice,
     sort,
-    setSearchParams,
   ]);
 
   // Update states when user navigates with browser Back/Forward buttons
@@ -247,16 +257,27 @@ const Shop = () => {
     const urlSort = searchParams.get("sort") || "newest";
     const urlPage = parseInt(searchParams.get("page"), 10) || 1;
 
-    setSearchInput((prev) => (prev !== urlSearch ? urlSearch : prev));
-    setActiveSearch((prev) => (prev !== urlSearch ? urlSearch : prev));
-    setSelectedCategory((prev) => (prev !== urlCategory ? urlCategory : prev));
-    setSelectedBrand((prev) => (prev !== urlBrand ? urlBrand : prev));
-    setMinPrice((prev) => (prev !== urlMin ? urlMin : prev));
-    setMaxPrice((prev) => (prev !== urlMax ? urlMax : prev));
-    setDebouncedMinPrice((prev) => (prev !== urlMin ? urlMin : prev));
-    setDebouncedMaxPrice((prev) => (prev !== urlMax ? urlMax : prev));
-    setSort((prev) => (prev !== urlSort ? urlSort : prev));
-    setCurrentPage((prev) => (prev !== urlPage ? urlPage : prev));
+    if (
+      urlSearch !== activeSearch ||
+      urlCategory !== selectedCategory ||
+      urlBrand !== selectedBrand ||
+      urlMin !== debouncedMinPrice ||
+      urlMax !== debouncedMaxPrice ||
+      urlSort !== sort ||
+      urlPage !== currentPage
+    ) {
+      skipUrlSyncRef.current = true;
+      setSearchInput(urlSearch);
+      setActiveSearch(urlSearch);
+      setSelectedCategory(urlCategory);
+      setSelectedBrand(urlBrand);
+      setMinPrice(urlMin);
+      setMaxPrice(urlMax);
+      setDebouncedMinPrice(urlMin);
+      setDebouncedMaxPrice(urlMax);
+      setSort(urlSort);
+      setCurrentPage(urlPage);
+    }
   }, [searchParams]);
 
   // Handle Search Submit
