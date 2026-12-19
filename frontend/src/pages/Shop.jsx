@@ -209,7 +209,7 @@ const Shop = () => {
     sort,
   ]);
 
-  // Sync URL query params with active filters so browser Back preserves current selection
+   // Sync URL query params with active filters (push to history so Back steps through filter changes)
   useEffect(() => {
     const nextParams = {};
     if (activeSearch) nextParams.search = activeSearch;
@@ -222,17 +222,42 @@ const Shop = () => {
     if (sort && sort !== "newest") nextParams.sort = sort;
     if (currentPage > 1) nextParams.page = String(currentPage);
 
-    setSearchParams(nextParams, { replace: true });
+    const nextQuery = new URLSearchParams(nextParams).toString();
+    if (nextQuery !== searchParams.toString()) {
+      setSearchParams(nextParams);
+    }
   }, [
     currentPage,
     activeSearch,
     selectedCategory,
     selectedBrand,
-    debouncedMinPrice,
+      debouncedMinPrice,
     debouncedMaxPrice,
     sort,
     setSearchParams,
   ]);
+
+  // Update states when user navigates with browser Back/Forward buttons
+  useEffect(() => {
+    const urlSearch = searchParams.get("search") || "";
+    const urlCategory = searchParams.get("category") || "all";
+    const urlBrand = searchParams.get("brand") || "all";
+    const urlMin = searchParams.get("minPrice") || "";
+    const urlMax = searchParams.get("maxPrice") || "";
+    const urlSort = searchParams.get("sort") || "newest";
+    const urlPage = parseInt(searchParams.get("page"), 10) || 1;
+
+    setSearchInput((prev) => (prev !== urlSearch ? urlSearch : prev));
+    setActiveSearch((prev) => (prev !== urlSearch ? urlSearch : prev));
+    setSelectedCategory((prev) => (prev !== urlCategory ? urlCategory : prev));
+    setSelectedBrand((prev) => (prev !== urlBrand ? urlBrand : prev));
+    setMinPrice((prev) => (prev !== urlMin ? urlMin : prev));
+    setMaxPrice((prev) => (prev !== urlMax ? urlMax : prev));
+    setDebouncedMinPrice((prev) => (prev !== urlMin ? urlMin : prev));
+    setDebouncedMaxPrice((prev) => (prev !== urlMax ? urlMax : prev));
+    setSort((prev) => (prev !== urlSort ? urlSort : prev));
+    setCurrentPage((prev) => (prev !== urlPage ? urlPage : prev));
+  }, [searchParams]);
 
   // Handle Search Submit
   const handleSearchSubmit = (e) => {
