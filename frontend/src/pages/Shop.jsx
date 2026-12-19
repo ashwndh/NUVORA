@@ -18,11 +18,11 @@ import { toggleWishlist } from "../redux/slices/wishlistSlice";
 import { useAuth } from "../context/AuthContext";
 
 const Shop = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user } = useAuth();
-   const { items: wishlistItems } = useSelector((state) => state.wishlist);
+  const { items: wishlistItems } = useSelector((state) => state.wishlist);
   const [togglingWishlist, setTogglingWishlist] = useState({});
 
   const handleToggleWishlist = async (e, product, defaultVariant) => {
@@ -198,7 +198,7 @@ const Shop = () => {
       }
     };
 
-    fetchProducts();
+      fetchProducts();
   }, [
     currentPage,
     activeSearch,
@@ -207,6 +207,31 @@ const Shop = () => {
     debouncedMinPrice,
     debouncedMaxPrice,
     sort,
+  ]);
+
+  // Sync URL query params with active filters so browser Back preserves current selection
+  useEffect(() => {
+    const nextParams = {};
+    if (activeSearch) nextParams.search = activeSearch;
+    if (selectedCategory && selectedCategory !== "all")
+      nextParams.category = selectedCategory;
+    if (selectedBrand && selectedBrand !== "all")
+      nextParams.brand = selectedBrand;
+    if (debouncedMinPrice !== "") nextParams.minPrice = debouncedMinPrice;
+    if (debouncedMaxPrice !== "") nextParams.maxPrice = debouncedMaxPrice;
+    if (sort && sort !== "newest") nextParams.sort = sort;
+    if (currentPage > 1) nextParams.page = String(currentPage);
+
+    setSearchParams(nextParams, { replace: true });
+  }, [
+    currentPage,
+    activeSearch,
+    selectedCategory,
+    selectedBrand,
+    debouncedMinPrice,
+    debouncedMaxPrice,
+    sort,
+    setSearchParams,
   ]);
 
   // Handle Search Submit
