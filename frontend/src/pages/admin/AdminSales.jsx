@@ -67,14 +67,19 @@ const AdminSales = () => {
       14,
       25,
     );
-    doc.text(
-      `Total Orders: ${summary.totalOrders}  |  Total Sales: Rs.${summary.totalOrderAmount.toLocaleString("en-IN")}  |  Discounts & Coupons: Rs.${summary.totalDeductions.toLocaleString("en-IN")}`,
+     doc.text(
+      `Active Orders: ${summary.totalOrders}  |  Cancelled: ${summary.cancelledOrders || 0}  |  Returns: ${summary.returnedOrders || 0}`,
       14,
-      32,
+      31,
+    );
+    doc.text(
+      `Total Sales: Rs.${summary.totalOrderAmount.toLocaleString("en-IN")}  |  Discounts: Rs.${summary.totalDeductions.toLocaleString("en-IN")}  |  Refunded: Rs.${(summary.totalRefunded || 0).toLocaleString("en-IN")}`,
+      14,
+      37,
     );
 
     autoTable(doc, {
-      startY: 38,
+      startY: 43,
       head: [
         [
           "Order ID",
@@ -83,6 +88,7 @@ const AdminSales = () => {
           "Payment",
           "Status",
           "Coupon Off",
+          "Refunded",
           "Total (Rs.)",
         ],
       ],
@@ -93,10 +99,10 @@ const AdminSales = () => {
         o.paymentMethod,
         o.orderStatus,
         `Rs.${(o.couponDiscount || 0).toLocaleString("en-IN")}`,
+        `Rs.${(o.refundedAmount || 0).toLocaleString("en-IN")}`,
         `Rs.${(o.totalAmount || 0).toLocaleString("en-IN")}`,
       ]),
     });
-
     doc.save(`NUVORA-Sales-Report-${filter}.pdf`);
   };
   const handleDownloadExcel = () => {

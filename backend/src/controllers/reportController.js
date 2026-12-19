@@ -31,20 +31,44 @@ export const getSalesReport = async (req, res, next) => {
 
     const orders = await Order.find({
       createdAt: { $gte: start, $lte: end },
-      orderStatus: { $nin: ["Cancelled", "Payment Failed"] },
+      orderStatus: { $ne: "Payment Failed" },
     })
       .populate("user", "name email")
       .sort({ createdAt: -1 })
       .lean();
 
-    let totalOrders = orders.length;
+    let totalOrders = 0;
+    let cancelledOrders = 0;
+    let returnedOrders = 0;
+    let totalRefunded = 0;
     let totalOrderAmount = 0;
     let totalReceivedAmount = 0;
     let totalOfferDiscount = 0;
     let totalCouponDiscount = 0;
     let totalTax = 0;
 
+    const RETURN_STATUSES = [
+      "Return Requested",
+      "Return Approved",
+      "Return Rejected",
+      "Return in Transit",
+      "Returned",
+      "Refund Processing",
+      "Refunded",
+    ];
+
     for (const o of orders) {
+      totalRefunded += o.refundedAmount || 0;
+
+      if (o.orderStatus === "Cancelled") {
+        cancelledOrders += 1;
+        continue;
+      }
+      if (RETURN_STATUSES.includes(o.orderStatus)) {
+        returnedOrders += 1;
+      }
+
+      totalOrders += 1;
       totalOrderAmount += o.totalAmount || 0;
       totalOfferDiscount += o.discount || 0;
       totalCouponDiscount += o.couponDiscount || 0;
@@ -64,6 +88,9 @@ export const getSalesReport = async (req, res, next) => {
       success: true,
       summary: {
         totalOrders,
+        cancelledOrders,
+        returnedOrders,
+        totalRefunded,
         totalOrderAmount,
         totalReceivedAmount,
         totalOfferDiscount,
@@ -73,6 +100,7 @@ export const getSalesReport = async (req, res, next) => {
       },
       orders,
     });
+    
   } catch (error) {
     next(error);
   }
