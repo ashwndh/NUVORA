@@ -18,6 +18,8 @@ import {
   Copy,
   Gift,
   AlertCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../api/axios";
@@ -87,6 +89,11 @@ const Profile = () => {
 
   // Change Password Modal States
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [showPasswords, setShowPasswords] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+  });
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -1376,15 +1383,30 @@ const Profile = () => {
                     Forgot password?
                   </Link>
                 </div>
-                <input
-                  type="password"
-                  name="currentPassword"
-                  maxLength={32}
-                  value={passwordForm.currentPassword}
-                  onChange={handlePasswordInputChange}
-                  placeholder="••••••••"
-                  className={`luxury-input-sm ${passwordErrors.currentPassword ? "luxury-input-error" : ""}`}
-                />
+                            <div className="relative">
+                  <input
+                    type={showPasswords.current ? "text" : "password"}
+                    name="currentPassword"
+                    maxLength={32}
+                    value={passwordForm.currentPassword}
+                    onChange={handlePasswordInputChange}
+                    placeholder="••••••••"
+                    className={`luxury-input-sm pr-10 ${passwordErrors.currentPassword ? "luxury-input-error" : ""}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowPasswords((p) => ({ ...p, current: !p.current }))
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#D0C5AF]/60 hover:text-[#FFE9B0] transition-colors cursor-pointer"
+                  >
+                    {showPasswords.current ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
+                </div>
                 {passwordErrors.currentPassword && (
                   <p className="luxury-error-text mt-1">
                     {passwordErrors.currentPassword}
@@ -1395,15 +1417,30 @@ const Profile = () => {
               {/* New Password */}
               <div>
                 <label className="luxury-label-sm">New Password *</label>
-                <input
-                  type="password"
-                  name="newPassword"
-                  maxLength={32}
-                  value={passwordForm.newPassword}
-                  onChange={handlePasswordInputChange}
-                  placeholder="••••••••"
-                  className={`luxury-input-sm ${passwordErrors.newPassword ? "luxury-input-error" : ""}`}
-                />
+                <div className="relative">
+                  <input
+                    type={showPasswords.new ? "text" : "password"}
+                    name="newPassword"
+                    maxLength={32}
+                    value={passwordForm.newPassword}
+                    onChange={handlePasswordInputChange}
+                    placeholder="••••••••"
+                    className={`luxury-input-sm pr-10 ${passwordErrors.newPassword ? "luxury-input-error" : ""}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowPasswords((p) => ({ ...p, new: !p.new }))
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#D0C5AF]/60 hover:text-[#FFE9B0] transition-colors cursor-pointer"
+                  >
+                    {showPasswords.new ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
+                </div>
                 {passwordErrors.newPassword && (
                   <p className="luxury-error-text mt-1">
                     {passwordErrors.newPassword}
@@ -1416,15 +1453,30 @@ const Profile = () => {
                 <label className="luxury-label-sm">
                   Confirm New Password *
                 </label>
-                <input
-                  type="password"
-                  name="confirmPassword"
-                  maxLength={32}
-                  value={passwordForm.confirmPassword}
-                  onChange={handlePasswordInputChange}
-                  placeholder="••••••••"
-                  className={`luxury-input-sm ${passwordErrors.confirmPassword ? "luxury-input-error" : ""}`}
-                />
+                <div className="relative">
+                  <input
+                    type={showPasswords.confirm ? "text" : "password"}
+                    name="confirmPassword"
+                    maxLength={32}
+                    value={passwordForm.confirmPassword}
+                    onChange={handlePasswordInputChange}
+                    placeholder="••••••••"
+                    className={`luxury-input-sm pr-10 ${passwordErrors.confirmPassword ? "luxury-input-error" : ""}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowPasswords((p) => ({ ...p, confirm: !p.confirm }))
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#D0C5AF]/60 hover:text-[#FFE9B0] transition-colors cursor-pointer"
+                  >
+                    {showPasswords.confirm ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <Eye size={16} />
+                    )}
+                  </button>
+                </div>
                 {passwordErrors.confirmPassword && (
                   <p className="luxury-error-text mt-1">
                     {passwordErrors.confirmPassword}
@@ -1438,6 +1490,11 @@ const Profile = () => {
                   onClick={() => {
                     setShowPasswordModal(false);
                     setPasswordErrors({});
+                    setShowPasswords({
+                      current: false,
+                      new: false,
+                      confirm: false,
+                    });
                   }}
                   className="luxury-btn-outline"
                 >
